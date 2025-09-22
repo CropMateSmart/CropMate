@@ -1,0 +1,259 @@
+// screens/MainTabs.js
+import React from 'react';
+import { View, StyleSheet, Platform, Text, TouchableOpacity } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import HomeScreen from './Home/HomeScreen';
+import AIAssistantScreen from './AIAssistant/AIAssistantScreen';
+import AnalysisScreen from './Analysis/AnalysisScreen';
+import AgronomistScreen from './Agronomist/AgronomistScreen';
+import ProfileScreen from './Profile/ProfileScreen';
+
+const Tab = createBottomTabNavigator();
+
+// Custom Tab Bar Component
+const CustomTabBar = ({ state, descriptors, navigation }) => {
+  const insets = useSafeAreaInsets();
+  
+  return (
+    <View style={[styles.tabBarContainer, { paddingBottom: insets.bottom }]}>
+      {/* Background extension */}
+      <View style={styles.tabBarBackground} />
+
+      {/* Inner row containing icons & labels */}
+      <View style={styles.tabBarInner}>
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          const label = options.tabBarLabel !== undefined
+            ? options.tabBarLabel
+            : options.title !== undefined
+            ? options.title
+            : route.name;
+
+          const isFocused = state.index === index;
+          const isCenter = index === 2; // Middle tab (Analysis)
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
+
+          // Center FAB button
+          if (isCenter) {
+            return (
+              <View key={index} style={styles.centerButtonContainer}>
+                <TouchableOpacity
+                  style={styles.centerButtonWrapper}
+                  onPress={onPress}
+                  activeOpacity={0.8}
+                >
+                  <View
+                    style={[
+                      styles.centerButton,
+                      isFocused && styles.centerButtonActive
+                    ]}
+                  >
+                    <FontAwesome5
+                      name="brain"
+                      size={28}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                  <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          }
+
+          const IconComponent = options.tabBarIcon;
+
+          return (
+            <TouchableOpacity
+              key={index}
+              style={styles.tabItem}
+              onPress={onPress}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.tabButton,
+                  isFocused && styles.tabButtonActive
+                ]}
+              >
+                <IconComponent
+                  size={26}
+                  color={isFocused ? '#47C14B' : '#9B9B9B'}
+                />
+              </View>
+              <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+};
+
+export default function MainTabs() {
+  return (
+    <Tab.Navigator
+      tabBar={props => <CustomTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Assistant"
+        component={AIAssistantScreen}
+        options={{
+          tabBarLabel: 'Smart-Chat',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubble-ellipses" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Analysis"
+        component={AnalysisScreen}
+        options={{
+          tabBarLabel: 'Deep-Analysis',
+          tabBarIcon: ({ color, size }) => (
+            <FontAwesome5 name="brain" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Agronomist"
+        component={AgronomistScreen}
+        options={{
+          tabBarLabel: 'Agronomist',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="account-tie" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person" size={size} color={color} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabBarContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'transparent',
+  },
+  tabBarBackground: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 0,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    zIndex: 0,
+  },
+  tabBarInner: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 13,
+    height: 75,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    flexDirection: 'row',
+    zIndex: 2,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  tabButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  tabButtonActive: {
+    backgroundColor: 'rgba(71, 193, 75, 0.15)',
+  },
+  tabLabel: {
+    fontSize: 10,
+    color: '#9B9B9B',
+    fontWeight: '500',
+  },
+  tabLabelActive: {
+    color: '#47C14B',
+    fontWeight: '600',
+  },
+  centerButtonContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerButtonWrapper: {
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  centerButton: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#47C14B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 25,
+    elevation: 12,
+    marginBottom: 4,
+  },
+  centerButtonActive: {
+    backgroundColor: '#3BA33F',
+    transform: [{ scale: 1.05 }],
+  },
+});
