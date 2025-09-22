@@ -1,0 +1,25 @@
+# CropMateSmart
+AI Farming Assistant for Smallholder Farmers
+# Navigation dependencies
+npm install @react-navigation/native
+# Icons
+npm install react-native-screens react-native-safe-area-context react-native-gesture-handler react-native-reanimated react-native-get-random-values react-native-vector-icons
+# navigation
+npm install @react-navigation/native-stack
+# Icons
+npm install @react-navigation/native @react-navigation/stack react-native-screens react-native-safe-area-context react-native-vector-icons
+# Bottom-tabs
+npm install @react-navigation/bottom-tabs
+# Camera
+npm install expo-image-picker
+# Map
+expo install react-native-maps
+
+
+npm install react-native-linear-gradient
+npm install react-native-chart-kit
+npm install expo-linear-gradient
+
+npm install react-native-linear-gradient
+npm install react-native-svg
+npm install moment
