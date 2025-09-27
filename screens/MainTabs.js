@@ -1,16 +1,36 @@
 // screens/MainTabs.js
 import React from 'react';
-import { View, StyleSheet, Platform, Text, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createStackNavigator } from '@react-navigation/stack';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// Import all screens
 import HomeScreen from './Home/HomeScreen';
 import AIAssistantScreen from './AIAssistant/AIAssistantScreen';
+import ChatInterfaceScreen from './AIAssistant/ChatInterfaceScreen';
 import AnalysisScreen from './Analysis/AnalysisScreen';
 import AgronomistScreen from './Agronomist/AgronomistScreen';
 import ProfileScreen from './Profile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createStackNavigator();
+
+// Create a stack navigator for the AI Assistant tab
+function AssistantStackScreen() {
+  return (
+    <Stack.Navigator 
+      screenOptions={{ 
+        headerShown: false,
+        cardStyle: { backgroundColor: 'white' }
+      }}
+    >
+      <Stack.Screen name="AssistantHome" component={AIAssistantScreen} />
+      <Stack.Screen name="ChatInterface" component={ChatInterfaceScreen} />
+    </Stack.Navigator>
+  );
+}
 
 // Custom Tab Bar Component
 const CustomTabBar = ({ state, descriptors, navigation }) => {
@@ -126,7 +146,7 @@ export default function MainTabs() {
       />
       <Tab.Screen
         name="Assistant"
-        component={AIAssistantScreen}
+        component={AssistantStackScreen}
         options={{
           tabBarLabel: 'Smart-Chat',
           tabBarIcon: ({ color, size }) => (
