@@ -13,26 +13,35 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <NavigationContainer>
-        <Stack.Navigator initialRouteName="Login">
+        <Stack.Navigator 
+          initialRouteName="Login"
+          screenOptions={{
+            animation: 'slide_from_right',
+            gestureEnabled: true,
+          }}
+        >
           <Stack.Screen 
             name="Login" 
             component={Login} 
-            options={{headerShown: false}}
+            options={{ headerShown: false }}
           />
           <Stack.Screen 
             name="ForgotPassword" 
             component={ForgotPasswordScreen} 
-            options={{headerShown: false}}
+            options={{ headerShown: false }}
           />
           <Stack.Screen 
             name="VerificationScreen" 
             component={VerificationScreen} 
-            options={{headerShown: false}}
+            options={{ headerShown: false }}
           />
           <Stack.Screen 
             name="MainTabs" 
             component={MainTabs} 
-            options={{headerShown: false}}
+            options={{ 
+              headerShown: false,
+              gestureEnabled: false // Prevent swipe back to login
+            }}
           />
         </Stack.Navigator>
       </NavigationContainer>
