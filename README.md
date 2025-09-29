@@ -26,6 +26,7 @@ npm install moment
 # Calendar
 
 npm install react-native-calendars
+npm install @react-navigation/stack
 
 # Firebase
 npm install firebase
