@@ -26,3 +26,9 @@ npm install moment
 # Calendar
 
 npm install react-native-calendars
+
+# Firebase
+npm install firebase
+
+# Firebase/Async-Storage
+npx expo install @react-native-async-storage/async-storage
