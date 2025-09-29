@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: '#F0F0F0',
+    marginBottom:90,
   },
   attachmentButton: {
     padding: 8,
