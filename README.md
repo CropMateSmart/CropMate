@@ -23,3 +23,5 @@ npm install expo-linear-gradient
 npm install react-native-linear-gradient
 npm install react-native-svg
 npm install moment
+# Calendar
+npm install react-native-calendars
