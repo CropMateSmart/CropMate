@@ -21,7 +21,9 @@ import {
   GoogleAuthProvider,
   signInWithRedirect,
   getRedirectResult,
-  updateProfile
+  updateProfile,
+    sendEmailVerification,
+  signOut 
 } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '../../firebase';
@@ -64,7 +66,7 @@ export default function Login({ navigation }) {
     const snapshot = await getDoc(userRef);
 
     if (!snapshot.exists()) {
-      const { email, displayName, photoURL } = user;
+      const { email, displayName, photoURL, emailVerified } = user;
       const createdAt = new Date();
 
       try {
@@ -72,23 +74,47 @@ export default function Login({ navigation }) {
           displayName: displayName || additionalData.displayName || '',
           email,
           photoURL: photoURL || '',
+          emailVerified: emailVerified || additionalData.emailVerified || false,
           createdAt,
           lastLogin: createdAt,
+          status: additionalData.status || 'active',
           ...additionalData
         });
       } catch (error) {
         console.error('Error creating user document:', error);
       }
     } else {
-      // Update last login time
-      await setDoc(userRef, { lastLogin: new Date() }, { merge: true });
+      // Update last login time and verification status
+      await setDoc(userRef, { 
+        lastLogin: new Date(),
+        emailVerified: user.emailVerified || additionalData.emailVerified || false,
+        ...additionalData 
+      }, { merge: true });
     }
   };
 
-  // Handle email/password signup
+  // Resend email verification
+  const resendVerificationEmail = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('Error', 'No user found. Please sign in again.');
+      return;
+    }
+
+    try {
+      await sendEmailVerification(user);
+      Alert.alert('Verification Sent', 'A new verification email has been sent to your email address.');
+    } catch (error) {
+      console.error('Resend verification error:', error);
+      Alert.alert('Error', 'Failed to send verification email. Please try again.');
+    }
+  };
+
+  // Handle email/password signup with email verification
   const handleSignUp = async () => {
     setLoading(true);
     try {
+      // Create the user account
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
@@ -99,11 +125,34 @@ export default function Login({ navigation }) {
         });
       }
 
-      // Create user document in Firestore
-      await createUserDocument(user, { displayName: name });
+      // Send email verification
+      await sendEmailVerification(user);
 
-      Alert.alert('Success', 'Account created successfully!');
-      navigation.navigate('MainTabs');
+      // Create user document in Firestore (mark as unverified)
+      await createUserDocument(user, { 
+        displayName: name,
+        emailVerified: false,
+        status: 'pending_verification'
+      });
+
+      // Sign out the user until they verify their email
+      await signOut(auth);
+
+      // Show success message with instructions
+      Alert.alert(
+        'Verify Your Email',
+        `A verification email has been sent to ${email}. Please check your inbox and click the verification link to activate your account.`,
+        [
+          { 
+            text: 'OK', 
+            onPress: () => {
+              // Switch back to login form after signup
+              toggleForm(true);
+            }
+          }
+        ]
+      );
+
     } catch (error) {
       console.error('Signup error:', error);
       let errorMessage = 'Failed to create account';
@@ -118,6 +167,9 @@ export default function Login({ navigation }) {
         case 'auth/weak-password':
           errorMessage = 'Password is too weak';
           break;
+        case 'auth/too-many-requests':
+          errorMessage = 'Too many attempts. Please try again later';
+          break;
         default:
           errorMessage = error.message;
       }
@@ -127,24 +179,66 @@ export default function Login({ navigation }) {
     setLoading(false);
   };
 
-  // Handle email/password login
+  // Handle email/password login with email verification check
   const handleLogin = async () => {
     setLoading(true);
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
-      await createUserDocument(user);
+
+      // Check if email is verified
+      if (!user.emailVerified) {
+        // If not verified, show alert and offer to resend verification
+        Alert.alert(
+          'Email Not Verified',
+          'Please verify your email address before logging in. Check your inbox for the verification email.',
+          [
+            { 
+              text: 'Resend Verification', 
+              onPress: async () => {
+                try {
+                  await sendEmailVerification(user);
+                  Alert.alert('Verification Sent', 'A new verification email has been sent to your email address.');
+                } catch (error) {
+                  Alert.alert('Error', 'Failed to send verification email. Please try again.');
+                }
+              }
+            },
+            { 
+              text: 'OK', 
+              style: 'cancel' 
+            }
+          ]
+        );
+        
+        // Sign out the unverified user
+        await signOut(auth);
+        return;
+      }
+
+      // Email is verified - proceed with login
+      await createUserDocument(user, { 
+        emailVerified: true,
+        lastLogin: new Date()
+      });
+
+      // Clear any previous errors
+      setErrors({ email: '', password: '', name: '' });
       
+      Alert.alert('Success', 'Login successful!');
       navigation.navigate('MainTabs');
+      
     } catch (error) {
-      // Show error in form instead of alert
+      console.error('Login error:', error);
+      
+      // Show error in form
       setErrors({
         email: 'Invalid email or password',
         password: 'Invalid email or password',
         name: ''
       });
       
-      // Optional: Clear password field
+      // Clear password field
       setPassword('');
     }
     setLoading(false);
@@ -152,20 +246,11 @@ export default function Login({ navigation }) {
 
   // Handle Google Sign In
   const handleGoogleSignIn = async () => {
-    setLoading(true);
-    try {
-      // For React Native, you'll need to use a different approach
-      // This is a placeholder - see note below
-      Alert.alert('Info', 'Google Sign In requires additional setup for React Native');
-      
-      // For web: const provider = new GoogleAuthProvider();
-      // await signInWithPopup(auth, provider);
-      
-    } catch (error) {
-      console.error('Google sign in error:', error);
-      Alert.alert('Error', 'Failed to sign in with Google');
-    }
-    setLoading(false);
+    Alert.alert(
+      'Coming Soon',
+      'Google Sign In will be available in the next update. Please use email/password authentication for now.',
+      [{ text: 'OK' }]
+    );
   };
 
   // Handle form submission

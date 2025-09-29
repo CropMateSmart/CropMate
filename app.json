@@ -4,11 +4,11 @@
     "slug": "CropMate",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/Image/CropMateFirstPage.png",
+    "icon": "./assets/Images/CropMateFirstPage.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/Image/CropMateFirstPage.png",
+      "image": "./assets/Images/CropMateFirstPage.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -17,13 +17,13 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/Image/CropMateFirstPage.png",
+        "foregroundImage": "./assets/Images/CropMateFirstPage.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true
     },
     "web": {
-      "favicon": "./assets/Image/CropMateFirstPage.png"
+      "favicon": "./assets/Images/CropMateFirstPage.png"
     }
   }
 }
