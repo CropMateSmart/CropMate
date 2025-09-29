@@ -17,7 +17,7 @@ import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
 import { useNavigation } from "@react-navigation/native";
-import CropMateLogo from '../../assets/Images/Logo_c.png';
+
 
 
 const { width: screenWidth } = Dimensions.get('window');
