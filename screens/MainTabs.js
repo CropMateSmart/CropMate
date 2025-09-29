@@ -13,6 +13,9 @@ import ChatInterfaceScreen from './AIAssistant/ChatInterfaceScreen';
 import AnalysisScreen from './Analysis/AnalysisScreen';
 import AgronomistScreen from './Agronomist/AgronomistScreen';
 import ProfileScreen from './Profile/ProfileScreen';
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import ScheduleScreen from "./Schedule/ScheduleScreen";
+
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -126,6 +129,18 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
   );
 };
 
+const HomeStack = createNativeStackNavigator();
+
+function HomeStackScreen() {
+  return (
+    <HomeStack.Navigator screenOptions={{ headerShown: false }}>
+      <HomeStack.Screen name="HomeMain" component={HomeScreen} />
+      <HomeStack.Screen name="ScheduleScreen" component={ScheduleScreen} />
+    </HomeStack.Navigator>
+  );
+}
+
+
 export default function MainTabs() {
   return (
     <Tab.Navigator
@@ -136,7 +151,7 @@ export default function MainTabs() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeStackScreen}
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
