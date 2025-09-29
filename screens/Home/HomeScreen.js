@@ -16,6 +16,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
+import { useNavigation } from "@react-navigation/native";
+
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -32,6 +34,8 @@ const HomeScreen = () => {
     firmware_version: "v0.1.2"
   });
   const [connectedDevices, setConnectedDevices] = useState(1);
+
+  const navigation = useNavigation();
 
   const onRefresh = React.useCallback(() => {
     setRefreshing(true);
@@ -125,12 +129,16 @@ const HomeScreen = () => {
             <Text style={styles.actionText}>Weather</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionCard}>
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => navigation.navigate("ScheduleScreen")}
+          >
             <View style={styles.actionIconContainer}>
               <MaterialCommunityIcons name="calendar-check" size={28} color="#47C14B" />
             </View>
             <Text style={styles.actionText}>Schedule</Text>
           </TouchableOpacity>
+
           
           <TouchableOpacity style={styles.actionCard}>
             <View style={styles.actionIconContainer}>
