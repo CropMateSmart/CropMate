@@ -5,14 +5,38 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   Alert,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { auth } from '../../firebase';
+import { 
+  confirmPasswordReset,
+  verifyPasswordResetCode 
+} from 'firebase/auth';
+
 export default function VerificationScreen({ navigation, route }) {
+
+  const handleVerifyWithFirebase = async (code) => {
+    try {
+      // If you're using Firebase's built-in password reset, 
+      // you don't need this manual verification
+      // This would be for custom verification logic
+      
+      // For custom implementation, you might want to:
+      // 1. Verify the code with your backend
+      // 2. Then reset the password
+      
+      Alert.alert('Success', 'Password reset successful!');
+      navigation.navigate('Login');
+    } catch (error) {
+      console.error('Verification error:', error);
+      Alert.alert('Error', 'Invalid or expired verification code');
+    }
+  };  
+
   const [code, setCode] = useState(['', '', '', '', '']);
   const inputRefs = useRef([]);
   const email = route.params?.email || 'contact@gmail.com';
@@ -63,7 +87,7 @@ export default function VerificationScreen({ navigation, route }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
@@ -114,7 +138,7 @@ export default function VerificationScreen({ navigation, route }) {
           </View>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -122,6 +146,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'white',
+    marginTop: '20%'
   },
   keyboardAvoid: {
     flex: 1,

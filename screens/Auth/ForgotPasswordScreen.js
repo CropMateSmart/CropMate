@@ -5,17 +5,21 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   Alert,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+// Firebase imports
+import { auth } from '../../firebase';
+import { sendPasswordResetEmail } from 'firebase/auth';
+
 export default function ForgotPasswordScreen({ navigation }) {
   const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleResetPassword = () => {
+  const handleResetPassword = async () => {
     if (!email) {
       Alert.alert('Error', 'Please enter your email address');
       return;
@@ -28,12 +32,44 @@ export default function ForgotPasswordScreen({ navigation }) {
       return;
     }
     
-    // Navigate to verification screen
-    navigation.navigate('VerificationScreen', { email });
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      Alert.alert(
+        'Success', 
+        'Password reset email sent! Check your inbox for instructions.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('Login')
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Password reset error:', error);
+      let errorMessage = 'Failed to send reset email';
+      
+      switch (error.code) {
+        case 'auth/user-not-found':
+          errorMessage = 'No account found with this email';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address';
+          break;
+        case 'auth/too-many-requests':
+          errorMessage = 'Too many attempts. Please try again later';
+          break;
+        default:
+          errorMessage = error.message;
+      }
+      
+      Alert.alert('Error', errorMessage);
+    }
+    setLoading(false);
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
@@ -47,7 +83,7 @@ export default function ForgotPasswordScreen({ navigation }) {
         
         <View style={styles.content}>
           <Text style={styles.subtitle}>
-            Please enter your email to reach the password
+            Please enter your email to receive a password reset link
           </Text>
           
           <Text style={styles.label}>Your Email</Text>
@@ -58,17 +94,21 @@ export default function ForgotPasswordScreen({ navigation }) {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            editable={!loading}
           />
           
           <TouchableOpacity 
-            style={styles.button}
+            style={[styles.button, loading && styles.buttonDisabled]}
             onPress={handleResetPassword}
+            disabled={loading}
           >
-            <Text style={styles.buttonText}>Reset Password</Text>
+            <Text style={styles.buttonText}>
+              {loading ? 'Sending...' : 'Reset Password'}
+            </Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -76,6 +116,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'white',
+    marginTop: '20%'
   },
   keyboardAvoid: {
     flex: 1,
@@ -126,5 +167,8 @@ const styles = StyleSheet.create({
     color: 'white',
     fontWeight: 'bold',
     fontSize: 16,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });

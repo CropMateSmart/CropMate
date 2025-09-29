@@ -4,7 +4,6 @@ import {
   Text, 
   Image, 
   StyleSheet, 
-  SafeAreaView, 
   TextInput,
   TouchableOpacity, 
   Pressable,
@@ -14,16 +13,27 @@ import CropMateFirstPage from '../../assets/Images/CropMateFirstPage.png';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 
+// Firebase imports
+import { auth } from '../../firebase';
+import { 
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithRedirect,
+  getRedirectResult,
+  updateProfile
+} from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { firestore } from '../../firebase';
+
 export default function Login({ navigation }) {
   
   const [isLogin, setIsLogin] = useState(true);
-  
-  // State for form inputs
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [loading, setLoading] = useState(false);
   
-  // State for validation errors
   const [errors, setErrors] = useState({
     email: '',
     password: '',
@@ -46,6 +56,118 @@ export default function Login({ navigation }) {
     return name.trim().length >= 2;
   };
 
+  // Create user document in Firestore
+  const createUserDocument = async (user, additionalData = {}) => {
+    if (!user) return;
+
+    const userRef = doc(firestore, 'users', user.uid);
+    const snapshot = await getDoc(userRef);
+
+    if (!snapshot.exists()) {
+      const { email, displayName, photoURL } = user;
+      const createdAt = new Date();
+
+      try {
+        await setDoc(userRef, {
+          displayName: displayName || additionalData.displayName || '',
+          email,
+          photoURL: photoURL || '',
+          createdAt,
+          lastLogin: createdAt,
+          ...additionalData
+        });
+      } catch (error) {
+        console.error('Error creating user document:', error);
+      }
+    } else {
+      // Update last login time
+      await setDoc(userRef, { lastLogin: new Date() }, { merge: true });
+    }
+  };
+
+  // Handle email/password signup
+  const handleSignUp = async () => {
+    setLoading(true);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Update profile with name
+      if (name) {
+        await updateProfile(user, {
+          displayName: name
+        });
+      }
+
+      // Create user document in Firestore
+      await createUserDocument(user, { displayName: name });
+
+      Alert.alert('Success', 'Account created successfully!');
+      navigation.navigate('MainTabs');
+    } catch (error) {
+      console.error('Signup error:', error);
+      let errorMessage = 'Failed to create account';
+      
+      switch (error.code) {
+        case 'auth/email-already-in-use':
+          errorMessage = 'This email is already registered';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address';
+          break;
+        case 'auth/weak-password':
+          errorMessage = 'Password is too weak';
+          break;
+        default:
+          errorMessage = error.message;
+      }
+      
+      Alert.alert('Error', errorMessage);
+    }
+    setLoading(false);
+  };
+
+  // Handle email/password login
+  const handleLogin = async () => {
+    setLoading(true);
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      await createUserDocument(user);
+      
+      navigation.navigate('MainTabs');
+    } catch (error) {
+      // Show error in form instead of alert
+      setErrors({
+        email: 'Invalid email or password',
+        password: 'Invalid email or password',
+        name: ''
+      });
+      
+      // Optional: Clear password field
+      setPassword('');
+    }
+    setLoading(false);
+  };
+
+  // Handle Google Sign In
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    try {
+      // For React Native, you'll need to use a different approach
+      // This is a placeholder - see note below
+      Alert.alert('Info', 'Google Sign In requires additional setup for React Native');
+      
+      // For web: const provider = new GoogleAuthProvider();
+      // await signInWithPopup(auth, provider);
+      
+    } catch (error) {
+      console.error('Google sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Google');
+    }
+    setLoading(false);
+  };
+
   // Handle form submission
   const handleSubmit = () => {
     if (isLogin) {
@@ -58,10 +180,8 @@ export default function Login({ navigation }) {
       
       setErrors(newErrors);
       
-      // Check if there are no errors
       if (!newErrors.email && !newErrors.password) {
-        // Alert.alert('Success', 'Login successful!');
-        navigation.navigate('MainTabs');
+        handleLogin();
       }
     } else {
       // Signup validation
@@ -73,10 +193,8 @@ export default function Login({ navigation }) {
       
       setErrors(newErrors);
       
-      // Check if there are no errors
       if (!newErrors.email && !newErrors.password && !newErrors.name) {
-        // Alert.alert('Success', 'Account created successfully!');
-        navigation.navigate('MainTabs');
+        handleSignUp();
       }
     }
   };
@@ -91,9 +209,8 @@ export default function Login({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Image source={CropMateFirstPage} style={styles.CropMateFirstPage}>
-      </Image>
+    <View style={styles.container}>
+      <Image source={CropMateFirstPage} style={styles.CropMateFirstPage} />
       <View style={styles.switchContainer}>
         <Pressable 
           style={[styles.option, isLogin && styles.activeOption]}
@@ -109,98 +226,122 @@ export default function Login({ navigation }) {
           <Text style={[styles.optionText, !isLogin && styles.activeText]}>Sign up</Text>
         </Pressable>
       </View>
-      {
-        isLogin ? (
-          <View style={styles.inputContainer}>
-            <Text style={styles.textInput}>Your Email</Text>
-            <TextInput 
-              style={[styles.inputField, errors.email && styles.inputError]} 
-              placeholder='contact@gmail.com'
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
-            
-            <Text style={styles.textInput}>Password</Text>
-            <TextInput 
-              style={[styles.inputField, errors.password && styles.inputError]} 
-              placeholder='********'
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-            {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
-            
-            <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-              <Text style={styles.forgot}>Forgot password?</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-                style={styles.button} 
-                onPress={handleSubmit}
-            >
-                <Text style={styles.buttonText}>Continue</Text>
-            </TouchableOpacity>
-            <Text style={styles.or}>----------Or----------</Text>
-            <TouchableOpacity 
-                style={styles.googleButton}
-            >
-              <Ionicons name="logo-google" size={30} color="#1e6107ff" />
-              <Text style={styles.googleButtonText}>Login with Google</Text>
-            </TouchableOpacity>
-            <Text style={styles.account}>Don't have an account?<Text style={styles.signUp} onPress={() => toggleForm(false)}> Sign up</Text></Text>
-          </View>
-        ):(
-          <View style={styles.inputContainer}>
-            <Text style={styles.textInput}>Your Name</Text>
-            <TextInput 
-              style={[styles.inputField, errors.name && styles.inputError]} 
-              placeholder='Enter your name...'
-              value={name}
-              onChangeText={setName}
-            />
-            {errors.name ? <Text style={styles.errorText}>{errors.name}</Text> : null}
-            
-            <Text style={styles.textInput}>Your Email</Text>
-            <TextInput 
-              style={[styles.inputField, errors.email && styles.inputError]} 
-              placeholder='contact@gmail.com...'
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
-            
-            <Text style={styles.passwordTextInput}>Create Password</Text>
-            <TextInput 
-              style={[styles.inputField, errors.password && styles.inputError]} 
-              placeholder='Enter your Password...'
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-            {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
-            
-            <TouchableOpacity 
-                style={styles.button2} 
-                onPress={handleSubmit}
-            >
-                <Text style={styles.buttonText}>Continue</Text>
-            </TouchableOpacity>
-            <Text style={styles.or}>----------Or----------</Text>
-            <TouchableOpacity 
-                style={styles.googleButton}
-            >
-              <Ionicons name="logo-google" size={30} color="#1e6107ff" />
-              <Text style={styles.googleButtonText}>Sign up with Google</Text>
-            </TouchableOpacity>
-          </View>
-        )
-      }
-    </SafeAreaView>
+      
+      {isLogin ? (
+        <View style={styles.inputContainer}>
+          <Text style={styles.textInput}>Your Email</Text>
+          <TextInput 
+            style={[styles.inputField, errors.email && styles.inputError]} 
+            placeholder='contact@gmail.com'
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            editable={!loading}
+          />
+          {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
+          
+          <Text style={styles.textInput}>Password</Text>
+          <TextInput 
+            style={[styles.inputField, errors.password && styles.inputError]} 
+            placeholder='********'
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            editable={!loading}
+          />
+          {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
+          
+          <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
+            <Text style={styles.forgot}>Forgot password?</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.button, loading && styles.buttonDisabled]} 
+            onPress={handleSubmit}
+            disabled={loading}
+          >
+            <Text style={styles.buttonText}>
+              {loading ? 'Loading...' : 'Continue'}
+            </Text>
+          </TouchableOpacity>
+          
+          <Text style={styles.or}>----------Or----------</Text>
+          <TouchableOpacity 
+            style={[styles.googleButton, loading && styles.buttonDisabled]}
+            onPress={handleGoogleSignIn}
+            disabled={loading}
+          >
+            <Ionicons name="logo-google" size={30} color="#1e6107ff" />
+            <Text style={styles.googleButtonText}>
+              {loading ? 'Loading...' : 'Login with Google'}
+            </Text>
+          </TouchableOpacity>
+          
+          <Text style={styles.account}>
+            Don't have an account?
+            <Text style={styles.signUp} onPress={() => toggleForm(false)}> Sign up</Text>
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.inputContainer}>
+          <Text style={styles.textInput}>Your Name</Text>
+          <TextInput 
+            style={[styles.inputField, errors.name && styles.inputError]} 
+            placeholder='Enter your name...'
+            value={name}
+            onChangeText={setName}
+            editable={!loading}
+          />
+          {errors.name ? <Text style={styles.errorText}>{errors.name}</Text> : null}
+          
+          <Text style={styles.textInput}>Your Email</Text>
+          <TextInput 
+            style={[styles.inputField, errors.email && styles.inputError]} 
+            placeholder='contact@gmail.com...'
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            editable={!loading}
+          />
+          {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
+          
+          <Text style={styles.passwordTextInput}>Create Password</Text>
+          <TextInput 
+            style={[styles.inputField, errors.password && styles.inputError]} 
+            placeholder='Enter your Password...'
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            editable={!loading}
+          />
+          {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
+          
+          <TouchableOpacity 
+            style={[styles.button2, loading && styles.buttonDisabled]} 
+            onPress={handleSubmit}
+            disabled={loading}
+          >
+            <Text style={styles.buttonText}>
+              {loading ? 'Creating Account...' : 'Continue'}
+            </Text>
+          </TouchableOpacity>
+          
+          <Text style={styles.or}>----------Or----------</Text>
+          <TouchableOpacity 
+            style={[styles.googleButton, loading && styles.buttonDisabled]}
+            onPress={handleGoogleSignIn}
+            disabled={loading}
+          >
+            <Ionicons name="logo-google" size={30} color="#1e6107ff" />
+            <Text style={styles.googleButtonText}>
+              {loading ? 'Loading...' : 'Sign up with Google'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -209,7 +350,8 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 5,  
     alignItems: 'center',
-    backgroundColor: 'white'
+    backgroundColor: 'white',
+    paddingTop: '20%'
   },
   CropMateFirstPage:{
     width: '40%',
@@ -336,5 +478,8 @@ const styles = StyleSheet.create({
   },
   signUp:{
     color: '#3b6dc8ff',
-  }
+  },
+  buttonDisabled:{
+    opacity: 0.6,
+  },
 });
