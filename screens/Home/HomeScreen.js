@@ -14,17 +14,19 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { useNotifications } from '../../context/NotificationsContext';
 import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
 import CropMateLogo from '../../assets/Images/Logo_c.png';
-// import { useNavigation } from '@react-navigation/native'; // Import useNavigation
-// import { useNotifications } from '../../context/NotificationsContext'; // Import useNotifications
 
 const { width: screenWidth } = Dimensions.get('window');
 
 const HomeScreen = () => {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const { unreadCount } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
   const [deviceData, setDeviceData] = useState({
     device_id: "esp32-farm-001",
@@ -83,18 +85,24 @@ const HomeScreen = () => {
               </View>
             </View>
           </View>
-          {/* <Text style={styles.welcomeText}>Divin Mathem's, Farmer</Text> */}
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.headerIcon}>
             <Ionicons name="calendar-outline" size={24} color="#2E2E2E" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.headerIcon}>
+          <TouchableOpacity 
+            style={styles.headerIcon}
+            onPress={() => navigation.navigate('Notifications')}
+          >
             <View>
               <Ionicons name="notifications-outline" size={24} color="#2E2E2E" />
-              <View style={styles.notificationBadge}>
-                <Text style={styles.badgeText}>3</Text>
-              </View>
+              {unreadCount > 0 && (
+                <View style={styles.notificationBadge}>
+                  <Text style={styles.badgeText}>
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </Text>
+                </View>
+              )}
             </View>
           </TouchableOpacity>
         </View>
@@ -209,7 +217,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    // backgroundColor: '#E8F5E8',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 5,
@@ -218,19 +225,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
-    // borderWidth: 1,
-    // borderColor: 'rgba(76, 175, 80, 0.2)',
     position: 'relative',
     marginBottom: 20,
   },
   logo:{
     width: '100%',
     height: '100%'
-  },
-  sproutIcon: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
   },
   appNameContainer: {
     flexDirection: 'column',
@@ -264,13 +264,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-//   welcomeText: {
-//     fontSize: 13,
-//     color: '#7B7B7B',
-//     marginTop: 20,
-//     marginBottom:-5,
-
-//   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',

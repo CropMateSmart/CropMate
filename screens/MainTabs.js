@@ -13,9 +13,25 @@ import ChatInterfaceScreen from './AIAssistant/ChatInterfaceScreen';
 import AnalysisScreen from './Analysis/AnalysisScreen';
 import AgronomistScreen from './Agronomist/AgronomistScreen';
 import ProfileScreen from './Profile/ProfileScreen';
+import NotificationsScreen from './Home/notifications/NotificationsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
+
+// Create a stack navigator for the Home tab (including notifications)
+function HomeStackScreen() {
+  return (
+    <Stack.Navigator 
+      screenOptions={{ 
+        headerShown: false,
+        cardStyle: { backgroundColor: 'white' }
+      }}
+    >
+      <Stack.Screen name="HomeMain" component={HomeScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+    </Stack.Navigator>
+  );
+}
 
 // Create a stack navigator for the AI Assistant tab
 function AssistantStackScreen() {
@@ -136,7 +152,7 @@ export default function MainTabs() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeStackScreen}
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
