@@ -18,6 +18,8 @@ import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
 import CropMateLogo from '../../assets/Images/Logo_c.png';
+import { useNavigation } from '@react-navigation/native'; // Import useNavigation
+import { useNotifications } from '../../context/NotificationsContext'; // Import useNotifications
 
 const { width: screenWidth } = Dimensions.get('window');
 
