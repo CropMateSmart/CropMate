@@ -47,19 +47,19 @@ const NotificationItem = ({ notification, isLast }) => {
   };
 
   const handleView = () => {
-    // Mark as read when viewed
-    if (!notification.read) {
-      markAsRead(notification.id);
-    }
+    // // Mark as read when viewed
+    // if (!notification.read) {
+    //   markAsRead(notification.id);
+    // }
     
-    // Navigate to the relevant screen - use tab navigation instead
-    if (notification.screen) {
-      // Navigate to the specific tab
-      navigation.navigate(notification.screen);
-    } else {
-      // Fallback to home
-      navigation.navigate('Home');
-    }
+    // // Navigate to the relevant screen - use tab navigation instead
+    // if (notification.screen) {
+    //   // Navigate to the specific tab
+    //   navigation.navigate(notification.screen);
+    // } else {
+    //   // Fallback to home
+    //   navigation.navigate('Home');
+    // }
   };
 
   const handleDelete = () => {
