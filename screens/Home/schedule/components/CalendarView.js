@@ -54,47 +54,49 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
         <Text style={styles.monthText}>{formatMonthYear(selectedDate)}</Text>
       </View>
 
-      {/* Calendar */}
-      <Calendar
-        current={selectedDate.toISOString().split('T')[0]}
-        onDayPress={(day) => {
-          onDateSelect(new Date(day.timestamp));
-        }}
-        markedDates={getMarkedDates()}
-        hideExtraDays={true}
-        theme={{
-          backgroundColor: '#ffffff',
-          calendarBackground: '#ffffff',
-          textSectionTitleColor: '#2d5a3c',
-          selectedDayBackgroundColor: '#2d5a3c',
-          selectedDayTextColor: '#ffffff',
-          todayTextColor: '#2d5a3c',
-          dayTextColor: '#2d3b45',
-          textDisabledColor: '#d9e1e8',
-          dotColor: '#2d5a3c',
-          selectedDotColor: '#ffffff',
-          arrowColor: '#2d5a3c',
-          monthTextColor: '#2d5a3c',
-          textDayFontWeight: '500',
-          textMonthFontWeight: '700',
-          textDayHeaderFontWeight: '600',
-          textDayFontSize: 16,
-          textMonthFontSize: 18,
-          textDayHeaderFontSize: 14,
-          'stylesheet.calendar.header': {
-            week: {
-              marginTop: 10,
-              marginBottom: 5,
-              flexDirection: 'row',
-              justifyContent: 'space-around',
-              borderBottomWidth: 1,
-              borderBottomColor: '#f0f0f0',
-              paddingBottom: 10,
+      {/* Calendar - Takes full available space */}
+      <View style={styles.calendarWrapper}>
+        <Calendar
+          current={selectedDate.toISOString().split('T')[0]}
+          onDayPress={(day) => {
+            onDateSelect(new Date(day.timestamp));
+          }}
+          markedDates={getMarkedDates()}
+          hideExtraDays={true}
+          theme={{
+            backgroundColor: '#ffffff',
+            calendarBackground: '#ffffff',
+            textSectionTitleColor: '#2d5a3c',
+            selectedDayBackgroundColor: '#2d5a3c',
+            selectedDayTextColor: '#ffffff',
+            todayTextColor: '#2d5a3c',
+            dayTextColor: '#2d3b45',
+            textDisabledColor: '#d9e1e8',
+            dotColor: '#2d5a3c',
+            selectedDotColor: '#ffffff',
+            arrowColor: '#2d5a3c',
+            monthTextColor: '#2d5a3c',
+            textDayFontWeight: '500',
+            textMonthFontWeight: '700',
+            textDayHeaderFontWeight: '600',
+            textDayFontSize: 16,
+            textMonthFontSize: 18,
+            textDayHeaderFontSize: 14,
+            'stylesheet.calendar.header': {
+              week: {
+                marginTop: 10,
+                marginBottom: 5,
+                flexDirection: 'row',
+                justifyContent: 'space-around',
+                borderBottomWidth: 1,
+                borderBottomColor: '#f0f0f0',
+                paddingBottom: 10,
+              }
             }
-          }
-        }}
-        style={styles.calendar}
-      />
+          }}
+          style={styles.calendar}
+        />
+      </View>
       
       {/* Legend */}
       <View style={styles.legend}>
@@ -117,6 +119,7 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
 
 const styles = StyleSheet.create({
   calendarContainer: {
+    flex: 1,
     backgroundColor: '#ffffff',
     margin: 16,
     borderRadius: 16,
@@ -130,13 +133,17 @@ const styles = StyleSheet.create({
   calendarHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 20,
     gap: 12,
   },
   monthText: {
     fontSize: 20,
     fontWeight: '700',
     color: '#2d5a3c',
+  },
+  calendarWrapper: {
+    flex: 1,
+    justifyContent: 'center',
   },
   calendar: {
     borderRadius: 12,

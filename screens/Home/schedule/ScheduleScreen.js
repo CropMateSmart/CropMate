@@ -99,13 +99,6 @@ const ScheduleScreen = () => {
     );
   };
 
-  const getSchedulesForSelectedDate = () => {
-    return schedules.filter(schedule => {
-      const scheduleDate = new Date(schedule.date);
-      return scheduleDate.toDateString() === selectedDate.toDateString();
-    });
-  };
-
   const getAllSchedulesSorted = () => {
     return schedules.sort((a, b) => new Date(a.date) - new Date(b.date));
   };
@@ -116,7 +109,7 @@ const ScheduleScreen = () => {
       
       <ScheduleHeader onBackPress={handleBackPress} />
       
-      {/* Tab Navigation - Improved Design */}
+      {/* Tab Navigation */}
       <View style={styles.tabContainer}>
         <TouchableOpacity 
           style={[styles.tab, activeTab === 'calendar' && styles.activeTab]}
@@ -147,37 +140,25 @@ const ScheduleScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Content Area */}
+      {/* Content Area - Simplified */}
       <View style={styles.content}>
         {activeTab === 'calendar' ? (
-          <View style={styles.calendarView}>
-            <CalendarView
-              selectedDate={selectedDate}
-              onDateSelect={handleDateSelect}
-              schedules={schedules}
-            />
-            <View style={styles.scheduleListContainer}>
-              <SchedulesListView
-                schedules={getSchedulesForSelectedDate()}
-                onEditSchedule={handleEditSchedule}
-                onDeleteSchedule={handleDeleteSchedule}
-                selectedDate={selectedDate}
-                onAddSchedule={handleAddSchedule}
-                showDateHeader={true}
-              />
-            </View>
-          </View>
+          // Calendar View - Only calendar, no schedules list below
+          <CalendarView
+            selectedDate={selectedDate}
+            onDateSelect={handleDateSelect}
+            schedules={schedules}
+          />
         ) : (
-          <View style={styles.listView}>
-            <SchedulesListView
-              schedules={getAllSchedulesSorted()}
-              onEditSchedule={handleEditSchedule}
-              onDeleteSchedule={handleDeleteSchedule}
-              selectedDate={selectedDate}
-              onAddSchedule={handleAddSchedule}
-              showDateHeader={false}
-            />
-          </View>
+          // List View - Full screen schedules list
+          <SchedulesListView
+            schedules={getAllSchedulesSorted()}
+            onEditSchedule={handleEditSchedule}
+            onDeleteSchedule={handleDeleteSchedule}
+            selectedDate={selectedDate}
+            onAddSchedule={handleAddSchedule}
+            showDateHeader={false}
+          />
         )}
       </View>
 
@@ -249,16 +230,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  calendarView: {
-    flex: 1,
-  },
-  listView: {
-    flex: 1,
-  },
-  scheduleListContainer: {
-    flex: 1,
-    marginTop: 8,
   },
   fab: {
     position: 'absolute',
