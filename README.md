@@ -27,6 +27,7 @@ npm install moment
 
 npm install react-native-calendars
 npm install @react-navigation/stack
+npx expo install @react-native-community/datetimepicker
 
 # Firebase
 npm install firebase
