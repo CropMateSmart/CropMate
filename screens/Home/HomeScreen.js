@@ -131,7 +131,7 @@ const HomeScreen = () => {
             <Text style={styles.actionText}>Weather</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionCard}>
+          <TouchableOpacity style={styles.actionCard} onPress={() => navigation.navigate('Schedule')}>
             <View style={styles.actionIconContainer}>
               <MaterialCommunityIcons name="calendar-check" size={28} color="#47C14B" />
             </View>
