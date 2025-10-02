@@ -22,7 +22,7 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
                   schedule.type === 'harvest' ? '#ffc107' : 
                   schedule.type === 'treatment' ? '#dc3545' : '#007bff',
         selected: dateStr === selectedDate.toISOString().split('T')[0],
-        selectedColor: '#2d5a3c',
+        selectedColor: '#4CAF50', // Light Green
         selectedTextColor: '#ffffff'
       };
     });
@@ -31,7 +31,7 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
     if (!marked[selectedDateStr]) {
       marked[selectedDateStr] = { 
         selected: true, 
-        selectedColor: '#2d5a3c',
+        selectedColor: '#4CAF50', // Light Green
         selectedTextColor: '#ffffff'
       };
     }
@@ -50,11 +50,11 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
     <View style={styles.calendarContainer}>
       {/* Header with current month */}
       <View style={styles.calendarHeader}>
-        <Ionicons name="calendar-outline" size={24} color="#2d5a3c" />
+        <Ionicons name="calendar-outline" size={24} color="#4CAF50" />
         <Text style={styles.monthText}>{formatMonthYear(selectedDate)}</Text>
       </View>
 
-      {/* Calendar - Takes full available space */}
+      {/* Calendar */}
       <View style={styles.calendarWrapper}>
         <Calendar
           current={selectedDate.toISOString().split('T')[0]}
@@ -66,16 +66,16 @@ const CalendarView = ({ selectedDate, onDateSelect, schedules }) => {
           theme={{
             backgroundColor: '#ffffff',
             calendarBackground: '#ffffff',
-            textSectionTitleColor: '#2d5a3c',
-            selectedDayBackgroundColor: '#2d5a3c',
+            textSectionTitleColor: '#4CAF50', // Light Green
+            selectedDayBackgroundColor: '#4CAF50', // Light Green
             selectedDayTextColor: '#ffffff',
-            todayTextColor: '#2d5a3c',
+            todayTextColor: '#4CAF50', // Light Green
             dayTextColor: '#2d3b45',
             textDisabledColor: '#d9e1e8',
-            dotColor: '#2d5a3c',
+            dotColor: '#4CAF50', // Light Green
             selectedDotColor: '#ffffff',
-            arrowColor: '#2d5a3c',
-            monthTextColor: '#2d5a3c',
+            arrowColor: '#4CAF50', // Light Green
+            monthTextColor: '#4CAF50', // Light Green
             textDayFontWeight: '500',
             textMonthFontWeight: '700',
             textDayHeaderFontWeight: '600',
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#2d5a3c',
+    color: '#4CAF50', // Light Green
   },
   calendarWrapper: {
     flex: 1,

@@ -8,7 +8,8 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Platform
+  Platform,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -21,11 +22,12 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
     time: new Date(),
     notes: '',
     reminder: true,
-    reminderTime: 30, // minutes before
+    reminderTime: 30,
   });
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     if (initialData) {
@@ -50,11 +52,36 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
         reminderTime: 30,
       });
     }
+    setErrors({});
   }, [initialData, selectedDate]);
 
-  const handleSave = () => {
+  const validateForm = () => {
+    const newErrors = {};
+    
+    // Validate crop name
     if (!formData.cropName.trim()) {
-      alert('Please enter a crop name');
+      newErrors.cropName = 'Crop name is required';
+    }
+
+    // Validate date and time - prevent past dates
+    const scheduledDateTime = new Date(formData.date);
+    scheduledDateTime.setHours(formData.time.getHours());
+    scheduledDateTime.setMinutes(formData.time.getMinutes());
+    scheduledDateTime.setSeconds(0, 0);
+
+    const now = new Date();
+    now.setSeconds(0, 0);
+
+    if (scheduledDateTime < now) {
+      newErrors.dateTime = 'Cannot schedule for past date and time';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSave = () => {
+    if (!validateForm()) {
       return;
     }
 
@@ -68,6 +95,22 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
       ...formData,
       date: scheduledDateTime.toISOString(),
     });
+  };
+
+  const handleDateChange = (event, selectedDate) => {
+    setShowDatePicker(false);
+    if (selectedDate) {
+      setFormData({ ...formData, date: selectedDate });
+      setErrors({ ...errors, dateTime: null });
+    }
+  };
+
+  const handleTimeChange = (event, selectedTime) => {
+    setShowTimePicker(false);
+    if (selectedTime) {
+      setFormData({ ...formData, time: selectedTime });
+      setErrors({ ...errors, dateTime: null });
+    }
   };
 
   const scheduleTypes = [
@@ -107,11 +150,15 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Crop Name *</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, errors.cropName && styles.inputError]}
               placeholder="Enter crop name (e.g., Tomatoes, Maize)"
               value={formData.cropName}
-              onChangeText={(text) => setFormData({ ...formData, cropName: text })}
+              onChangeText={(text) => {
+                setFormData({ ...formData, cropName: text });
+                setErrors({ ...errors, cropName: null });
+              }}
             />
+            {errors.cropName && <Text style={styles.errorText}>{errors.cropName}</Text>}
           </View>
 
           {/* Schedule Type */}
@@ -130,7 +177,7 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
                   <Ionicons
                     name={type.icon}
                     size={20}
-                    color={formData.type === type.id ? '#ffffff' : '#2d5a3c'}
+                    color={formData.type === type.id ? '#ffffff' : '#4CAF50'}
                   />
                   <Text style={[
                     styles.typeButtonText,
@@ -148,7 +195,7 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
             <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
               <Text style={styles.label}>Date</Text>
               <TouchableOpacity 
-                style={styles.dateTimeButton}
+                style={[styles.dateTimeButton, errors.dateTime && styles.inputError]}
                 onPress={() => setShowDatePicker(true)}
               >
                 <Ionicons name="calendar" size={16} color="#6c757d" />
@@ -161,7 +208,7 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
             <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
               <Text style={styles.label}>Time</Text>
               <TouchableOpacity 
-                style={styles.dateTimeButton}
+                style={[styles.dateTimeButton, errors.dateTime && styles.inputError]}
                 onPress={() => setShowTimePicker(true)}
               >
                 <Ionicons name="time" size={16} color="#6c757d" />
@@ -172,18 +219,18 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
             </View>
           </View>
 
+          {errors.dateTime && (
+            <Text style={styles.errorText}>{errors.dateTime}</Text>
+          )}
+
           {/* Date Picker */}
           {showDatePicker && (
             <DateTimePicker
               value={formData.date}
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedDate) => {
-                setShowDatePicker(false);
-                if (selectedDate) {
-                  setFormData({ ...formData, date: selectedDate });
-                }
-              }}
+              minimumDate={new Date()} // Prevent past dates
+              onChange={handleDateChange}
             />
           )}
 
@@ -193,12 +240,7 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
               value={formData.time}
               mode="time"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedTime) => {
-                setShowTimePicker(false);
-                if (selectedTime) {
-                  setFormData({ ...formData, time: selectedTime });
-                }
-              }}
+              onChange={handleTimeChange}
             />
           )}
 
@@ -210,7 +252,7 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
                 value={formData.reminder}
                 onValueChange={(value) => setFormData({ ...formData, reminder: value })}
                 trackColor={{ false: '#767577', true: '#81b0ff' }}
-                thumbColor={formData.reminder ? '#2d5a3c' : '#f4f3f4'}
+                thumbColor={formData.reminder ? '#4CAF50' : '#f4f3f4'}
               />
             </View>
 
@@ -287,7 +329,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2d5a3c',
+    color: '#4CAF50', // Light Green
   },
   closeButton: {
     padding: 4,
@@ -325,6 +367,14 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 16,
     color: '#2d3b45',
+  },
+  inputError: {
+    borderColor: '#dc3545',
+  },
+  errorText: {
+    color: '#dc3545',
+    fontSize: 12,
+    marginTop: 4,
   },
   textArea: {
     minHeight: 80,
@@ -365,14 +415,14 @@ const styles = StyleSheet.create({
     margin: 4,
   },
   typeButtonSelected: {
-    backgroundColor: '#2d5a3c',
-    borderColor: '#2d5a3c',
+    backgroundColor: '#4CAF50', // Light Green
+    borderColor: '#4CAF50',
   },
   typeButtonText: {
     marginLeft: 6,
     fontSize: 14,
     fontWeight: '500',
-    color: '#2d5a3c',
+    color: '#4CAF50', // Light Green
   },
   typeButtonTextSelected: {
     color: '#ffffff',
@@ -400,8 +450,8 @@ const styles = StyleSheet.create({
     margin: 4,
   },
   reminderButtonSelected: {
-    backgroundColor: '#2d5a3c',
-    borderColor: '#2d5a3c',
+    backgroundColor: '#4CAF50', // Light Green
+    borderColor: '#4CAF50',
   },
   reminderButtonText: {
     fontSize: 12,
@@ -425,7 +475,7 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     flex: 1,
-    backgroundColor: '#2d5a3c',
+    backgroundColor: '#4CAF50', // Light Green
     borderRadius: 8,
     padding: 16,
     marginLeft: 8,

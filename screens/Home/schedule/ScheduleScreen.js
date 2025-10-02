@@ -109,7 +109,7 @@ const ScheduleScreen = () => {
       
       <ScheduleHeader onBackPress={handleBackPress} />
       
-      {/* Tab Navigation */}
+      {/* Tab Navigation - Light Green Theme */}
       <View style={styles.tabContainer}>
         <TouchableOpacity 
           style={[styles.tab, activeTab === 'calendar' && styles.activeTab]}
@@ -118,7 +118,7 @@ const ScheduleScreen = () => {
           <Ionicons 
             name="calendar" 
             size={20} 
-            color={activeTab === 'calendar' ? '#ffffff' : '#2d5a3c'} 
+            color={activeTab === 'calendar' ? '#ffffff' : '#4CAF50'} 
           />
           <Text style={[styles.tabText, activeTab === 'calendar' && styles.activeTabText]}>
             Calendar
@@ -132,7 +132,7 @@ const ScheduleScreen = () => {
           <Ionicons 
             name="list" 
             size={20} 
-            color={activeTab === 'list' ? '#ffffff' : '#2d5a3c'} 
+            color={activeTab === 'list' ? '#ffffff' : '#4CAF50'} 
           />
           <Text style={[styles.tabText, activeTab === 'list' && styles.activeTabText]}>
             List
@@ -140,17 +140,15 @@ const ScheduleScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Content Area - Simplified */}
+      {/* Content Area */}
       <View style={styles.content}>
         {activeTab === 'calendar' ? (
-          // Calendar View - Only calendar, no schedules list below
           <CalendarView
             selectedDate={selectedDate}
             onDateSelect={handleDateSelect}
             schedules={schedules}
           />
         ) : (
-          // List View - Full screen schedules list
           <SchedulesListView
             schedules={getAllSchedulesSorted()}
             onEditSchedule={handleEditSchedule}
@@ -162,7 +160,7 @@ const ScheduleScreen = () => {
         )}
       </View>
 
-      {/* Floating Action Button */}
+      {/* Floating Action Button - Light Green */}
       <TouchableOpacity 
         style={styles.fab}
         onPress={handleAddSchedule}
@@ -213,8 +211,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   activeTab: {
-    backgroundColor: '#2d5a3c',
-    shadowColor: '#2d5a3c',
+    backgroundColor: '#4CAF50', // Light Green
+    shadowColor: '#4CAF50',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -223,7 +221,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2d5a3c',
+    color: '#4CAF50', // Light Green
   },
   activeTabText: {
     color: '#ffffff',
@@ -238,7 +236,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#2d5a3c',
+    backgroundColor: '#4CAF50', // Light Green
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
