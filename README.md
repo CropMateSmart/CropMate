@@ -34,3 +34,10 @@ npm install firebase
 
 # Firebase/Async-Storage
 npx expo install @react-native-async-storage/async-storage
+
+# smart-chat integration features
+npm install @react-native-async-storage/async-storage
+npm install expo-image-picker
+npm install expo-av
+npm install react-native-gesture-handler
+npm install react-native-swipeable
