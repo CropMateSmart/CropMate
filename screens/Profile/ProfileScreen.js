@@ -10,6 +10,7 @@ import {
   Animated,
   Switch,
   Image,
+  Alert, // Import Alert for the prompt
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +32,12 @@ const ProfileScreen = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [activeSection, setActiveSection] = useState('Profile');
+
+  // State for profile picture and farmer details
+  const [profileImage, setProfileImage] = useState(null); // Stores URI of selected image
+  const [farmerName, setFarmerName] = useState("Divin Mathem's");
+  const [farmerTitle, setFarmerTitle] = useState("Professional Farmer");
+  const [farmerLocation, setFarmerLocation] = useState("Benoni, Gauteng");
   
   // Section positions (will be updated after layout)
   const sectionPositions = useRef({
@@ -81,6 +88,74 @@ const ProfileScreen = () => {
     sectionPositions[sectionName.toLowerCase()] = yPosition;
   };
 
+  // Function to handle editing farmer details
+  const handleEditFarmerDetails = () => {
+    Alert.prompt(
+      "Edit Farmer Details",
+      "Enter new details for your profile:",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Save",
+          onPress: (newName, newTitle, newLocation) => {
+            // For simplicity, we'll just update name for now.
+            // A more robust solution would involve a custom modal or multiple prompts.
+            Alert.prompt(
+              "Edit Farmer Name",
+              "Enter new farmer name:",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Save",
+                  onPress: (name) => {
+                    if (name) setFarmerName(name);
+                    Alert.prompt(
+                      "Edit Farmer Title",
+                      "Enter new farmer title:",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Save",
+                          onPress: (title) => {
+                            if (title) setFarmerTitle(title);
+                            Alert.prompt(
+                              "Edit Farmer Location",
+                              "Enter new farmer location:",
+                              [
+                                { text: "Cancel", style: "cancel" },
+                                {
+                                  text: "Save",
+                                  onPress: (location) => {
+                                    if (location) setFarmerLocation(location);
+                                  }
+                                }
+                              ],
+                              "plain-text",
+                              farmerLocation
+                            );
+                          }
+                        }
+                      ],
+                      "plain-text",
+                      farmerTitle
+                    );
+                  }
+                }
+              ],
+              "plain-text",
+              farmerName
+            );
+          }
+        }
+      ],
+      "plain-text",
+      farmerName // Initial value for the prompt
+    );
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -107,7 +182,7 @@ const ProfileScreen = () => {
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>{activeSection}</Text>
-          <TouchableOpacity style={styles.editButton}>
+          <TouchableOpacity style={styles.editButton} onPress={handleEditFarmerDetails}>
             <Ionicons name="pencil" size={20} color="#47C14B" />
           </TouchableOpacity>
         </View>
@@ -132,7 +207,13 @@ const ProfileScreen = () => {
             updateSectionPosition('profile', layout.y);
           }}
         >
-          <ProfileHeader />
+          <ProfileHeader 
+            profileImage={profileImage}
+            onImageChange={setProfileImage}
+            farmerName={farmerName}
+            farmerTitle={farmerTitle}
+            farmerLocation={farmerLocation}
+          />
         </View>
 
         {/* Account Section */}

@@ -1,29 +1,49 @@
 // screens/Profile/components/ProfileHeader.js
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 
-const ProfileHeader = () => {
+const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, farmerLocation }) => {
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Denied', 'Sorry, we need camera roll permissions to make this work!');
+      return;
+    }
+
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      onImageChange(result.assets[0].uri);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.profileCard}>
         <View style={styles.avatarContainer}>
           <Image
-            source={require('../../../assets/Images/divin.jpeg')}
+            source={profileImage ? { uri: profileImage } : require('../../../assets/Images/divin.jpeg')}
             style={styles.avatar}
           />
-          <TouchableOpacity style={styles.cameraButton}>
+          <TouchableOpacity style={styles.cameraButton} onPress={pickImage}>
             <Ionicons name="camera" size={16} color="white" />
           </TouchableOpacity>
         </View>
         
         <View style={styles.userInfo}>
-          <Text style={styles.userName}>Divin Mathem's</Text>
-          <Text style={styles.userTitle}>Professional Farmer</Text>
+          <Text style={styles.userName}>{farmerName}</Text>
+          <Text style={styles.userTitle}>{farmerTitle}</Text>
           <View style={styles.locationContainer}>
             <Ionicons name="location" size={14} color="#9B9B9B" />
-            <Text style={styles.locationText}>Benoni, Gauteng</Text>
+            <Text style={styles.locationText}>{farmerLocation}</Text>
           </View>
         </View>
         
