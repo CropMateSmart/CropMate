@@ -19,7 +19,7 @@ import WeatherWidget from './components/WeatherWidget';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-const HomeScreen = () => {
+const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [deviceData, setDeviceData] = useState({
@@ -132,12 +132,15 @@ const HomeScreen = () => {
             <Text style={styles.actionText}>Schedule</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionCard}>
-            <View style={styles.actionIconContainer}>
-              <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
-            </View>
-            <Text style={styles.actionText}>My Crops</Text>
-          </TouchableOpacity>
+        <TouchableOpacity 
+         style={styles.actionCard}
+         onPress={() => navigation.navigate('MyCrops')}
+        >
+        <View style={styles.actionIconContainer}>
+        <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
+        </View>
+        <Text style={styles.actionText}>My Crops</Text>
+        </TouchableOpacity>
           
           <TouchableOpacity style={styles.actionCard}>
             <View style={styles.actionIconContainer}>
