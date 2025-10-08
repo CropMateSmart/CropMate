@@ -1,4 +1,6 @@
 // screens/Profile/ProfileScreen.js
+import { useNavigation } from '@react-navigation/native';
+import FarmDetailsButton from './components/FarmDetailsButton';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -26,12 +28,20 @@ import ProfileSection from './components/ProfileSection';
 import ProfileMenuItem from './components/ProfileMenuItem';
 
 const ProfileScreen = () => {
+   const navigation = useNavigation(); // ADD THIS LINE
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [activeSection, setActiveSection] = useState('Profile');
+   const [farmCount, setFarmCount] = useState(1); // You can update this dynamically
+    const handleFarmDetailsPress = () => {
+    navigation.navigate('FarmDetails', {
+      farmCount: farmCount,
+      farmerName: farmerName,
+    });
+  };
 
   // State for profile picture and farmer details
   const [profileImage, setProfileImage] = useState(null); // Stores URI of selected image
@@ -230,26 +240,27 @@ const ProfileScreen = () => {
               description="Update your personal details"
               onPress={() => console.log('Personal Information')}
             />
-            <ProfileMenuItem
-              icon="business"
-              title="Farm Details"
-              description="Manage your farm information"
-              onPress={() => console.log('Farm Details')}
-            />
-            <ProfileMenuItem
-              icon="shield-checkmark"
-              title="Security"
-              description="Change password & security settings"
-              onPress={() => console.log('Security')}
-            />
-            <ProfileMenuItem
-              icon="card"
-              title="Subscription"
-              description="Manage your premium plan"
-              badge="Premium"
-              onPress={() => console.log('Subscription')}
-            />
-          </ProfileSection>
+            <View style={styles.farmDetailsContainer}>
+      <FarmDetailsButton 
+        onPress={handleFarmDetailsPress}
+        farmCount={farmCount}
+      />
+    </View>
+    
+    <ProfileMenuItem
+      icon="shield-checkmark"
+      title="Security"
+      description="Change password & security settings"
+      onPress={() => console.log('Security')}
+    />
+    <ProfileMenuItem
+      icon="card"
+      title="Subscription"
+      description="Manage your premium plan"
+      badge="Premium"
+      onPress={() => console.log('Subscription')}
+    />
+  </ProfileSection>
         </View>
 
         {/* Preferences Section */}
@@ -413,6 +424,9 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 13,
     color: 'grey',
+  },
+  farmDetailsContainer: {
+    marginBottom: 8,
   },
 });
 

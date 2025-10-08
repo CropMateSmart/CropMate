@@ -7,6 +7,7 @@ import Login from './screens/Auth/Login';
 import ForgotPasswordScreen from './screens/Auth/ForgotPasswordScreen';
 import VerificationScreen from './screens/Auth/VerificationScreen';
 import MainTabs from './screens/MainTabs';
+import FarmDetailsScreen from './screens/Profile/FarmDetailsScreen';
 import { NotificationsProvider } from './context/NotificationsContext';
 
 const Stack = createNativeStackNavigator();
@@ -44,6 +45,15 @@ export default function App() {
               options={{ 
                 headerShown: false,
                 gestureEnabled: false
+              }}
+             />
+            {/* ADD FARM DETAILS SCREEN */}
+            <Stack.Screen 
+              name="FarmDetails" 
+              component={FarmDetailsScreen} 
+              options={{ 
+                headerShown: false,
+                animation: 'slide_from_right'
               }}
             />
           </Stack.Navigator>
