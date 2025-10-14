@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Import all screens
 import HomeScreen from './Home/HomeScreen';
 import AIAssistantScreen from './AIAssistant/AIAssistantScreen';
-import ChatInterfaceScreen from './AIAssistant/ChatInterfaceScreen';
 import AnalysisScreen from './Analysis/AnalysisScreen';
 import AgronomistScreen from './Agronomist/AgronomistScreen';
 import ProfileScreen from './Profile/ProfileScreen';
@@ -47,7 +46,6 @@ function AssistantStackScreen() {
       }}
     >
       <Stack.Screen name="AssistantHome" component={AIAssistantScreen} />
-      <Stack.Screen name="ChatInterface" component={ChatInterfaceScreen} />
     </Stack.Navigator>
   );
 }

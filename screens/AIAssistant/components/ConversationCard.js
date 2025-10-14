@@ -1,107 +1,196 @@
 // screens/AIAssistant/components/ConversationCard.js
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Animated,
+  Alert
+} from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { formatDate } from '../utils/helpers';
 
-const ConversationCard = ({ conversation, onPress, index }) => {
-  const getIconByType = (type) => {
-    switch (type) {
-      case 'disease':
-        return { name: 'leaf', color: '#FF6B6B' };
-      case 'soil':
-        return { name: 'layers', color: '#95A99C' };
-      case 'irrigation':
-        return { name: 'water', color: '#5B9FFF' };
-      default:
-        return { name: 'chatbubble', color: '#47C14B' };
-    }
+const ConversationCard = ({ conversation, onPress, onDelete, onArchive }) => {
+  const swipeableRef = useRef(null);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePress = () => {
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.98,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start(() => onPress());
   };
 
-  const formatTime = (timestamp) => {
-    const now = new Date();
-    const diff = now - timestamp;
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (days > 0) return `${days}d ago`;
-    if (hours > 0) return `${hours}h ago`;
-    if (minutes > 0) return `${minutes}m ago`;
-    return 'Just now';
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete Conversation',
+      'Are you sure you want to delete this conversation?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => onDelete(),
+        },
+      ]
+    );
   };
 
-  const icon = getIconByType(conversation.type);
+  const renderRightActions = () => (
+    <View style={styles.swipeActions}>
+      <TouchableOpacity
+        style={[styles.swipeAction, styles.archiveAction]}
+        onPress={() => {
+          swipeableRef.current?.close();
+          onArchive();
+        }}
+      >
+        <Ionicons 
+          name={conversation.isArchived ? "archive-outline" : "archive"} 
+          size={24} 
+          color="#FFFFFF" 
+        />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.swipeAction, styles.deleteAction]}
+        onPress={() => {
+          swipeableRef.current?.close();
+          confirmDelete();
+        }}
+      >
+        <Ionicons name="trash-outline" size={24} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const getConversationIcon = () => {
+    const lastMessage = conversation.messages?.[conversation.messages.length - 1];
+    if (lastMessage?.type === 'image') return 'image-outline';
+    if (lastMessage?.type === 'audio') return 'mic-outline';
+    return 'chatbubble-ellipses-outline';
+  };
 
   return (
-    <TouchableOpacity 
-      style={styles.container}
-      onPress={onPress}
-      activeOpacity={0.7}
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      friction={2}
+      rightThreshold={40}
     >
-      <View style={styles.card}>
-        {/* Icon */}
-        <View style={[styles.iconContainer, { backgroundColor: `${icon.color}15` }]}>
-          <Ionicons name={icon.name} size={20} color={icon.color} />
-        </View>
-
-        {/* Content */}
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={1}>{conversation.title}</Text>
-            <Text style={styles.time}>{formatTime(conversation.timestamp)}</Text>
+      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+        <TouchableOpacity
+          style={styles.container}
+          onPress={handlePress}
+          activeOpacity={0.7}
+        >
+          <View style={styles.iconContainer}>
+            <View style={[
+              styles.iconBackground,
+              conversation.isArchived && styles.archivedIconBackground
+            ]}>
+              <Ionicons
+                name={getConversationIcon()}
+                size={24}
+                color={conversation.isArchived ? '#B8860B' : '#47C14B'}
+              />
+            </View>
           </View>
-          <Text style={styles.message} numberOfLines={2}>{conversation.lastMessage}</Text>
-        </View>
 
-        {/* Actions */}
-        <View style={styles.actions}>
-          {conversation.unread && <View style={styles.unreadDot} />}
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="ellipsis-vertical" size={16} color="#9B9B9B" />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </TouchableOpacity>
+          <View style={styles.contentContainer}>
+            <View style={styles.header}>
+              <Text style={styles.title} numberOfLines={1}>
+                {conversation.title}
+              </Text>
+              <Text style={styles.time}>
+                {formatDate(conversation.lastModified)}
+              </Text>
+            </View>
+
+            {conversation.messages?.length > 0 && (
+              <Text style={styles.preview} numberOfLines={2}>
+                {conversation.messages[conversation.messages.length - 1].text || 
+                 (conversation.messages[conversation.messages.length - 1].type === 'image' ? '📷 Image' : '🎤 Voice message')}
+              </Text>
+            )}
+
+            <View style={styles.footer}>
+              <View style={styles.badges}>
+                {conversation.messages?.length > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {conversation.messages.length} message{conversation.messages.length !== 1 ? 's' : ''}
+                    </Text>
+                  </View>
+                )}
+                {conversation.isArchived && (
+                  <View style={[styles.badge, styles.archivedBadge]}>
+                    <Text style={[styles.badgeText, styles.archivedBadgeText]}>Archived</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </Swipeable>
   );
 };
 
+
+
+
+// Component Styles
 const styles = StyleSheet.create({
+  // ConversationCard styles
   container: {
-    marginBottom: 12,
-  },
-  card: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'white',
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    marginBottom: 12,
     padding: 16,
+    borderRadius: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
     elevation: 2,
   },
   iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginRight: 12,
   },
-  content: {
+  iconBackground: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(71, 193, 75, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  archivedIconBackground: {
+    backgroundColor: 'rgba(184, 134, 11, 0.1)',
+  },
+  contentContainer: {
     flex: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
     marginBottom: 4,
   },
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1A1A1A',
+    color: '#2E2E2E',
     flex: 1,
     marginRight: 8,
   },
@@ -109,25 +198,168 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9B9B9B',
   },
-  message: {
+  preview: {
     fontSize: 14,
-    color: '#666',
+    color: '#6B6B6B',
+    marginBottom: 8,
     lineHeight: 18,
   },
-  actions: {
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  badges: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  badge: {
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  badgeText: {
+    fontSize: 11,
+    color: '#6B6B6B',
+    fontWeight: '500',
+  },
+  archivedBadge: {
+    backgroundColor: '#FFE5B4',
+  },
+  archivedBadgeText: {
+    color: '#B8860B',
+  },
+  swipeActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 12,
   },
-  unreadDot: {
-    width: 8,
-    height: 8,
+  swipeAction: {
+    width: 70,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  archiveAction: {
+    backgroundColor: '#FFA500',
+  },
+  deleteAction: {
+    backgroundColor: '#FF4444',
+  },
+
+  // AudioRecorder styles
+  recordingContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    padding: 16,
+  },
+  recordingBackground: {
+    borderRadius: 12,
+    padding: 16,
+  },
+  waveContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 40,
+    marginBottom: 16,
+    gap: 3,
+  },
+  wave: {
+    width: 3,
+    height: 20,
+    borderRadius: 2,
+  },
+  recordingText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#47C14B',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  durationText: {
+    fontSize: 14,
+    color: '#6B6B6B',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  recordingControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 40,
+  },
+  cancelButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFE5E5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stopButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stopIcon: {
+    width: 24,
+    height: 24,
+    backgroundColor: '#FFFFFF',
     borderRadius: 4,
-    backgroundColor: '#47C14B',
-    marginRight: 8,
   },
-  actionButton: {
-    padding: 4,
+
+  // AudioPlayer styles
+  audioPlayerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    minWidth: 200,
+  },
+  playButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(71, 193, 75, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  userPlayButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  audioInfo: {
+    flex: 1,
+  },
+  waveformContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: 20,
+    marginBottom: 4,
+  },
+  waveformBar: {
+    width: 2,
+    borderRadius: 1,
+  },
+  progressBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    height: 2,
+    backgroundColor: '#47C14B',
+    borderRadius: 1,
+  },
+  audioDuration: {
+    fontSize: 11,
+    color: '#6B6B6B',
+    marginTop: 4,
+  },
+  userAudioDuration: {
+    color: 'rgba(255, 255, 255, 0.7)',
   },
 });
 
