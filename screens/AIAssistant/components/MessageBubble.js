@@ -1,137 +1,318 @@
 // screens/AIAssistant/components/MessageBubble.js
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useState, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  TouchableOpacity,
+  Animated,
+  Modal,
+  Dimensions
+} from 'react-native';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import AudioPlayer from './AudioPlayer';
+import { formatMessageTime } from '../utils/helpers';
 
-const MessageBubble = ({ message, isFirst, isLast }) => {
+const { width: screenWidth } = Dimensions.get('window');
+
+const MessageBubble = ({ message, isFirstInGroup, isLastInGroup }) => {
+  const [imageModalVisible, setImageModalVisible] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const scaleAnim = useRef(new Animated.Value(0)).current;
   const isUser = message.sender === 'user';
-  const formatTime = (timestamp) => {
-    return timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  React.useEffect(() => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      tension: 50,
+      friction: 7,
+    }).start();
+  }, []);
+
+  const openImageModal = (image) => {
+    setSelectedImage(image);
+    setImageModalVisible(true);
+  };
+
+  const renderTextMessage = () => (
+    <View style={[
+      styles.bubble,
+      isUser ? styles.userBubble : styles.aiBubble,
+      isFirstInGroup && (isUser ? styles.userFirstBubble : styles.aiFirstBubble),
+      isLastInGroup && (isUser ? styles.userLastBubble : styles.aiLastBubble),
+    ]}>
+      <Text style={[styles.messageText, isUser ? styles.userText : styles.aiText]}>
+        {message.text}
+      </Text>
+      <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
+        {formatMessageTime(message.timestamp)}
+      </Text>
+    </View>
+  );
+
+  const renderImageMessage = () => (
+    <View style={[
+      styles.imageBubble,
+      isUser ? styles.userImageBubble : styles.aiImageBubble,
+    ]}>
+      {message.text && (
+        <Text style={[styles.imageCaption, isUser ? styles.userText : styles.aiText]}>
+          {message.text}
+        </Text>
+      )}
+      <View style={styles.imageGrid}>
+        {message.images?.map((image, index) => (
+          <TouchableOpacity
+            key={index}
+            onPress={() => openImageModal(image)}
+            activeOpacity={0.9}
+          >
+            <Image
+              source={{ uri: image.uri }}
+              style={[
+                styles.messageImage,
+                message.images.length === 1 && styles.singleImage,
+                message.images.length === 2 && styles.doubleImage,
+              ]}
+            />
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
+        {formatMessageTime(message.timestamp)}
+      </Text>
+    </View>
+  );
+
+  const renderAudioMessage = () => (
+    <View style={[
+      styles.audioBubble,
+      isUser ? styles.userAudioBubble : styles.aiAudioBubble,
+    ]}>
+      <AudioPlayer
+        uri={message.audioUri}
+        duration={message.duration || '0:00'}
+        isUser={isUser}
+      />
+      <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
+        {formatMessageTime(message.timestamp)}
+      </Text>
+    </View>
+  );
+
+  const renderMessage = () => {
+    switch (message.type) {
+      case 'image':
+        return renderImageMessage();
+      case 'audio':
+        return renderAudioMessage();
+      default:
+        return renderTextMessage();
+    }
   };
 
   return (
-    <View style={[
-      styles.container,
-      isUser ? styles.userContainer : styles.aiContainer,
-      isFirst && (isUser ? styles.userFirst : styles.aiFirst),
-      isLast && (isUser ? styles.userLast : styles.aiLast)
-    ]}>
-      {!isUser && (
-        <View style={styles.aiAvatar}>
-          <Ionicons name="leaf" size={16} color="white" />
-        </View>
-      )}
-      
-      <View style={[
-        styles.bubble,
-        isUser ? styles.userBubble : styles.aiBubble
-      ]}>
-        <Text style={[
-          styles.messageText,
-          isUser ? styles.userText : styles.aiText
-        ]}>
-          {message.text}
-        </Text>
-        <Text style={[
-          styles.time,
-          isUser ? styles.userTime : styles.aiTime
-        ]}>
-          {formatTime(message.timestamp)}
-        </Text>
-      </View>
+    <>
+      <Animated.View
+        style={[
+          styles.container,
+          isUser ? styles.userContainer : styles.aiContainer,
+          { transform: [{ scale: scaleAnim }] }
+        ]}
+      >
+        {!isUser && isFirstInGroup && (
+          <View style={styles.avatarContainer}>
+            <LinearGradient
+              colors={['#47C14B', '#3BA33F']}
+              style={styles.aiAvatar}
+            >
+              <MaterialIcons name="eco" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </View>
+        )}
+        
+        {renderMessage()}
+      </Animated.View>
 
-      {isUser && (
-        <View style={styles.userAvatar}>
-          <Ionicons name="person" size={16} color="white" />
-        </View>
-      )}
-    </View>
+      {/* Image Modal */}
+      <Modal
+        visible={imageModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setImageModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.imageModal}
+          activeOpacity={1}
+          onPress={() => setImageModalVisible(false)}
+        >
+          <Image
+            source={{ uri: selectedImage?.uri }}
+            style={styles.modalImage}
+            resizeMode="contain"
+          />
+          <TouchableOpacity
+            style={styles.closeModalButton}
+            onPress={() => setImageModalVisible(false)}
+          >
+            <Ionicons name="close-circle" size={32} color="#FFFFFF" />
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
     marginVertical: 2,
-    maxWidth: '80%',
+    paddingHorizontal: 8,
   },
   userContainer: {
-    alignSelf: 'flex-end',
+    alignItems: 'flex-end',
   },
   aiContainer: {
-    alignSelf: 'flex-start',
+    alignItems: 'flex-start',
+    flexDirection: 'row',
   },
-  userFirst: {
-    marginTop: 8,
+  avatarContainer: {
+    marginRight: 8,
+    marginTop: 4,
   },
-  aiFirst: {
-    marginTop: 8,
-  },
-  userLast: {
-    marginBottom: 8,
-  },
-  aiLast: {
-    marginBottom: 8,
+  aiAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bubble: {
+    maxWidth: screenWidth * 0.75,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 20,
-    marginHorizontal: 8,
+    paddingVertical: 10,
   },
   userBubble: {
     backgroundColor: '#47C14B',
-    borderBottomRightRadius: 4,
+    borderRadius: 18,
   },
   aiBubble: {
-    backgroundColor: 'white',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  userFirstBubble: {
+    borderTopRightRadius: 18,
+    borderTopLeftRadius: 18,
+    borderBottomRightRadius: 4,
+    borderBottomLeftRadius: 18,
+  },
+  userLastBubble: {
+    borderTopRightRadius: 4,
+    borderTopLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    borderBottomLeftRadius: 18,
+  },
+  aiFirstBubble: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
     borderBottomLeftRadius: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
+    borderBottomRightRadius: 18,
+  },
+  aiLastBubble: {
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 18,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
   },
   messageText: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 20,
   },
   userText: {
-    color: 'white',
+    color: '#FFFFFF',
   },
   aiText: {
-    color: '#1A1A1A',
+    color: '#2E2E2E',
   },
-  time: {
+  timestamp: {
     fontSize: 11,
     marginTop: 4,
-    opacity: 0.7,
   },
-  userTime: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    textAlign: 'right',
+  userTimestamp: {
+    color: 'rgba(255, 255, 255, 0.7)',
   },
-  aiTime: {
+  aiTimestamp: {
     color: '#9B9B9B',
   },
-  aiAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#47C14B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
+  imageBubble: {
+    maxWidth: screenWidth * 0.75,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-  userAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#5B9FFF',
+  userImageBubble: {
+    backgroundColor: '#47C14B',
+  },
+  aiImageBubble: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  imageCaption: {
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 8,
+    fontSize: 15,
+  },
+  imageGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: 4,
+  },
+  messageImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 8,
+    margin: 4,
+  },
+  singleImage: {
+    width: 200,
+    height: 200,
+  },
+  doubleImage: {
+    width: 140,
+    height: 140,
+  },
+  audioBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  userAudioBubble: {
+    backgroundColor: '#47C14B',
+  },
+  aiAudioBubble: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  imageModal: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 4,
+  },
+  modalImage: {
+    width: screenWidth,
+    height: screenWidth,
+  },
+  closeModalButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
   },
 });
 
