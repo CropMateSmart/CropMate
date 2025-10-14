@@ -222,23 +222,32 @@ export default function Login({ navigation }) {
         lastLogin: new Date()
       });
 
+      // Check if user has completed onboarding
+      const userDoc = await getDoc(doc(firestore, 'users', user.uid));
+      const userData = userDoc.data();
+      
       // Clear any previous errors
       setErrors({ email: '', password: '', name: '' });
       
-      Alert.alert('Success', 'Login successful!');
-      navigation.navigate('MainTabs');
+      if (userData && userData.onboardingCompleted) {
+        // User has completed onboarding, go to main app
+        navigation.navigate('MainTabs');
+      } else {
+        // User needs to complete onboarding
+        navigation.navigate('FarmSetup');
+      }
       
     } catch (error) {
       console.error('Login error:', error);
       
-      // Show error in form
-      setErrors({
-        email: 'Invalid email or password',
-        password: 'Invalid email or password',
-        name: ''
-      });
+      // Show generic error message without revealing specific error details
+      Alert.alert(
+        'Login Failed', 
+        'Invalid email or password. Please check your credentials and try again.',
+        [{ text: 'OK' }]
+      );
       
-      // Clear password field
+      // Clear password field for security
       setPassword('');
     }
     setLoading(false);

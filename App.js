@@ -9,53 +9,80 @@ import VerificationScreen from './screens/Auth/VerificationScreen';
 import MainTabs from './screens/MainTabs';
 import FarmDetailsScreen from './screens/Profile/FarmDetailsScreen';
 import { NotificationsProvider } from './context/NotificationsContext';
+import FarmSetupScreen from './screens/Onboarding/FarmSetupScreen';
+import { useAuth } from './hooks/useAuth';
+import { View, Text } from 'react-native';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
+  const { user, loading, onboardingCompleted } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Text>Loading...</Text>
+      </View>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <NotificationsProvider>
         <NavigationContainer>
           <Stack.Navigator 
-            initialRouteName="Login"
             screenOptions={{
               animation: 'slide_from_right',
               gestureEnabled: true,
             }}
           >
-            <Stack.Screen 
-              name="Login" 
-              component={Login} 
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen 
-              name="ForgotPassword" 
-              component={ForgotPasswordScreen} 
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen 
-              name="VerificationScreen" 
-              component={VerificationScreen} 
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen 
-              name="MainTabs" 
-              component={MainTabs} 
-              options={{ 
-                headerShown: false,
-                gestureEnabled: false
-              }}
-             />
-            {/* ADD FARM DETAILS SCREEN */}
-            <Stack.Screen 
-              name="FarmDetails" 
-              component={FarmDetailsScreen} 
-              options={{ 
-                headerShown: false,
-                animation: 'slide_from_right'
-              }}
-            />
+            {!user ? (
+              // User is not logged in - show auth screens
+              <>
+                <Stack.Screen 
+                  name="Login" 
+                  component={Login} 
+                  options={{ headerShown: false }}
+                />
+                <Stack.Screen 
+                  name="ForgotPassword" 
+                  component={ForgotPasswordScreen} 
+                  options={{ headerShown: false }}
+                />
+                <Stack.Screen 
+                  name="VerificationScreen" 
+                  component={VerificationScreen} 
+                  options={{ headerShown: false }}
+                />
+              </>
+            ) : !onboardingCompleted ? (
+              // User is logged in but hasn't completed onboarding
+              <Stack.Screen 
+                name="FarmSetup" 
+                component={FarmSetupScreen}
+                options={{ headerShown: false }}
+              />
+            ) : (
+              // User is logged in and has completed onboarding
+              <>
+                <Stack.Screen 
+                  name="MainTabs" 
+                  component={MainTabs} 
+                  options={{ 
+                    headerShown: false,
+                    gestureEnabled: false
+                  }}
+                />
+                <Stack.Screen 
+                  name="FarmDetails" 
+                  component={FarmDetailsScreen} 
+                  options={{ 
+                    headerShown: false,
+                    animation: 'slide_from_right'
+                  }}
+                />
+              </>
+            )}
           </Stack.Navigator>
         </NavigationContainer>
       </NotificationsProvider>
