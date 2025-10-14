@@ -1,5 +1,5 @@
 // screens/Profile/FarmDetailsScreen.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,30 +13,211 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { auth, firestore } from '../../firebase';
+import { 
+  collection, 
+  doc, 
+  addDoc, 
+  updateDoc, 
+  deleteDoc, 
+  onSnapshot,
+  query,
+  where,
+  getDocs,
+  writeBatch
+} from 'firebase/firestore';
+import NetInfo from '@react-native-community/netinfo';
+
+const FARM_STORAGE_KEY = '@user_farms';
+const PENDING_SYNC_KEY = '@pending_sync_operations';
 
 const FarmDetailsScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   
-  // Sample initial farm data - you can start with empty array
-  const [farms, setFarms] = useState([
-    {
-      id: '1',
-      name: 'Green Valley Farm',
-      size: '50 hectares',
-      location: 'Benoni, Gauteng',
-      cropType: 'Maize',
-      soilType: 'Loamy Soil',
-      irrigation: 'Drip System',
-    },
-  ]);
-
+  const [farms, setFarms] = useState([]);
   const [isEditing, setIsEditing] = useState(false);
   const [editingFarm, setEditingFarm] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [pendingSync, setPendingSync] = useState([]);
+
+  // Check network status
+  useEffect(() => {
+    const unsubscribeNetInfo = NetInfo.addEventListener(state => {
+      setIsOnline(state.isConnected);
+      
+      // If we just came online, try to sync pending operations
+      if (state.isConnected && pendingSync.length > 0) {
+        syncPendingOperations();
+      }
+    });
+
+    return unsubscribeNetInfo;
+  }, [pendingSync]);
+
+  // Load farms from local storage and set up real-time listener
+  useEffect(() => {
+    loadFarmsFromStorage();
+    setupFirestoreListener();
+  }, []);
+
+  const loadFarmsFromStorage = async () => {
+    try {
+      const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
+      if (storedFarms) {
+        setFarms(JSON.parse(storedFarms));
+      }
+    } catch (error) {
+      console.error('Error loading farms from storage:', error);
+    }
+  };
+
+  const saveFarmsToStorage = async (farmsData) => {
+    try {
+      await AsyncStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(farmsData));
+    } catch (error) {
+      console.error('Error saving farms to storage:', error);
+    }
+  };
+
+  const setupFirestoreListener = () => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const farmsQuery = query(
+      collection(firestore, 'users', user.uid, 'farms')
+    );
+
+    const unsubscribe = onSnapshot(farmsQuery, 
+      (snapshot) => {
+        // Only update from Firestore if we're online and data is fresh
+        if (isOnline) {
+          const farmsData = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+          setFarms(farmsData);
+          saveFarmsToStorage(farmsData);
+        }
+      },
+      (error) => {
+        console.error('Firestore listener error:', error);
+        // If Firestore fails, fall back to local storage
+        loadFarmsFromStorage();
+      }
+    );
+
+    return unsubscribe;
+  };
+
+  const addPendingSyncOperation = async (operation) => {
+    try {
+      const pendingOps = await AsyncStorage.getItem(PENDING_SYNC_KEY);
+      const operations = pendingOps ? JSON.parse(pendingOps) : [];
+      operations.push({
+        ...operation,
+        timestamp: new Date().toISOString()
+      });
+      await AsyncStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(operations));
+      setPendingSync(operations);
+    } catch (error) {
+      console.error('Error adding pending sync operation:', error);
+    }
+  };
+
+  const removePendingSyncOperation = async (operationId) => {
+    try {
+      const pendingOps = await AsyncStorage.getItem(PENDING_SYNC_KEY);
+      const operations = pendingOps ? JSON.parse(pendingOps) : [];
+      const filteredOps = operations.filter(op => op.id !== operationId);
+      await AsyncStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(filteredOps));
+      setPendingSync(filteredOps);
+    } catch (error) {
+      console.error('Error removing pending sync operation:', error);
+    }
+  };
+
+  const syncPendingOperations = async () => {
+    try {
+      const pendingOps = await AsyncStorage.getItem(PENDING_SYNC_KEY);
+      const operations = pendingOps ? JSON.parse(pendingOps) : [];
+      
+      if (operations.length === 0) return;
+
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const batch = writeBatch(firestore);
+      let hasChanges = false;
+
+      for (const operation of operations) {
+        try {
+          switch (operation.type) {
+            case 'ADD':
+              await addDoc(
+                collection(firestore, 'users', user.uid, 'farms'),
+                operation.data
+              );
+              break;
+            
+            case 'UPDATE':
+              await updateDoc(
+                doc(firestore, 'users', user.uid, 'farms', operation.farmId),
+                operation.data
+              );
+              break;
+            
+            case 'DELETE':
+              await deleteDoc(
+                doc(firestore, 'users', user.uid, 'farms', operation.farmId)
+              );
+              break;
+          }
+          await removePendingSyncOperation(operation.id);
+          hasChanges = true;
+        } catch (error) {
+          console.error(`Error syncing operation ${operation.type}:`, error);
+        }
+      }
+
+      if (hasChanges) {
+        // Reload farms from Firestore to ensure consistency
+        const farmsQuery = query(collection(firestore, 'users', user.uid, 'farms'));
+        const snapshot = await getDocs(farmsQuery);
+        const farmsData = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setFarms(farmsData);
+        await saveFarmsToStorage(farmsData);
+      }
+
+    } catch (error) {
+      console.error('Error syncing pending operations:', error);
+    }
+  };
+
+  // Calculate stats from real data
+  const calculateStats = () => {
+    const totalFarms = farms.length;
+    
+    const totalHectares = farms.reduce((total, farm) => {
+      const sizeMatch = farm.size?.match(/(\d+)/);
+      const size = sizeMatch ? parseInt(sizeMatch[1]) : 0;
+      return total + size;
+    }, 0);
+    
+    const cropTypes = new Set(farms.map(farm => farm.cropType).filter(Boolean)).size;
+
+    return { totalFarms, totalHectares, cropTypes };
+  };
+
+  const { totalFarms, totalHectares, cropTypes } = calculateStats();
 
   const handleAddFarm = () => {
     setIsEditing(true);
     setEditingFarm({
-      id: Date.now().toString(),
       name: '',
       size: '',
       location: '',
@@ -46,26 +227,127 @@ const FarmDetailsScreen = ({ navigation, route }) => {
     });
   };
 
-  const handleSaveFarm = () => {
+  const generateLocalId = () => `local_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+  const handleSaveFarm = async () => {
     if (!editingFarm.name.trim()) {
       Alert.alert('Error', 'Please enter a farm name');
       return;
     }
 
-    setFarms(prev => {
-      const existingIndex = prev.findIndex(farm => farm.id === editingFarm.id);
-      if (existingIndex >= 0) {
-        const updated = [...prev];
-        updated[existingIndex] = editingFarm;
-        return updated;
-      } else {
-        return [...prev, editingFarm];
+    setLoading(true);
+    try {
+      const user = auth.currentUser;
+      if (!user) {
+        Alert.alert('Error', 'User not authenticated');
+        return;
       }
-    });
 
-    setIsEditing(false);
-    setEditingFarm(null);
-    Alert.alert('Success', 'Farm details saved successfully!');
+      const farmData = {
+        name: editingFarm.name.trim(),
+        size: editingFarm.size.trim(),
+        location: editingFarm.location.trim(),
+        cropType: editingFarm.cropType.trim(),
+        soilType: editingFarm.soilType.trim(),
+        irrigation: editingFarm.irrigation.trim(),
+        updatedAt: new Date(),
+      };
+
+      let newFarms;
+      
+      if (editingFarm.id) {
+        // Update existing farm
+        const operationId = generateLocalId();
+        
+        // Update locally immediately
+        newFarms = farms.map(farm => 
+          farm.id === editingFarm.id 
+            ? { ...farm, ...farmData }
+            : farm
+        );
+        setFarms(newFarms);
+        await saveFarmsToStorage(newFarms);
+
+        // Add to sync queue
+        await addPendingSyncOperation({
+          id: operationId,
+          type: 'UPDATE',
+          farmId: editingFarm.id,
+          data: farmData
+        });
+
+        // Try to sync immediately if online
+        if (isOnline) {
+          try {
+            await updateDoc(
+              doc(firestore, 'users', user.uid, 'farms', editingFarm.id),
+              farmData
+            );
+            await removePendingSyncOperation(operationId);
+          } catch (error) {
+            console.error('Online update failed, keeping in sync queue:', error);
+          }
+        }
+
+        Alert.alert('Success', 'Farm updated successfully!');
+      } else {
+        // Add new farm
+        const operationId = generateLocalId();
+        const localFarmId = generateLocalId();
+        
+        const newFarm = {
+          id: localFarmId,
+          ...farmData,
+          createdAt: new Date(),
+          isLocal: true
+        };
+
+        // Add locally immediately
+        newFarms = [...farms, newFarm];
+        setFarms(newFarms);
+        await saveFarmsToStorage(newFarms);
+
+        // Add to sync queue
+        await addPendingSyncOperation({
+          id: operationId,
+          type: 'ADD',
+          data: farmData,
+          localId: localFarmId
+        });
+
+        // Try to sync immediately if online
+        if (isOnline) {
+          try {
+            const docRef = await addDoc(
+              collection(firestore, 'users', user.uid, 'farms'),
+              farmData
+            );
+            
+            // Update local ID with Firestore ID
+            const updatedFarms = newFarms.map(farm => 
+              farm.id === localFarmId 
+                ? { ...farm, id: docRef.id, isLocal: false }
+                : farm
+            );
+            setFarms(updatedFarms);
+            await saveFarmsToStorage(updatedFarms);
+            await removePendingSyncOperation(operationId);
+          } catch (error) {
+            console.error('Online add failed, keeping in sync queue:', error);
+          }
+        }
+
+        Alert.alert('Success', 'Farm added successfully!');
+      }
+
+      setIsEditing(false);
+      setEditingFarm(null);
+      
+    } catch (error) {
+      console.error('Error saving farm:', error);
+      Alert.alert('Error', 'Failed to save farm. Please try again.');
+    }
+    setLoading(false);
   };
 
   const handleEditFarm = (farm) => {
@@ -73,29 +355,70 @@ const FarmDetailsScreen = ({ navigation, route }) => {
     setEditingFarm({ ...farm });
   };
 
-  const handleDeleteFarm = (farmId) => {
+  const handleDeleteFarm = async (farmId) => {
     Alert.alert(
       'Delete Farm',
-      'Are you sure you want to delete this farm?',
+      'Are you sure you want to delete this farm? This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setFarms(prev => prev.filter(farm => farm.id !== farmId));
-            Alert.alert('Success', 'Farm deleted successfully');
+          onPress: async () => {
+            try {
+              const user = auth.currentUser;
+              if (!user) {
+                Alert.alert('Error', 'User not authenticated');
+                return;
+              }
+
+              const operationId = generateLocalId();
+              
+              // Delete locally immediately
+              const newFarms = farms.filter(farm => farm.id !== farmId);
+              setFarms(newFarms);
+              await saveFarmsToStorage(newFarms);
+
+              // Add to sync queue
+              await addPendingSyncOperation({
+                id: operationId,
+                type: 'DELETE',
+                farmId: farmId
+              });
+
+              // Try to sync immediately if online
+              if (isOnline) {
+                try {
+                  await deleteDoc(
+                    doc(firestore, 'users', user.uid, 'farms', farmId)
+                  );
+                  await removePendingSyncOperation(operationId);
+                } catch (error) {
+                  console.error('Online delete failed, keeping in sync queue:', error);
+                }
+              }
+
+              Alert.alert('Success', 'Farm deleted successfully');
+            } catch (error) {
+              console.error('Error deleting farm:', error);
+              Alert.alert('Error', 'Failed to delete farm. Please try again.');
+            }
           },
         },
       ]
     );
   };
 
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditingFarm(null);
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       
-      {/* Header */}
+      {/* Header with sync status */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <TouchableOpacity 
           style={styles.backButton} 
@@ -103,7 +426,17 @@ const FarmDetailsScreen = ({ navigation, route }) => {
         >
           <Ionicons name="chevron-back" size={24} color="#1A1A1A" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Farm Details</Text>
+        <View style={styles.headerTitleContainer}>
+          <Text style={styles.headerTitle}>Farm Details</Text>
+          {!isOnline && (
+            <Text style={styles.offlineIndicator}>Offline</Text>
+          )}
+          {pendingSync.length > 0 && (
+            <Text style={styles.syncIndicator}>
+              {pendingSync.length} pending sync
+            </Text>
+          )}
+        </View>
         <TouchableOpacity 
           style={styles.addButton} 
           onPress={handleAddFarm}
@@ -122,8 +455,17 @@ const FarmDetailsScreen = ({ navigation, route }) => {
           // Edit/Add Farm Form
           <View style={styles.editContainer}>
             <Text style={styles.editTitle}>
-              {editingFarm.name ? 'Edit Farm' : 'Add New Farm'}
+              {editingFarm.id ? 'Edit Farm' : 'Add New Farm'}
             </Text>
+            
+            {!isOnline && (
+              <View style={styles.offlineBanner}>
+                <Ionicons name="cloud-offline" size={16} color="#666" />
+                <Text style={styles.offlineBannerText}>
+                  You're offline. Changes will sync when you're back online.
+                </Text>
+              </View>
+            )}
             
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Farm Name *</Text>
@@ -133,6 +475,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, name: text }))}
                 placeholder="Enter farm name"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
@@ -144,6 +487,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, size: text }))}
                 placeholder="e.g., 50 hectares"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
@@ -155,6 +499,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, location: text }))}
                 placeholder="e.g., Benoni, Gauteng"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
@@ -166,6 +511,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, cropType: text }))}
                 placeholder="e.g., Maize, Wheat"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
@@ -177,6 +523,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, soilType: text }))}
                 placeholder="e.g., Loamy, Sandy"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
@@ -188,25 +535,27 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                 onChangeText={(text) => setEditingFarm(prev => ({ ...prev, irrigation: text }))}
                 placeholder="e.g., Drip, Sprinkler"
                 placeholderTextColor="#9B9B9B"
+                editable={!loading}
               />
             </View>
 
             <View style={styles.buttonRow}>
               <TouchableOpacity 
-                style={[styles.button, styles.cancelButton]} 
-                onPress={() => {
-                  setIsEditing(false);
-                  setEditingFarm(null);
-                }}
+                style={[styles.button, styles.cancelButton, loading && styles.buttonDisabled]} 
+                onPress={handleCancelEdit}
+                disabled={loading}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 
-                style={[styles.button, styles.saveButton]} 
+                style={[styles.button, styles.saveButton, loading && styles.buttonDisabled]} 
                 onPress={handleSaveFarm}
+                disabled={loading}
               >
-                <Text style={styles.saveButtonText}>Save Farm</Text>
+                <Text style={styles.saveButtonText}>
+                  {loading ? 'Saving...' : isOnline ? 'Save Farm' : 'Save Locally'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -223,29 +572,32 @@ const FarmDetailsScreen = ({ navigation, route }) => {
               >
                 <View style={styles.statsRow}>
                   <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>{farms.length}</Text>
+                    <Text style={styles.statNumber}>{totalFarms}</Text>
                     <Text style={styles.statLabel}>Total Farms</Text>
                   </View>
                   <View style={styles.statDivider} />
                   <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>
-                      {farms.reduce((total, farm) => {
-                        const size = parseInt(farm.size) || 0;
-                        return total + size;
-                      }, 0)}
-                    </Text>
+                    <Text style={styles.statNumber}>{totalHectares}</Text>
                     <Text style={styles.statLabel}>Hectares</Text>
                   </View>
                   <View style={styles.statDivider} />
                   <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>
-                      {new Set(farms.map(farm => farm.cropType)).size}
-                    </Text>
+                    <Text style={styles.statNumber}>{cropTypes}</Text>
                     <Text style={styles.statLabel}>Crop Types</Text>
                   </View>
                 </View>
               </LinearGradient>
             </View>
+
+            {/* Sync Status Banner */}
+            {!isOnline && (
+              <View style={styles.syncBanner}>
+                <Ionicons name="cloud-offline" size={20} color="#666" />
+                <Text style={styles.syncBannerText}>
+                  You're offline. {pendingSync.length > 0 ? `${pendingSync.length} changes pending sync` : 'Working offline'}
+                </Text>
+              </View>
+            )}
 
             {/* Farms List */}
             <View style={styles.farmsSection}>
@@ -281,6 +633,9 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                       <View style={styles.farmNameContainer}>
                         <Ionicons name="business" size={20} color="#47C14B" />
                         <Text style={styles.farmName}>{farm.name}</Text>
+                        {farm.isLocal && (
+                          <Ionicons name="cloud-offline" size={14} color="#FFA500" style={styles.localIndicator} />
+                        )}
                       </View>
                       <View style={styles.farmActions}>
                         <TouchableOpacity 
@@ -302,21 +657,21 @@ const FarmDetailsScreen = ({ navigation, route }) => {
                       <View style={styles.detailRow}>
                         <View style={styles.detailItem}>
                           <Ionicons name="location" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.location}</Text>
+                          <Text style={styles.detailText}>{farm.location || 'Not specified'}</Text>
                         </View>
                         <View style={styles.detailItem}>
                           <Ionicons name="resize" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.size}</Text>
+                          <Text style={styles.detailText}>{farm.size || 'Not specified'}</Text>
                         </View>
                       </View>
                       <View style={styles.detailRow}>
                         <View style={styles.detailItem}>
                           <Ionicons name="leaf" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.cropType}</Text>
+                          <Text style={styles.detailText}>{farm.cropType || 'Not specified'}</Text>
                         </View>
                         <View style={styles.detailItem}>
                           <Ionicons name="water" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.irrigation}</Text>
+                          <Text style={styles.detailText}>{farm.irrigation || 'Not specified'}</Text>
                         </View>
                       </View>
                     </View>
@@ -349,10 +704,23 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 4,
   },
+  headerTitleContainer: {
+    alignItems: 'center',
+  },
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#1A1A1A',
+  },
+  offlineIndicator: {
+    fontSize: 10,
+    color: '#FF6B6B',
+    marginTop: 2,
+  },
+  syncIndicator: {
+    fontSize: 10,
+    color: '#FFA500',
+    marginTop: 2,
   },
   addButton: {
     padding: 4,
@@ -365,7 +733,7 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     marginHorizontal: 20,
-    marginBottom: 24,
+    marginBottom: 16,
     borderRadius: 16,
     overflow: 'hidden',
   },
@@ -396,6 +764,23 @@ const styles = StyleSheet.create({
     width: 1,
     height: 30,
     backgroundColor: '#E0E0E0',
+  },
+  syncBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3CD',
+    padding: 12,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#FFA500',
+  },
+  syncBannerText: {
+    marginLeft: 8,
+    color: '#856404',
+    fontSize: 14,
+    fontWeight: '500',
   },
   farmsSection: {
     paddingHorizontal: 20,
@@ -487,6 +872,9 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     flex: 1,
   },
+  localIndicator: {
+    marginLeft: 6,
+  },
   farmActions: {
     flexDirection: 'row',
   },
@@ -526,7 +914,23 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#1A1A1A',
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3CD',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#FFA500',
+  },
+  offlineBannerText: {
+    marginLeft: 8,
+    color: '#856404',
+    fontSize: 14,
+    fontWeight: '500',
   },
   inputGroup: {
     marginBottom: 16,
@@ -572,6 +976,9 @@ const styles = StyleSheet.create({
     color: 'white',
     fontWeight: '600',
     fontSize: 16,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });
 
