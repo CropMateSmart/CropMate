@@ -1,54 +1,279 @@
 // screens/Home/components/WeatherWidget.js
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { auth, firestore } from '../../../firebase';
+import { collection, query, where, onSnapshot, doc, getDoc } from 'firebase/firestore';
+import { fetchWeatherSummary } from '../../../services/weatherService';
 
-const WeatherWidget = () => {
+const WeatherWidget = ({ navigation }) => {
+  const [primaryFarm, setPrimaryFarm] = useState(null);
+  const [weatherData, setWeatherData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch user's primary farm
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const userDocRef = doc(firestore, 'users', user.uid);
+    
+    const unsubscribeUser = onSnapshot(userDocRef, async (userDoc) => {
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        const primaryFarmId = userData.primaryFarmId;
+
+        if (primaryFarmId) {
+          const farmsQuery = query(
+            collection(firestore, 'users', user.uid, 'farms'),
+            where('__name__', '==', primaryFarmId)
+          );
+
+          const unsubscribeFarms = onSnapshot(farmsQuery, (farmsSnapshot) => {
+            if (!farmsSnapshot.empty) {
+              const farmData = {
+                id: farmsSnapshot.docs[0].id,
+                ...farmsSnapshot.docs[0].data()
+              };
+              setPrimaryFarm(farmData);
+              if (farmData.location) {
+                fetchWeatherSummaryData(farmData.location);
+              }
+            } else {
+              // If no primary farm found, get the first farm
+              const allFarmsQuery = query(
+                collection(firestore, 'users', user.uid, 'farms')
+              );
+              
+              const unsubscribeAllFarms = onSnapshot(allFarmsQuery, (allFarmsSnapshot) => {
+                if (!allFarmsSnapshot.empty) {
+                  const firstFarm = {
+                    id: allFarmsSnapshot.docs[0].id,
+                    ...allFarmsSnapshot.docs[0].data()
+                  };
+                  setPrimaryFarm(firstFarm);
+                  if (firstFarm.location) {
+                    fetchWeatherSummaryData(firstFarm.location);
+                  }
+                } else {
+                  setLoading(false);
+                }
+              });
+
+              return unsubscribeAllFarms;
+            }
+          });
+
+          return unsubscribeFarms;
+        }
+      }
+    });
+
+    return unsubscribeUser;
+  }, []);
+
+  const fetchWeatherSummaryData = async (location) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const weatherSummary = await fetchWeatherSummary(location);
+      setWeatherData(weatherSummary);
+    } catch (error) {
+      console.error('Error fetching weather summary:', error);
+      setError('Failed to load weather data');
+      // Fallback to mock data if API fails
+      setWeatherData({
+        temperature: 26,
+        condition: 'Partly Cloudy',
+        humidity: 65,
+        windSpeed: 12,
+        rainChance: 30,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getWeatherIcon = (condition) => {
+    const conditionIcons = {
+      'Clear': 'weather-sunny',
+      'Clouds': 'weather-cloudy',
+      'Rain': 'weather-rainy',
+      'Drizzle': 'weather-rainy',
+      'Thunderstorm': 'weather-lightning-rainy',
+      'Snow': 'weather-snowy',
+      'Mist': 'weather-fog',
+      'Smoke': 'weather-fog',
+      'Haze': 'weather-fog',
+      'Dust': 'weather-fog',
+      'Fog': 'weather-fog',
+      'Sand': 'weather-fog',
+      'Ash': 'weather-fog',
+      'Squall': 'weather-windy',
+      'Tornado': 'weather-tornado',
+    };
+    return conditionIcons[condition] || 'weather-partly-cloudy';
+  };
+
+  const getWeatherColor = (condition) => {
+    const conditionColors = {
+      'Clear': '#FFB74D',
+      'Clouds': '#78909C',
+      'Rain': '#42A5F5',
+      'Drizzle': '#42A5F5',
+      'Thunderstorm': '#7E57C2',
+      'Snow': '#90CAF9',
+    };
+    return conditionColors[condition] || '#47C14B';
+  };
+
+  const handlePress = () => {
+    navigation.navigate('Weather');
+  };
+
+  if (loading) {
+    return (
+      <TouchableOpacity onPress={handlePress} activeOpacity={0.9}>
+        <LinearGradient
+          colors={['rgba(142, 224, 126, 0.08)', 'rgba(71, 193, 75, 0.04)']}
+          style={styles.weatherCard}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={styles.weatherHeader}>
+            <View style={styles.weatherLeft}>
+              <Text style={styles.temperature}>--°C</Text>
+              <Text style={styles.weatherCondition}>Loading weather...</Text>
+              <Text style={styles.location}>
+                {primaryFarm?.location || 'Fetching data...'}
+              </Text>
+            </View>
+            <View style={styles.weatherIcon}>
+              <MaterialCommunityIcons name="weather-cloudy" size={64} color="#E0E0E0" />
+            </View>
+          </View>
+        </LinearGradient>
+      </TouchableOpacity>
+    );
+  }
+
+  if (!primaryFarm) {
+    return (
+      <TouchableOpacity onPress={handlePress} activeOpacity={0.9}>
+        <LinearGradient
+          colors={['rgba(142, 224, 126, 0.08)', 'rgba(71, 193, 75, 0.04)']}
+          style={styles.weatherCard}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={styles.weatherHeader}>
+            <View style={styles.weatherLeft}>
+              <Text style={styles.temperature}>Add Farm</Text>
+              <Text style={styles.weatherCondition}>No farms added yet</Text>
+              <Text style={styles.location}>Tap to manage farms</Text>
+            </View>
+            <View style={styles.weatherIcon}>
+              <MaterialCommunityIcons name="farm" size={64} color="#E0E0E0" />
+            </View>
+          </View>
+        </LinearGradient>
+      </TouchableOpacity>
+    );
+  }
+
   return (
-    <LinearGradient
-      colors={['rgba(142, 224, 126, 0.08)', 'rgba(71, 193, 75, 0.04)']}
-      style={styles.weatherCard}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    >
-      <View style={styles.weatherHeader}>
-        <View style={styles.weatherLeft}>
-          <Text style={styles.temperature}>26°C</Text>
-          <Text style={styles.weatherCondition}>Partly Cloudy</Text>
-          <Text style={styles.location}>Benoni, Gauteng</Text>
-        </View>
-        <View style={styles.weatherIcon}>
-          <MaterialCommunityIcons name="weather-partly-cloudy" size={64} color="#47C14B" />
-        </View>
-      </View>
-      
-      <View style={styles.weatherDetails}>
-        <View style={styles.weatherDetail}>
-          <MaterialCommunityIcons name="water-percent" size={20} color="#9B9B9B" />
-          <Text style={styles.detailValue}>65%</Text>
-          <Text style={styles.detailLabel}>Humidity</Text>
+    <TouchableOpacity onPress={handlePress} activeOpacity={0.9}>
+      <LinearGradient
+        colors={['rgba(142, 224, 126, 0.08)', 'rgba(71, 193, 75, 0.04)']}
+        style={styles.weatherCard}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        {error && (
+          <View style={styles.errorBanner}>
+            <MaterialCommunityIcons name="alert-circle" size={16} color="#FF6B6B" />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        )}
+        
+        <View style={styles.weatherHeader}>
+          <View style={styles.weatherLeft}>
+            <Text style={styles.temperature}>
+              {weatherData?.temperature || '--'}°C
+            </Text>
+            <Text style={[styles.weatherCondition, { color: getWeatherColor(weatherData?.condition) }]}>
+              {weatherData?.condition || 'No data'}
+            </Text>
+            <Text style={styles.location}>
+              {primaryFarm.location || primaryFarm.name}
+            </Text>
+            {primaryFarm.cropType && (
+              <Text style={styles.cropType}>
+                {primaryFarm.cropType}
+              </Text>
+            )}
+          </View>
+          <View style={styles.weatherIcon}>
+            <MaterialCommunityIcons 
+              name={getWeatherIcon(weatherData?.condition)} 
+              size={64} 
+              color={getWeatherColor(weatherData?.condition)} 
+            />
+          </View>
         </View>
         
-        <View style={styles.weatherDetail}>
-          <MaterialCommunityIcons name="weather-windy" size={20} color="#9B9B9B" />
-          <Text style={styles.detailValue}>12 km/h</Text>
-          <Text style={styles.detailLabel}>Wind</Text>
+        <View style={styles.weatherDetails}>
+          <View style={styles.weatherDetail}>
+            <MaterialCommunityIcons name="water-percent" size={20} color="#9B9B9B" />
+            <Text style={styles.detailValue}>{weatherData?.humidity || '--'}%</Text>
+            <Text style={styles.detailLabel}>Humidity</Text>
+          </View>
+          
+          <View style={styles.weatherDetail}>
+            <MaterialCommunityIcons name="weather-windy" size={20} color="#9B9B9B" />
+            <Text style={styles.detailValue}>{weatherData?.windSpeed || '--'} km/h</Text>
+            <Text style={styles.detailLabel}>Wind</Text>
+          </View>
+          
+          <View style={styles.weatherDetail}>
+            <MaterialCommunityIcons name="weather-rainy" size={20} color="#9B9B9B" />
+            <Text style={styles.detailValue}>{weatherData?.rainChance || '--'}%</Text>
+            <Text style={styles.detailLabel}>Rain</Text>
+          </View>
+          
+          <View style={styles.weatherDetail}>
+            <MaterialCommunityIcons 
+              name="arrow-right" 
+              size={20} 
+              color="#47C14B" 
+            />
+            <Text style={[styles.detailValue, { color: '#47C14B' }]}>View</Text>
+            <Text style={styles.detailLabel}>Full Report</Text>
+          </View>
         </View>
-        
-        <View style={styles.weatherDetail}>
-          <MaterialCommunityIcons name="weather-rainy" size={20} color="#9B9B9B" />
-          <Text style={styles.detailValue}>30%</Text>
-          <Text style={styles.detailLabel}>Rain</Text>
-        </View>
-        
-        <View style={styles.weatherDetail}>
-          <MaterialCommunityIcons name="white-balance-sunny" size={20} color="#9B9B9B" />
-          <Text style={styles.detailValue}>High</Text>
-          <Text style={styles.detailLabel}>UV Index</Text>
-        </View>
-      </View>
-    </LinearGradient>
+
+        {/* Quick status indicator */}
+        {weatherData && (
+          <View style={styles.quickStatus}>
+            <View style={styles.statusIndicator}>
+              <MaterialCommunityIcons 
+                name={weatherData.rainChance > 50 ? "alert-circle" : "check-circle"} 
+                size={16} 
+                color={weatherData.rainChance > 50 ? "#FFA500" : "#47C14B"} 
+              />
+              <Text style={[
+                styles.statusText,
+                { color: weatherData.rainChance > 50 ? "#FFA500" : "#47C14B" }
+              ]}>
+                {weatherData.rainChance > 50 ? "Rain expected" : "Good conditions"}
+              </Text>
+            </View>
+          </View>
+        )}
+      </LinearGradient>
+    </TouchableOpacity>
   );
 };
 
@@ -63,6 +288,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 3,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#FF6B6B',
+    marginLeft: 6,
   },
   weatherHeader: {
     flexDirection: 'row',
@@ -80,7 +318,6 @@ const styles = StyleSheet.create({
   },
   weatherCondition: {
     fontSize: 16,
-    color: '#47C14B',
     fontWeight: '500',
     marginTop: 2,
   },
@@ -88,6 +325,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9B9B9B',
     marginTop: 4,
+  },
+  cropType: {
+    fontSize: 11,
+    color: '#47C14B',
+    fontWeight: '500',
+    marginTop: 2,
+    fontStyle: 'italic',
   },
   weatherIcon: {
     opacity: 0.8,
@@ -113,6 +357,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#9B9B9B',
     marginTop: 2,
+  },
+  quickStatus: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(155, 155, 155, 0.1)',
+  },
+  statusIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginLeft: 6,
   },
 });
 

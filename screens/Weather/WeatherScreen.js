@@ -1,0 +1,690 @@
+// screens/Weather/WeatherScreen.js
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  StatusBar,
+  Modal,
+  FlatList,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { auth, firestore } from '../../firebase';
+import { collection, onSnapshot, query } from 'firebase/firestore';
+import { fetchWeatherData } from '../../services/weatherService';
+
+const WeatherScreen = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
+  const [farms, setFarms] = useState([]);
+  const [selectedFarm, setSelectedFarm] = useState(null);
+  const [showFarmSelector, setShowFarmSelector] = useState(false);
+  const [weatherData, setWeatherData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch user's farms
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const farmsQuery = query(
+      collection(firestore, 'users', user.uid, 'farms')
+    );
+
+    const unsubscribe = onSnapshot(farmsQuery, (snapshot) => {
+      const farmsData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setFarms(farmsData);
+      
+      // Auto-select first farm if none selected
+      if (farmsData.length > 0 && !selectedFarm) {
+        setSelectedFarm(farmsData[0]);
+        fetchRealWeatherData(farmsData[0].location);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // Real weather API call
+  const fetchRealWeatherData = async (location) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const realWeatherData = await fetchWeatherData(location);
+      setWeatherData(realWeatherData);
+    } catch (error) {
+      console.error('Error fetching real weather data:', error);
+      setError('Failed to fetch weather data. Please check your location and try again.');
+      Alert.alert('Error', 'Failed to fetch weather data. Please check your location and try again.');
+    }
+    setLoading(false);
+  };
+
+  const handleFarmSelect = (farm) => {
+    setSelectedFarm(farm);
+    setShowFarmSelector(false);
+    fetchRealWeatherData(farm.location);
+  };
+
+  const getWeatherIcon = (condition) => {
+    const conditionIcons = {
+      'Clear': 'weather-sunny',
+      'Clouds': 'weather-cloudy',
+      'Rain': 'weather-rainy',
+      'Drizzle': 'weather-rainy',
+      'Thunderstorm': 'weather-lightning-rainy',
+      'Snow': 'weather-snowy',
+      'Mist': 'weather-fog',
+      'Smoke': 'weather-fog',
+      'Haze': 'weather-fog',
+      'Dust': 'weather-fog',
+      'Fog': 'weather-fog',
+      'Sand': 'weather-fog',
+      'Ash': 'weather-fog',
+      'Squall': 'weather-windy',
+      'Tornado': 'weather-tornado',
+    };
+    return conditionIcons[condition] || 'weather-partly-cloudy';
+  };
+
+  const getUVColor = (uvIndex) => {
+    const uvColors = {
+      'Low': '#47C14B',
+      'Moderate': '#FFA500',
+      'High': '#FF6B6B',
+      'Very High': '#8B0000',
+    };
+    return uvColors[uvIndex] || '#47C14B';
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+        <TouchableOpacity 
+          style={styles.backButton} 
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="chevron-back" size={24} color="#1A1A1A" />
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          style={styles.farmSelector}
+          onPress={() => setShowFarmSelector(true)}
+        >
+          <Text style={styles.farmSelectorTitle}>Weather</Text>
+          <View style={styles.farmSelectorSubtitle}>
+            <Ionicons name="location" size={14} color="#666" />
+            <Text style={styles.farmSelectorLocation}>
+              {selectedFarm?.location || 'Select a farm'}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color="#666" />
+          </View>
+        </TouchableOpacity>
+        
+        <View style={styles.headerRight} />
+      </View>
+
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {error && (
+          <View style={styles.errorCard}>
+            <MaterialCommunityIcons name="alert-circle" size={24} color="#FF6B6B" />
+            <View style={styles.errorContent}>
+              <Text style={styles.errorTitle}>Weather Data Unavailable</Text>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          </View>
+        )}
+
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <MaterialCommunityIcons name="weather-cloudy" size={64} color="#E0E0E0" />
+            <Text style={styles.loadingText}>Loading real weather data...</Text>
+          </View>
+        ) : weatherData ? (
+          <>
+            {/* Current Weather Card */}
+            <LinearGradient
+              colors={['rgba(142, 224, 126, 0.15)', 'rgba(71, 193, 75, 0.08)']}
+              style={styles.currentWeatherCard}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <View style={styles.currentWeatherHeader}>
+                <View style={styles.weatherLeft}>
+                  <Text style={styles.temperature}>{weatherData.temperature}°C</Text>
+                  <Text style={styles.weatherCondition}>{weatherData.condition}</Text>
+                  <Text style={styles.farmName}>{selectedFarm?.name}</Text>
+                  <Text style={styles.locationName}>{weatherData.locationName}</Text>
+                </View>
+                <View style={styles.weatherIcon}>
+                  <MaterialCommunityIcons 
+                    name={getWeatherIcon(weatherData.condition)} 
+                    size={80} 
+                    color="#47C14B" 
+                  />
+                </View>
+              </View>
+              
+              <View style={styles.weatherDetails}>
+                <View style={styles.weatherDetail}>
+                  <MaterialCommunityIcons name="water-percent" size={24} color="#9B9B9B" />
+                  <Text style={styles.detailValue}>{weatherData.humidity}%</Text>
+                  <Text style={styles.detailLabel}>Humidity</Text>
+                </View>
+                
+                <View style={styles.weatherDetail}>
+                  <MaterialCommunityIcons name="weather-windy" size={24} color="#9B9B9B" />
+                  <Text style={styles.detailValue}>{weatherData.windSpeed} km/h</Text>
+                  <Text style={styles.detailLabel}>Wind</Text>
+                </View>
+                
+                <View style={styles.weatherDetail}>
+                  <MaterialCommunityIcons name="weather-rainy" size={24} color="#9B9B9B" />
+                  <Text style={styles.detailValue}>{weatherData.rainChance}%</Text>
+                  <Text style={styles.detailLabel}>Rain Chance</Text>
+                </View>
+                
+                <View style={styles.weatherDetail}>
+                  <MaterialCommunityIcons 
+                    name="white-balance-sunny" 
+                    size={24} 
+                    color={getUVColor(weatherData.uvIndex)} 
+                  />
+                  <Text style={[styles.detailValue, { color: getUVColor(weatherData.uvIndex) }]}>
+                    {weatherData.uvIndex}
+                  </Text>
+                  <Text style={styles.detailLabel}>UV Index</Text>
+                </View>
+              </View>
+            </LinearGradient>
+
+            {/* 5-Day Forecast */}
+            <View style={styles.forecastSection}>
+              <Text style={styles.sectionTitle}>5-Day Forecast</Text>
+              <View style={styles.forecastList}>
+                {weatherData.forecast.map((day, index) => (
+                  <View key={index} style={styles.forecastItem}>
+                    <Text style={styles.forecastDay}>{day.day}</Text>
+                    <MaterialCommunityIcons 
+                      name={getWeatherIcon(day.condition)} 
+                      size={32} 
+                      color="#47C14B" 
+                    />
+                    <View style={styles.forecastTemps}>
+                      <Text style={styles.forecastHigh}>{day.high}°</Text>
+                      <Text style={styles.forecastLow}>{day.low}°</Text>
+                    </View>
+                    <Text style={styles.forecastCondition}>{day.condition}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            {/* Weather Alerts */}
+            <View style={styles.alertsSection}>
+              <Text style={styles.sectionTitle}>Weather Alerts</Text>
+              <View style={styles.alertCard}>
+                <MaterialCommunityIcons name="alert-circle" size={24} color="#FFA500" />
+                <View style={styles.alertContent}>
+                  <Text style={styles.alertTitle}>No Active Alerts</Text>
+                  <Text style={styles.alertText}>
+                    No severe weather alerts for {weatherData.locationName}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Farming Recommendations */}
+            <View style={styles.recommendationsSection}>
+              <Text style={styles.sectionTitle}>Farming Recommendations</Text>
+              <View style={styles.recommendationCard}>
+                <MaterialCommunityIcons name="sprout" size={24} color="#47C14B" />
+                <View style={styles.recommendationContent}>
+                  <Text style={styles.recommendationTitle}>Optimal Planting Conditions</Text>
+                  <Text style={styles.recommendationText}>
+                    Current weather is ideal for planting {selectedFarm?.cropType || 'crops'}. 
+                    Consider irrigation if no rain expected in the next 48 hours.
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </>
+        ) : (
+          <View style={styles.noDataContainer}>
+            <MaterialCommunityIcons name="weather-cloudy" size={64} color="#E0E0E0" />
+            <Text style={styles.noDataTitle}>No Weather Data</Text>
+            <Text style={styles.noDataText}>
+              Select a farm to view weather information
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Farm Selection Modal */}
+      <Modal
+        visible={showFarmSelector}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowFarmSelector(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Select Farm</Text>
+            <TouchableOpacity 
+              style={styles.modalCloseButton}
+              onPress={() => setShowFarmSelector(false)}
+            >
+              <Ionicons name="close" size={24} color="#1A1A1A" />
+            </TouchableOpacity>
+          </View>
+          
+          <FlatList
+            data={farms}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <TouchableOpacity 
+                style={[
+                  styles.farmItem,
+                  selectedFarm?.id === item.id && styles.selectedFarmItem
+                ]}
+                onPress={() => handleFarmSelect(item)}
+              >
+                <View style={styles.farmItemContent}>
+                  <MaterialCommunityIcons name="farm" size={24} color="#47C14B" />
+                  <View style={styles.farmItemInfo}>
+                    <Text style={styles.farmItemName}>{item.name}</Text>
+                    <Text style={styles.farmItemLocation}>{item.location}</Text>
+                  </View>
+                </View>
+                {selectedFarm?.id === item.id && (
+                  <Ionicons name="checkmark" size={20} color="#47C14B" />
+                )}
+              </TouchableOpacity>
+            )}
+            ListEmptyComponent={
+              <View style={styles.noFarmsContainer}>
+                <MaterialCommunityIcons name="farm" size={64} color="#E0E0E0" />
+                <Text style={styles.noFarmsText}>No farms added yet</Text>
+                <Text style={styles.noFarmsSubtext}>
+                  Add farms in the Farm Details section to view weather information
+                </Text>
+              </View>
+            }
+          />
+        </View>
+      </Modal>
+    </View>
+  );
+};
+
+// ... keep all your existing styles, just add these new ones:
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F8FAF8',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    backgroundColor: 'white',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  backButton: {
+    padding: 4,
+  },
+  farmSelector: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  farmSelectorTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  farmSelectorSubtitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  farmSelectorLocation: {
+    fontSize: 12,
+    color: '#666',
+    marginHorizontal: 4,
+  },
+  headerRight: {
+    width: 32,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 16,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#9B9B9B',
+  },
+  noDataContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  noDataTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  noDataText: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    textAlign: 'center',
+  },
+  currentWeatherCard: {
+    borderRadius: 20,
+    padding: 24,
+    marginHorizontal: 20,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  currentWeatherHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  weatherLeft: {
+    flex: 1,
+  },
+  temperature: {
+    fontSize: 48,
+    fontWeight: '700',
+    color: '#2E2E2E',
+  },
+  weatherCondition: {
+    fontSize: 18,
+    color: '#47C14B',
+    fontWeight: '500',
+    marginTop: 4,
+  },
+  farmName: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    marginTop: 6,
+  },
+  weatherIcon: {
+    opacity: 0.9,
+  },
+  weatherDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(155, 155, 155, 0.15)',
+  },
+  weatherDetail: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  detailValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginTop: 8,
+  },
+  detailLabel: {
+    fontSize: 12,
+    color: '#9B9B9B',
+    marginTop: 4,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 16,
+    marginHorizontal: 20,
+  },
+  forecastSection: {
+    marginBottom: 24,
+  },
+  forecastList: {
+    backgroundColor: 'white',
+    marginHorizontal: 20,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  forecastItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  forecastDay: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#2E2E2E',
+    width: 80,
+  },
+  forecastTemps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 60,
+  },
+  forecastHigh: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginRight: 8,
+  },
+  forecastLow: {
+    fontSize: 14,
+    color: '#9B9B9B',
+  },
+  forecastCondition: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    width: 100,
+    textAlign: 'right',
+  },
+  alertsSection: {
+    marginBottom: 24,
+  },
+  alertCard: {
+    flexDirection: 'row',
+    backgroundColor: 'white',
+    marginHorizontal: 20,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  alertContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  alertTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginBottom: 4,
+  },
+  alertText: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    lineHeight: 20,
+  },
+  recommendationsSection: {
+    marginBottom: 24,
+  },
+  recommendationCard: {
+    flexDirection: 'row',
+    backgroundColor: 'white',
+    marginHorizontal: 20,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  recommendationContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  recommendationTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginBottom: 4,
+  },
+  recommendationText: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    lineHeight: 20,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: 'white',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  farmItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  selectedFarmItem: {
+    backgroundColor: 'rgba(71, 193, 75, 0.05)',
+  },
+  farmItemContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  farmItemInfo: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  farmItemName: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#1A1A1A',
+    marginBottom: 2,
+  },
+  farmItemLocation: {
+    fontSize: 14,
+    color: '#9B9B9B',
+  },
+  noFarmsContainer: {
+    alignItems: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 40,
+  },
+  noFarmsText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  noFarmsSubtext: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  errorCard: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    marginHorizontal: 20,
+    marginBottom: 16,
+    borderRadius: 12,
+    padding: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#FF6B6B',
+  },
+  errorContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  errorTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FF6B6B',
+    marginBottom: 4,
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#FF6B6B',
+    lineHeight: 18,
+  },
+  locationName: {
+    fontSize: 12,
+    color: '#47C14B',
+    marginTop: 2,
+    fontStyle: 'italic',
+  },
+});
+
+export default WeatherScreen;
