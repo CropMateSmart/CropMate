@@ -41,3 +41,6 @@ npm install expo-image-picker
 npm install expo-av
 npm install react-native-gesture-handler
 npm install react-native-swipeable
+
+#async storage with sync when back online
+npm install @react-native-async-storage/async-storage @react-native-community/netinfo
