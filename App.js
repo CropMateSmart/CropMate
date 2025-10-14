@@ -46,7 +46,7 @@ export default function App() {
                 component={MainTabs} 
                 options={{ 
                   headerShown: false,
-                  gestureEnabled: false // ✅ Preserved from old branch
+                  gestureEnabled: false
                 }}
               />
               <Stack.Screen 
