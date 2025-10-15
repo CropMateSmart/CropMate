@@ -238,7 +238,7 @@ export default function Login({ navigation }) {
       }
       
     } catch (error) {
-      console.error('Login error:', error);
+      // console.error('Login error:', error);
       
       // Show generic error message without revealing specific error details
       Alert.alert(
