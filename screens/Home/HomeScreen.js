@@ -124,7 +124,10 @@ const HomeScreen = () => {
       >
         {/* Quick Actions */}
         <View style={styles.quickActions}>
-          <TouchableOpacity style={styles.actionCard}>
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate('Weather')}
+          >
             <View style={styles.actionIconContainer}>
               <MaterialCommunityIcons name="weather-partly-cloudy" size={28} color="#47C14B" />
             </View>
