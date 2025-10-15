@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 25,
     elevation: 12,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   centerButtonActive: {
     backgroundColor: '#3BA33F',
