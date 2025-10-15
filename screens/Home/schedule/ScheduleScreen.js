@@ -109,7 +109,7 @@ const ScheduleScreen = () => {
       
       <ScheduleHeader onBackPress={handleBackPress} />
       
-      {/* Tab Navigation - Light Green Theme */}
+      {/* Tab Navigation */}
       <View style={styles.tabContainer}>
         <TouchableOpacity 
           style={[styles.tab, activeTab === 'calendar' && styles.activeTab]}
@@ -160,7 +160,7 @@ const ScheduleScreen = () => {
         )}
       </View>
 
-      {/* Floating Action Button - Light Green */}
+      {/* Floating Action Button - Position unchanged */}
       <TouchableOpacity 
         style={styles.fab}
         onPress={handleAddSchedule}
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   activeTab: {
-    backgroundColor: '#4CAF50', // Light Green
+    backgroundColor: '#4CAF50',
     shadowColor: '#4CAF50',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4CAF50', // Light Green
+    color: '#4CAF50',
   },
   activeTabText: {
     color: '#ffffff',
@@ -232,11 +232,11 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 24,
-    bottom: 100,
+    bottom: 100, // FAB position unchanged
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#4CAF50', // Light Green
+    backgroundColor: '#4CAF50',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
