@@ -12,7 +12,7 @@ import {
   Animated,
   Switch,
   Image,
-  Alert, // Import Alert for the prompt
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,29 +27,31 @@ import ProfileHeader from './components/ProfileHeader';
 import ProfileSection from './components/ProfileSection';
 import ProfileMenuItem from './components/ProfileMenuItem';
 
+// Firebase imports
+import { auth } from '../../firebase';
+import { signOut } from 'firebase/auth';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { firestore } from '../../firebase';
+
 const ProfileScreen = () => {
-   const navigation = useNavigation(); // ADD THIS LINE
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [activeSection, setActiveSection] = useState('Profile');
-   const [farmCount, setFarmCount] = useState(1); // You can update this dynamically
-    const handleFarmDetailsPress = () => {
-    navigation.navigate('FarmDetails', {
-      farmCount: farmCount,
-      farmerName: farmerName,
-    });
-  };
-
-  // State for profile picture and farmer details
-  const [profileImage, setProfileImage] = useState(null); // Stores URI of selected image
-  const [farmerName, setFarmerName] = useState("Divin Mathem's");
-  const [farmerTitle, setFarmerTitle] = useState("Professional Farmer");
-  const [farmerLocation, setFarmerLocation] = useState("Benoni, Gauteng");
+  const [farmCount, setFarmCount] = useState(0);
   
-  // Section positions (will be updated after layout)
+  // State for profile picture and farmer details
+  const [profileImage, setProfileImage] = useState(null);
+  const [farmerName, setFarmerName] = useState("");
+  const [farmerTitle, setFarmerTitle] = useState("Professional Farmer");
+  const [farmerLocation, setFarmerLocation] = useState("");
+  const [userData, setUserData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Section positions
   const sectionPositions = useRef({
     profile: 0,
     account: 0,
@@ -71,10 +73,70 @@ const ProfileScreen = () => {
     extrapolate: 'clamp',
   });
 
+  // Fetch user data from Firebase
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) {
+      navigation.navigate('Login');
+      return;
+    }
+
+    // Set initial data from auth
+    setFarmerName(user.displayName || "Farmer");
+    setFarmerLocation("Loading...");
+
+    // Fetch user data from Firestore
+    const userRef = doc(firestore, 'users', user.uid);
+    const unsubscribe = onSnapshot(userRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setUserData(data);
+        
+        // Update profile information
+        if (data.displayName) {
+          setFarmerName(data.displayName);
+        }
+        if (data.location) {
+          setFarmerLocation(data.location);
+        }
+        if (data.title) {
+          setFarmerTitle(data.title);
+        }
+        
+        setLoading(false);
+      } else {
+        // User document doesn't exist, create it?
+        console.log("No user document found");
+        setFarmerLocation("Set your location");
+        setLoading(false);
+      }
+    }, (error) => {
+      console.error("Error fetching user data:", error);
+      setLoading(false);
+    });
+
+    // Fetch farm count
+    fetchFarmCount(user.uid);
+
+    return () => unsubscribe();
+  }, []);
+
+  // Fetch farm count from user's farms collection
+  const fetchFarmCount = async (userId) => {
+    try {
+      // This would need to be implemented based on your Firestore structure
+      // You might need to query the farms collection for this user
+      // For now, I'll set a placeholder - you'll need to adjust this
+      setFarmCount(1); // Default to 1, update based on actual data
+    } catch (error) {
+      console.error("Error fetching farm count:", error);
+      setFarmCount(0);
+    }
+  };
+
   // Update active section based on scroll position
   useEffect(() => {
     const listener = scrollY.addListener(({ value }) => {
-      // Determine which section is currently in view
       if (value >= sectionPositions.actions - 100) {
         setActiveSection('Actions');
       } else if (value >= sectionPositions.support - 100) {
@@ -98,73 +160,61 @@ const ProfileScreen = () => {
     sectionPositions[sectionName.toLowerCase()] = yPosition;
   };
 
-  // Function to handle editing farmer details
-  const handleEditFarmerDetails = () => {
-    Alert.prompt(
-      "Edit Farmer Details",
-      "Enter new details for your profile:",
+  // Handle farm details press
+  const handleFarmDetailsPress = () => {
+    navigation.navigate('FarmDetails', {
+      farmCount: farmCount,
+      farmerName: farmerName,
+    });
+  };
+
+  // Handle sign out
+  const handleSignOut = async () => {
+    Alert.alert(
+      "Sign Out",
+      "Are you sure you want to sign out?",
       [
         {
           text: "Cancel",
           style: "cancel"
         },
         {
-          text: "Save",
-          onPress: (newName, newTitle, newLocation) => {
-            // For simplicity, we'll just update name for now.
-            // A more robust solution would involve a custom modal or multiple prompts.
-            Alert.prompt(
-              "Edit Farmer Name",
-              "Enter new farmer name:",
-              [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Save",
-                  onPress: (name) => {
-                    if (name) setFarmerName(name);
-                    Alert.prompt(
-                      "Edit Farmer Title",
-                      "Enter new farmer title:",
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        {
-                          text: "Save",
-                          onPress: (title) => {
-                            if (title) setFarmerTitle(title);
-                            Alert.prompt(
-                              "Edit Farmer Location",
-                              "Enter new farmer location:",
-                              [
-                                { text: "Cancel", style: "cancel" },
-                                {
-                                  text: "Save",
-                                  onPress: (location) => {
-                                    if (location) setFarmerLocation(location);
-                                  }
-                                }
-                              ],
-                              "plain-text",
-                              farmerLocation
-                            );
-                          }
-                        }
-                      ],
-                      "plain-text",
-                      farmerTitle
-                    );
-                  }
-                }
-              ],
-              "plain-text",
-              farmerName
-            );
+          text: "Sign Out",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await signOut(auth);
+              // Navigation will be handled by your auth flow
+              // Typically you'd navigate to Login screen
+              navigation.navigate('Login');
+            } catch (error) {
+              console.error("Error signing out:", error);
+              Alert.alert("Error", "Failed to sign out. Please try again.");
+            }
           }
         }
-      ],
-      "plain-text",
-      farmerName // Initial value for the prompt
+      ]
     );
   };
+
+  // Function to handle editing farmer details
+  const handleEditFarmerDetails = () => {
+    // For now, we'll use a simple alert
+    // In a real app, you might want to create a proper edit form
+    Alert.alert(
+      "Edit Profile",
+      "Profile editing feature coming soon!",
+      [{ text: "OK" }]
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.loadingContainer]}>
+        <Text>Loading profile...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -241,26 +291,26 @@ const ProfileScreen = () => {
               onPress={() => console.log('Personal Information')}
             />
             <View style={styles.farmDetailsContainer}>
-      <FarmDetailsButton 
-        onPress={handleFarmDetailsPress}
-        farmCount={farmCount}
-      />
-    </View>
-    
-    <ProfileMenuItem
-      icon="shield-checkmark"
-      title="Security"
-      description="Change password & security settings"
-      onPress={() => console.log('Security')}
-    />
-    <ProfileMenuItem
-      icon="card"
-      title="Subscription"
-      description="Manage your premium plan"
-      badge="Premium"
-      onPress={() => console.log('Subscription')}
-    />
-  </ProfileSection>
+              <FarmDetailsButton 
+                onPress={handleFarmDetailsPress}
+                farmCount={farmCount}
+              />
+            </View>
+            
+            <ProfileMenuItem
+              icon="shield-checkmark"
+              title="Security"
+              description="Change password & security settings"
+              onPress={() => console.log('Security')}
+            />
+            <ProfileMenuItem
+              icon="card"
+              title="Subscription"
+              description="Manage your premium plan"
+              badge="Premium"
+              onPress={() => console.log('Subscription')}
+            />
+          </ProfileSection>
         </View>
 
         {/* Preferences Section */}
@@ -356,7 +406,7 @@ const ProfileScreen = () => {
               icon="log-out"
               title="Sign Out"
               color="#FF6B6B"
-              onPress={() => console.log('Sign Out')}
+              onPress={handleSignOut}
             />
           </ProfileSection>
         </View>
@@ -374,6 +424,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAF8',
+  },
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerBackground: {
     position: 'absolute',

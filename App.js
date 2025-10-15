@@ -60,11 +60,19 @@ export default function App() {
                 </>
               ) : !onboardingCompleted ? (
                 // 🚜 User logged in but onboarding incomplete
-                <Stack.Screen
-                  name="FarmSetup"
-                  component={FarmSetupScreen}
-                  options={{ headerShown: false }}
-                />
+                <>
+                  <Stack.Screen
+                    name="FarmSetup"
+                    component={FarmSetupScreen}
+                    options={{ headerShown: false }}
+                  />
+                  {/* Add MainTabs here so navigation works from FarmSetup */}
+                  <Stack.Screen
+                    name="MainTabs"
+                    component={MainTabs}
+                    options={{ headerShown: false }}
+                  />
+                </>
               ) : (
                 // 🌿 User logged in + onboarding done
                 <>

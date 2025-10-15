@@ -1,3 +1,4 @@
+// screens/Onboarding/FarmSetupScreen.js
 import React, { useState } from 'react';
 import {
   View,
@@ -59,13 +60,33 @@ const FarmSetupScreen = ({ navigation }) => {
       }, { merge: true });
 
       Alert.alert('Success', 'Farm details saved successfully!');
-      navigation.navigate('MainTabs');
+      
+      // Use replace to prevent going back to onboarding
+      navigation.replace('MainTabs');
       
     } catch (error) {
       console.error('Error saving farm:', error);
       Alert.alert('Error', 'Failed to save farm details. Please try again.');
     }
     setLoading(false);
+  };
+
+  const handleSkip = () => {
+    const user = auth.currentUser;
+    if (user) {
+      // Mark onboarding as completed even if skipping
+      setDoc(doc(firestore, 'users', user.uid), {
+        onboardingCompleted: true,
+        hasFarms: false,
+      }, { merge: true }).then(() => {
+        navigation.replace('MainTabs');
+      }).catch(error => {
+        console.error('Error updating user:', error);
+        navigation.replace('MainTabs');
+      });
+    } else {
+      navigation.replace('MainTabs');
+    }
   };
 
   return (
@@ -163,7 +184,7 @@ const FarmSetupScreen = ({ navigation }) => {
           
           <TouchableOpacity 
             style={styles.skipButton}
-            onPress={() => navigation.navigate('MainTabs')}
+            onPress={handleSkip}
           >
             <Text style={styles.skipButtonText}>Skip for now</Text>
           </TouchableOpacity>
