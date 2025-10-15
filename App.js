@@ -6,6 +6,7 @@ import Login from './screens/Auth/Login';
 import ForgotPasswordScreen from './screens/Auth/ForgotPasswordScreen';
 import VerificationScreen from './screens/Auth/VerificationScreen';
 import MainTabs from './screens/MainTabs';
+import MyCropsScreen from './screens/Home/MyCrops/MyCropsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -32,6 +33,12 @@ export default function App() {
           <Stack.Screen 
             name="MainTabs" 
             component={MainTabs} 
+            options={{headerShown: false}}
+          />
+          {/* ADD MY CROPS SCREEN */}
+          <Stack.Screen 
+            name="MyCrops" 
+            component={MyCropsScreen} 
             options={{headerShown: false}}
           />
         </Stack.Navigator>
