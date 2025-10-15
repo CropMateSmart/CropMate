@@ -14,6 +14,7 @@ import AgronomistScreen from './Agronomist/AgronomistScreen';
 import ProfileScreen from './Profile/ProfileScreen';
 import ScheduleScreen from './Home/schedule/ScheduleScreen';
 import NotificationsScreen from './Home/notifications/NotificationsScreen';
+import WeatherScreen from './Weather/WeatherScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -30,6 +31,7 @@ function HomeStackScreen() {
       <Stack.Screen name="HomeMain" component={HomeScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
+      <Stack.Screen name="Weather" component={WeatherScreen} />
     </Stack.Navigator>
   );
 }

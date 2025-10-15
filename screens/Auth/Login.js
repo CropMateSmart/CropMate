@@ -81,7 +81,7 @@ export default function Login({ navigation }) {
           ...additionalData
         });
       } catch (error) {
-        console.error('Error creating user document:', error);
+        // console.error('Error creating user document:', error);
       }
     } else {
       // Update last login time and verification status
@@ -105,7 +105,7 @@ export default function Login({ navigation }) {
       await sendEmailVerification(user);
       Alert.alert('Verification Sent', 'A new verification email has been sent to your email address.');
     } catch (error) {
-      console.error('Resend verification error:', error);
+      // console.error('Resend verification error:', error);
       Alert.alert('Error', 'Failed to send verification email. Please try again.');
     }
   };
@@ -154,7 +154,7 @@ export default function Login({ navigation }) {
       );
 
     } catch (error) {
-      console.error('Signup error:', error);
+      // console.error('Signup error:', error);
       let errorMessage = 'Failed to create account';
       
       switch (error.code) {

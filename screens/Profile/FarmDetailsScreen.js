@@ -1,5 +1,5 @@
 // screens/Profile/FarmDetailsScreen.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react'; // Added useRef
 import {
   View,
   Text,
@@ -42,6 +42,10 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   const [isOnline, setIsOnline] = useState(true);
   const [pendingSync, setPendingSync] = useState([]);
 
+  // Use refs to track listeners and prevent duplicates
+  const unsubscribeRef = useRef(null);
+  const isInitialLoadRef = useRef(true);
+
   // Check network status
   useEffect(() => {
     const unsubscribeNetInfo = NetInfo.addEventListener(state => {
@@ -53,23 +57,45 @@ const FarmDetailsScreen = ({ navigation, route }) => {
       }
     });
 
-    return unsubscribeNetInfo;
+    return () => unsubscribeNetInfo();
   }, [pendingSync]);
 
-  // Load farms from local storage and set up real-time listener
+  // Load farms and setup listener - ONLY ONCE
   useEffect(() => {
-    loadFarmsFromStorage();
-    setupFirestoreListener();
-  }, []);
+    initializeFarmsData();
+
+    // Cleanup function
+    return () => {
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+    };
+  }, []); // Empty dependency array - run only once
+
+  const initializeFarmsData = async () => {
+    try {
+      // First load from local storage
+      await loadFarmsFromStorage();
+      
+      // Then setup Firestore listener
+      setupFirestoreListener();
+    } catch (error) {
+      console.error('Error initializing farms data:', error);
+    }
+  };
 
   const loadFarmsFromStorage = async () => {
     try {
       const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
       if (storedFarms) {
-        setFarms(JSON.parse(storedFarms));
+        const parsedFarms = JSON.parse(storedFarms);
+        setFarms(parsedFarms);
+        return parsedFarms;
       }
+      return [];
     } catch (error) {
       console.error('Error loading farms from storage:', error);
+      return [];
     }
   };
 
@@ -85,30 +111,43 @@ const FarmDetailsScreen = ({ navigation, route }) => {
     const user = auth.currentUser;
     if (!user) return;
 
+    // Clean up previous listener if exists
+    if (unsubscribeRef.current) {
+      unsubscribeRef.current();
+    }
+
     const farmsQuery = query(
       collection(firestore, 'users', user.uid, 'farms')
     );
 
     const unsubscribe = onSnapshot(farmsQuery, 
       (snapshot) => {
-        // Only update from Firestore if we're online and data is fresh
+        console.log('Firestore snapshot received:', snapshot.docs.length, 'farms');
+        
+        // Only update from Firestore if we're online
         if (isOnline) {
           const farmsData = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
           }));
-          setFarms(farmsData);
-          saveFarmsToStorage(farmsData);
+          
+          // Prevent unnecessary updates if data is the same
+          setFarms(prevFarms => {
+            if (JSON.stringify(prevFarms) !== JSON.stringify(farmsData)) {
+              saveFarmsToStorage(farmsData);
+              return farmsData;
+            }
+            return prevFarms;
+          });
         }
       },
       (error) => {
         console.error('Firestore listener error:', error);
-        // If Firestore fails, fall back to local storage
-        loadFarmsFromStorage();
+        // Don't fall back to local storage here to avoid conflicts
       }
     );
 
-    return unsubscribe;
+    unsubscribeRef.current = unsubscribe;
   };
 
   const addPendingSyncOperation = async (operation) => {
@@ -148,17 +187,22 @@ const FarmDetailsScreen = ({ navigation, route }) => {
       const user = auth.currentUser;
       if (!user) return;
 
-      const batch = writeBatch(firestore);
-      let hasChanges = false;
-
       for (const operation of operations) {
         try {
           switch (operation.type) {
             case 'ADD':
-              await addDoc(
-                collection(firestore, 'users', user.uid, 'farms'),
-                operation.data
+              // For ADD operations, we need to check if the farm already exists
+              const existingFarm = farms.find(farm => 
+                farm.name === operation.data.name && 
+                farm.location === operation.data.location
               );
+              
+              if (!existingFarm) {
+                await addDoc(
+                  collection(firestore, 'users', user.uid, 'farms'),
+                  operation.data
+                );
+              }
               break;
             
             case 'UPDATE':
@@ -175,23 +219,16 @@ const FarmDetailsScreen = ({ navigation, route }) => {
               break;
           }
           await removePendingSyncOperation(operation.id);
-          hasChanges = true;
         } catch (error) {
           console.error(`Error syncing operation ${operation.type}:`, error);
         }
       }
 
-      if (hasChanges) {
-        // Reload farms from Firestore to ensure consistency
-        const farmsQuery = query(collection(firestore, 'users', user.uid, 'farms'));
-        const snapshot = await getDocs(farmsQuery);
-        const farmsData = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        }));
-        setFarms(farmsData);
-        await saveFarmsToStorage(farmsData);
+      // Force refresh from Firestore after sync
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
       }
+      setupFirestoreListener();
 
     } catch (error) {
       console.error('Error syncing pending operations:', error);
@@ -291,7 +328,18 @@ const FarmDetailsScreen = ({ navigation, route }) => {
 
         Alert.alert('Success', 'Farm updated successfully!');
       } else {
-        // Add new farm
+        // Add new farm - Check for duplicates first
+        const duplicateFarm = farms.find(farm => 
+          farm.name.toLowerCase() === farmData.name.toLowerCase() &&
+          farm.location.toLowerCase() === farmData.location.toLowerCase()
+        );
+
+        if (duplicateFarm) {
+          Alert.alert('Duplicate Farm', 'A farm with this name and location already exists.');
+          setLoading(false);
+          return;
+        }
+
         const operationId = generateLocalId();
         const localFarmId = generateLocalId();
         
@@ -323,10 +371,10 @@ const FarmDetailsScreen = ({ navigation, route }) => {
               farmData
             );
             
-            // Update local ID with Firestore ID
+            // Update local ID with Firestore ID and remove local flag
             const updatedFarms = newFarms.map(farm => 
               farm.id === localFarmId 
-                ? { ...farm, id: docRef.id, isLocal: false }
+                ? { ...farm, id: docRef.id, isLocal: undefined }
                 : farm
             );
             setFarms(updatedFarms);

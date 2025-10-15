@@ -332,8 +332,6 @@ const WeatherScreen = ({ navigation }) => {
   );
 };
 
-// ... keep all your existing styles, just add these new ones:
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,

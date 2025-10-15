@@ -34,7 +34,6 @@ export default function App() {
         <NotificationsProvider>
           <NavigationContainer>
             <Stack.Navigator
-              initialRouteName="Login"
               screenOptions={{
                 animation: 'slide_from_right',
                 gestureEnabled: true,
