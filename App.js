@@ -14,6 +14,7 @@ import FarmDetailsScreen from './screens/Profile/FarmDetailsScreen';
 import FarmSetupScreen from './screens/Onboarding/FarmSetupScreen';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { useAuth } from './hooks/useAuth';
+import MyCropsScreen from './screens/Home/MyCrops/MyCropsScreen';
 
 const Stack = createNativeStackNavigator();
 
