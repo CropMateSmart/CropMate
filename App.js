@@ -41,7 +41,6 @@ export default function App() {
               }}
             >
               {!user ? (
-                // 🔐 User not logged in
                 <>
                   <Stack.Screen
                     name="Login"
@@ -60,14 +59,12 @@ export default function App() {
                   />
                 </>
               ) : !onboardingCompleted ? (
-                // 🚜 User logged in but onboarding incomplete
                 <>
                   <Stack.Screen
                     name="FarmSetup"
                     component={FarmSetupScreen}
                     options={{ headerShown: false }}
                   />
-                  {/* Add MainTabs here so navigation works from FarmSetup */}
                   <Stack.Screen
                     name="MainTabs"
                     component={MainTabs}
@@ -75,7 +72,6 @@ export default function App() {
                   />
                 </>
               ) : (
-                // 🌿 User logged in + onboarding done
                 <>
                   <Stack.Screen
                     name="MainTabs"
@@ -92,6 +88,12 @@ export default function App() {
                       headerShown: false,
                       animation: 'slide_from_right',
                     }}
+                  />
+
+                  <Stack.Screen 
+                    name="MyCrops" 
+                    component={MyCropsScreen} 
+                    options={{headerShown: false}}
                   />
                 </>
               )}
