@@ -7,25 +7,25 @@ const CropStats = ({ stats }) => {
   const statItems = [
     {
       label: 'Total Crops',
-      value: stats.total,
+      value: stats?.total || 0,
       icon: 'sprout',
       color: '#4CAF50'
     },
     {
       label: 'Healthy',
-      value: stats.healthy,
+      value: stats?.healthy || 0,
       icon: 'check-circle',
       color: '#8BC34A'
     },
     {
       label: 'Needs Care',
-      value: stats.needsCare,
+      value: stats?.needsCare || 0,
       icon: 'alert-circle',
       color: '#FF9800'
     },
     {
       label: 'Ready to Harvest',
-      value: stats.readyToHarvest,
+      value: stats?.readyToHarvest || 0,
       icon: 'calendar-check',
       color: '#2196F3'
     }
@@ -33,7 +33,7 @@ const CropStats = ({ stats }) => {
 
   return (
     <View style={styles.container}>
-      {statItems.map((item, index) => (
+      {statItems.map((item) => (
         <View key={item.label} style={styles.statCard}>
           <View style={[styles.iconContainer, { backgroundColor: item.color + '20' }]}>
             <MaterialCommunityIcons name={item.icon} size={20} color={item.color} />
@@ -78,4 +78,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default CropStats;
+export default CropStats; // Make sure this is default export

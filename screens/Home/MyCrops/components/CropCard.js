@@ -15,68 +15,91 @@ const CropCard = ({
 
   if (viewMode === 'grid') {
     return (
-      <TouchableOpacity 
-        style={styles.gridCard}
-        onPress={onPress}
-      >
-        <Text style={styles.gridEmoji}>{crop.image}</Text>
-        <Text style={styles.gridName} numberOfLines={1}>{crop.name}</Text>
-        <Text style={styles.gridType} numberOfLines={1}>{crop.type}</Text>
+      <View style={styles.gridCard}>
+        {/* Main card press area - covers entire card except action buttons */}
+        <TouchableOpacity 
+          style={styles.gridContent}
+          onPress={onPress}
+        >
+          <Text style={styles.gridEmoji}>{crop.image}</Text>
+          <Text style={styles.gridName} numberOfLines={1}>{crop.name}</Text>
+          <Text style={styles.gridType} numberOfLines={1}>{crop.type}</Text>
+          
+          <View style={[styles.healthBadge, { backgroundColor: healthConfig.color }]}>
+            <Text style={styles.healthText}>{healthConfig.label}</Text>
+          </View>
+          
+          <View style={styles.gridLocation}>
+            <Ionicons name="location" size={12} color="#7B7B7B" />
+            <Text style={styles.locationText} numberOfLines={1}>{crop.location}</Text>
+          </View>
+        </TouchableOpacity>
         
-        <View style={[styles.healthBadge, { backgroundColor: healthConfig.color }]}>
-          <Text style={styles.healthText}>{healthConfig.label}</Text>
+        {/* Action buttons - separate from main press area */}
+        <View style={styles.gridActions}>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => onEdit(crop)}
+          >
+            <Ionicons name="create-outline" size={16} color="#2196F3" />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => onDelete(crop)}
+          >
+            <Ionicons name="trash-outline" size={16} color="#F44336" />
+          </TouchableOpacity>
         </View>
-        
-        <View style={styles.gridLocation}>
-          <Ionicons name="location" size={12} color="#7B7B7B" />
-          <Text style={styles.locationText} numberOfLines={1}>{crop.location}</Text>
-        </View>
-      </TouchableOpacity>
+      </View>
     );
   }
 
   // List view
   return (
-    <TouchableOpacity 
-      style={styles.listCard}
-      onPress={onPress}
-    >
-      <View style={styles.cardHeader}>
-        <Text style={styles.emoji}>{crop.image}</Text>
-        <View style={styles.titleSection}>
-          <Text style={styles.name}>{crop.name}</Text>
-          <Text style={styles.variety}>{crop.variety}</Text>
+    <View style={styles.listCard}>
+      {/* Main card press area - covers most of the card */}
+      <TouchableOpacity 
+        style={styles.listContent}
+        onPress={onPress}
+      >
+        <View style={styles.cardHeader}>
+          <Text style={styles.emoji}>{crop.image}</Text>
+          <View style={styles.titleSection}>
+            <Text style={styles.name}>{crop.name}</Text>
+            <Text style={styles.variety}>{crop.variety}</Text>
+          </View>
+          <View style={[styles.healthIndicator, { backgroundColor: healthConfig.color }]}>
+            <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
+            <Text style={styles.healthText}>{healthConfig.label}</Text>
+          </View>
         </View>
-        <View style={[styles.healthIndicator, { backgroundColor: healthConfig.color }]}>
-          <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
-          <Text style={styles.healthText}>{healthConfig.label}</Text>
-        </View>
-      </View>
 
-      <View style={styles.details}>
-        <View style={styles.detailRow}>
-          <View style={styles.detailItem}>
-            <MaterialCommunityIcons name="sprout" size={16} color="#666" />
-            <Text style={styles.detailText}>{crop.growthStage}</Text>
+        <View style={styles.details}>
+          <View style={styles.detailRow}>
+            <View style={styles.detailItem}>
+              <MaterialCommunityIcons name="sprout" size={16} color="#666" />
+              <Text style={styles.detailText}>{crop.growthStage}</Text>
+            </View>
+            <View style={styles.detailItem}>
+              <MaterialCommunityIcons name="calendar" size={16} color="#666" />
+              <Text style={styles.detailText}>Harvest: {crop.expectedHarvestDate}</Text>
+            </View>
           </View>
-          <View style={styles.detailItem}>
-            <MaterialCommunityIcons name="calendar" size={16} color="#666" />
-            <Text style={styles.detailText}>Harvest: {crop.expectedHarvestDate}</Text>
+          
+          <View style={styles.detailRow}>
+            <View style={styles.detailItem}>
+              <Ionicons name="location" size={16} color="#666" />
+              <Text style={styles.detailText}>{crop.location}</Text>
+            </View>
+            <View style={styles.detailItem}>
+              <MaterialCommunityIcons name="tape-measure" size={16} color="#666" />
+              <Text style={styles.detailText}>{crop.area}</Text>
+            </View>
           </View>
         </View>
-        
-        <View style={styles.detailRow}>
-          <View style={styles.detailItem}>
-            <Ionicons name="location" size={16} color="#666" />
-            <Text style={styles.detailText}>{crop.location}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <MaterialCommunityIcons name="tape-measure" size={16} color="#666" />
-            <Text style={styles.detailText}>{crop.area}</Text>
-          </View>
-        </View>
-      </View>
+      </TouchableOpacity>
 
+      {/* Action buttons - separate from main press area */}
       <View style={styles.actions}>
         <TouchableOpacity 
           style={styles.actionButton}
@@ -91,7 +114,7 @@ const CropCard = ({
           <Ionicons name="trash-outline" size={18} color="#F44336" />
         </TouchableOpacity>
       </View>
-    </TouchableOpacity>
+    </View>
   );
 };
 
@@ -107,6 +130,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
+  },
+  listContent: {
+    flex: 1,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -187,6 +213,11 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  gridContent: {
+    alignItems: 'center',
+    width: '100%',
+    flex: 1, // Add this to make it take available space
+  },
   gridEmoji: {
     fontSize: 40,
     marginBottom: 8,
@@ -219,6 +250,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#7B7B7B',
     flex: 1,
+  },
+  gridActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
+    width: '100%',
   },
 });
 

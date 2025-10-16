@@ -23,6 +23,7 @@ import ViewToggle from './components/ViewToggle';
 import CropCard from './components/CropCard';
 import AddCropModal from './components/AddCropModal';
 import CropStats from './components/CropStats';
+import CropSummaryModal from './components/CropSummaryModal'; // Add this import
 
 // Hooks & Utils
 import { useCrops } from './hooks/useCrops';
@@ -41,6 +42,8 @@ const MyCropsScreen = ({ navigation }) => {
   const [viewMode, setViewMode] = useState('list');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCrop, setEditingCrop] = useState(null);
+  const [selectedCrop, setSelectedCrop] = useState(null); // Add this state
+  const [showSummaryModal, setShowSummaryModal] = useState(false); // Add this state
 
   // Hooks
   const { crops, loading, addCrop, updateCrop, deleteCrop, getCropStats, refreshCrops } = useCrops();
@@ -140,6 +143,12 @@ const MyCropsScreen = ({ navigation }) => {
     setShowAddModal(true);
   };
 
+  // Add this new handler for crop summary
+  const handleCropPress = (crop) => {
+    setSelectedCrop(crop);
+    setShowSummaryModal(true);
+  };
+
   const handleModalClose = () => {
     setShowAddModal(false);
     setEditingCrop(null);
@@ -155,40 +164,46 @@ const MyCropsScreen = ({ navigation }) => {
 
   // Render methods
   const renderCropGrid = () => (
-    <FlatList
-      data={filteredAndSortedCrops}
-      renderItem={({ item }) => (
-        <CropCard
-          crop={item}
-          viewMode="grid"
-          onEdit={handleEditPress}
-          onDelete={handleDeleteCrop}
-          onPress={() => handleEditPress(item)}
-        />
-      )}
-      keyExtractor={item => item.id}
-      numColumns={2}
-      contentContainerStyle={styles.gridContainer}
-      showsVerticalScrollIndicator={false}
-    />
+    <View style={styles.gridContainer}>
+      <FlatList
+        data={filteredAndSortedCrops}
+        renderItem={({ item }) => (
+          <CropCard
+            crop={item}
+            viewMode="grid"
+            onEdit={handleEditPress}
+            onDelete={handleDeleteCrop}
+            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+          />
+        )}
+        keyExtractor={item => item.id}
+        numColumns={2}
+        scrollEnabled={false}
+        showsVerticalScrollIndicator={false}
+        key="grid" // Add key to force re-render when view mode changes
+      />
+    </View>
   );
 
   const renderCropList = () => (
-    <FlatList
-      data={filteredAndSortedCrops}
-      renderItem={({ item }) => (
-        <CropCard
-          crop={item}
-          viewMode="list"
-          onEdit={handleEditPress}
-          onDelete={handleDeleteCrop}
-          onPress={() => handleEditPress(item)}
-        />
-      )}
-      keyExtractor={item => item.id}
-      contentContainerStyle={styles.listContainer}
-      showsVerticalScrollIndicator={false}
-    />
+    <View style={styles.listContainer}>
+      <FlatList
+        data={filteredAndSortedCrops}
+        renderItem={({ item }) => (
+          <CropCard
+            crop={item}
+            viewMode="list"
+            onEdit={handleEditPress}
+            onDelete={handleDeleteCrop}
+            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+          />
+        )}
+        keyExtractor={item => item.id}
+        scrollEnabled={false}
+        showsVerticalScrollIndicator={false}
+        key="list" // Add key to force re-render when view mode changes
+      />
+    </View>
   );
 
   const renderEmptyState = () => (
@@ -211,6 +226,14 @@ const MyCropsScreen = ({ navigation }) => {
       )}
     </View>
   );
+
+  const renderContent = () => {
+    if (filteredAndSortedCrops.length === 0) {
+      return renderEmptyState();
+    }
+    
+    return viewMode === 'grid' ? renderCropGrid() : renderCropList();
+  };
 
   return (
     <View style={styles.container}>
@@ -245,56 +268,51 @@ const MyCropsScreen = ({ navigation }) => {
             style={styles.addButton}
             onPress={() => setShowAddModal(true)}
           >
-            <Ionicons name="add" size={24} color="#FFFFFF" />
+            <Ionicons name="add" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Main Content */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={refreshCrops}
-            colors={['#47C14B']}
-            tintColor="#47C14B"
+      <View style={styles.scrollView}>
+        <ScrollView
+          style={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading}
+              onRefresh={refreshCrops}
+              colors={['#47C14B']}
+              tintColor="#47C14B"
+            />
+          }
+        >
+          {/* Search Bar */}
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search crops by name, variety, or location..."
           />
-        }
-      >
-        {/* Search Bar */}
-        <SearchBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search crops by name, variety, or location..."
-        />
 
-        {/* Crop Statistics */}
-        <CropStats stats={getCropStats()} />
+          {/* Crop Statistics */}
+          <CropStats stats={getCropStats()} />
 
-        {/* Filter & Sort Bar */}
-        <FilterSortBar
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          activeSort={activeSort}
-          onSortChange={setActiveSort}
-          cropCount={filteredAndSortedCrops.length}
-        />
+          {/* Filter & Sort Bar */}
+          <FilterSortBar
+            activeFilter={activeFilter}
+            onFilterChange={setActiveFilter}
+            activeSort={activeSort}
+            onSortChange={setActiveSort}
+            cropCount={filteredAndSortedCrops.length}
+          />
 
-        {/* Crops List/Grid */}
-        {filteredAndSortedCrops.length === 0 ? (
-          renderEmptyState()
-        ) : viewMode === 'grid' ? (
-          renderCropGrid()
-        ) : (
-          renderCropList()
-        )}
+          {/* Crops List/Grid */}
+          {renderContent()}
 
-        {/* Bottom spacing */}
-        <View style={{ height: 100 }} />
-      </ScrollView>
+          {/* Bottom spacing */}
+          <View style={{ height: 100 }} />
+        </ScrollView>
+      </View>
 
       {/* Add/Edit Modal */}
       <AddCropModal
@@ -302,6 +320,16 @@ const MyCropsScreen = ({ navigation }) => {
         onClose={handleModalClose}
         onSave={handleSaveCrop}
         editCrop={editingCrop}
+      />
+
+      {/* Crop Summary Modal */}
+      <CropSummaryModal
+        visible={showSummaryModal}
+        crop={selectedCrop}
+        onClose={() => {
+          setShowSummaryModal(false);
+          setSelectedCrop(null);
+        }}
       />
     </View>
   );
@@ -362,39 +390,41 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8, // Reduced from 12 to 8
   },
   addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40, // Reduced from 44
+    height: 40, // Reduced from 44
+    borderRadius: 20,
     backgroundColor: '#4CAF50',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 }, // Reduced from 4
+    shadowOpacity: 0.2, // Reduced from 0.3
+    shadowRadius: 4, // Reduced from 8
+    elevation: 2, // Reduced from 4
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
+    flex: 1,
     paddingHorizontal: 18,
     paddingTop: 16,
   },
   gridContainer: {
-    paddingBottom: 16,
+    marginBottom: 16,
   },
   listContainer: {
-    paddingBottom: 16,
+    marginBottom: 16,
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
     paddingHorizontal: 40,
+    marginBottom: 16,
   },
   emptyStateTitle: {
     fontSize: 20,

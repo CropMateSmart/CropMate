@@ -8,13 +8,39 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Alert
+  Alert,
+  Platform
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { CROP_TYPES, GROWTH_STAGES, HEALTH_STATUS, SOIL_TYPES } from '../utils/constants';
+
+// Farm location data with areas
+const FARM_LOCATIONS = {
+  'Sunshine Valley Farm': {
+    name: 'Sunshine Valley Farm',
+    areas: ['North Field (5 acres)', 'South Field (3 acres)', 'Greenhouse Complex', 'Orchard Section', 'Vegetable Beds']
+  },
+  'Riverbend Acres': {
+    name: 'Riverbend Acres', 
+    areas: ['Field A - Corn (8 acres)', 'Field B - Wheat (6 acres)', 'Experimental Plot', 'Herb Garden', 'High Tunnel']
+  },
+  'Greenhaven Organic': {
+    name: 'Greenhaven Organic',
+    areas: ['Main Field (10 acres)', 'Greenhouse 1', 'Greenhouse 2', 'Raised Beds', 'Compost Area']
+  }
+};
 
 const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   const isEditing = !!editCrop;
+  
+  // Date picker states
+  const [showPlantedDatePicker, setShowPlantedDatePicker] = useState(false);
+  const [showHarvestDatePicker, setShowHarvestDatePicker] = useState(false);
+  
+  // Dropdown states
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [showAreaDropdown, setShowAreaDropdown] = useState(false);
   
   const [formData, setFormData] = useState({
     name: editCrop?.name || '',
@@ -67,6 +93,10 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
       image: '🌱'
     });
     setErrors({});
+    setShowPlantedDatePicker(false);
+    setShowHarvestDatePicker(false);
+    setShowLocationDropdown(false);
+    setShowAreaDropdown(false);
     onClose();
   };
 
@@ -75,6 +105,45 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
+  };
+
+  // Location and Area handlers
+  const handleLocationSelect = (location) => {
+    updateField('location', location);
+    updateField('area', ''); // Reset area when location changes
+    setShowLocationDropdown(false);
+  };
+
+  const handleAreaSelect = (area) => {
+    updateField('area', area);
+    setShowAreaDropdown(false);
+  };
+
+  // Date handling functions
+  const handlePlantedDateChange = (event, selectedDate) => {
+    setShowPlantedDatePicker(false);
+    if (selectedDate) {
+      const formattedDate = selectedDate.toISOString().split('T')[0];
+      updateField('plantedDate', formattedDate);
+    }
+  };
+
+  const handleHarvestDateChange = (event, selectedDate) => {
+    setShowHarvestDatePicker(false);
+    if (selectedDate) {
+      const formattedDate = selectedDate.toISOString().split('T')[0];
+      updateField('expectedHarvestDate', formattedDate);
+    }
+  };
+
+  const formatDisplayDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
   };
 
   const CropEmojiPicker = () => {
@@ -129,6 +198,166 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
       </ScrollView>
     </View>
   );
+
+  const DropdownField = ({ 
+    label, 
+    value, 
+    onPress, 
+    placeholder = "Select option",
+    showDropdown,
+    onCloseDropdown
+  }) => (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{label}</Text>
+      <TouchableOpacity 
+        style={styles.dropdownInput}
+        onPress={onPress}
+      >
+        <Text style={[
+          styles.dropdownInputText,
+          !value && styles.dropdownInputPlaceholder
+        ]}>
+          {value || placeholder}
+        </Text>
+        <Ionicons 
+          name={showDropdown ? "chevron-up" : "chevron-down"} 
+          size={20} 
+          color="#4CAF50" 
+        />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const DropdownModal = ({ 
+    visible, 
+    title, 
+    options, 
+    selectedValue, 
+    onSelect, 
+    onClose 
+  }) => {
+    if (!visible) return null;
+
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}
+      >
+        <View style={styles.dropdownOverlay}>
+          <View style={styles.dropdownContainer}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>{title}</Text>
+              <TouchableOpacity onPress={onClose} style={styles.dropdownClose}>
+                <Ionicons name="close" size={24} color="#2E2E2E" />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.dropdownContent}>
+              {options.map((option, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.dropdownOption,
+                    selectedValue === option && styles.dropdownOptionSelected
+                  ]}
+                  onPress={() => onSelect(option)}
+                >
+                  <Text style={[
+                    styles.dropdownOptionText,
+                    selectedValue === option && styles.dropdownOptionTextSelected
+                  ]}>
+                    {option}
+                  </Text>
+                  {selectedValue === option && (
+                    <Ionicons name="checkmark" size={20} color="#4CAF50" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  const DatePickerField = ({ 
+    label, 
+    value, 
+    onPress, 
+    placeholder = "Select date" 
+  }) => (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{label}</Text>
+      <TouchableOpacity 
+        style={styles.dateInput}
+        onPress={onPress}
+      >
+        <Text style={[
+          styles.dateInputText,
+          !value && styles.dateInputPlaceholder
+        ]}>
+          {value ? formatDisplayDate(value) : placeholder}
+        </Text>
+        <Ionicons name="calendar" size={20} color="#4CAF50" />
+      </TouchableOpacity>
+    </View>
+  );
+
+  // Custom Date Picker Modal for better styling
+  const DatePickerModal = ({ visible, value, onChange, onClose, title }) => {
+    if (!visible) return null;
+
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}
+      >
+        <View style={styles.datePickerOverlay}>
+          <View style={styles.datePickerContainer}>
+            <View style={styles.datePickerHeader}>
+              <Text style={styles.datePickerTitle}>{title}</Text>
+              <TouchableOpacity onPress={onClose} style={styles.datePickerClose}>
+                <Ionicons name="close" size={24} color="#2E2E2E" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.datePickerContent}>
+              <DateTimePicker
+                value={value ? new Date(value) : new Date()}
+                mode="date"
+                display="spinner"
+                onChange={onChange}
+                style={styles.datePicker}
+                textColor="#2E2E2E"
+                themeVariant="light"
+              />
+            </View>
+            
+            <View style={styles.datePickerActions}>
+              <TouchableOpacity 
+                style={styles.datePickerButton}
+                onPress={onClose}
+              >
+                <Text style={styles.datePickerButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.datePickerButton, styles.datePickerButtonPrimary]}
+                onPress={onClose}
+              >
+                <Text style={[styles.datePickerButtonText, styles.datePickerButtonPrimaryText]}>
+                  Select Date
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
 
   return (
     <Modal
@@ -211,27 +440,33 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Location & Soil</Text>
             
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Location *</Text>
-              <TextInput
-                style={[styles.input, errors.location && styles.inputError]}
-                value={formData.location}
-                onChangeText={(text) => updateField('location', text)}
-                placeholder="e.g., Field A, Greenhouse, Backyard"
-              />
-              {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
-            </View>
+            {/* Location Dropdown */}
+            <DropdownField
+              label="Farm Location *"
+              value={formData.location}
+              onPress={() => setShowLocationDropdown(true)}
+              placeholder="Select farm location"
+              showDropdown={showLocationDropdown}
+              onCloseDropdown={() => setShowLocationDropdown(false)}
+            />
+            {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Area *</Text>
-              <TextInput
-                style={[styles.input, errors.area && styles.inputError]}
-                value={formData.area}
-                onChangeText={(text) => updateField('area', text)}
-                placeholder="e.g., 0.5 acres, 100 sq ft"
-              />
-              {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
-            </View>
+            {/* Area Dropdown */}
+            <DropdownField
+              label="Field/Area *"
+              value={formData.area}
+              onPress={() => {
+                if (!formData.location) {
+                  Alert.alert('Select Location', 'Please select a farm location first');
+                  return;
+                }
+                setShowAreaDropdown(true);
+              }}
+              placeholder={formData.location ? "Select area" : "Select location first"}
+              showDropdown={showAreaDropdown}
+              onCloseDropdown={() => setShowAreaDropdown(false)}
+            />
+            {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
 
             <PickerSection
               label="Soil Type"
@@ -245,25 +480,19 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Dates</Text>
             
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Planted Date</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.plantedDate}
-                onChangeText={(text) => updateField('plantedDate', text)}
-                placeholder="YYYY-MM-DD"
-              />
-            </View>
+            <DatePickerField
+              label="Planted Date"
+              value={formData.plantedDate}
+              onPress={() => setShowPlantedDatePicker(true)}
+              placeholder="Select planted date"
+            />
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Expected Harvest Date</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.expectedHarvestDate}
-                onChangeText={(text) => updateField('expectedHarvestDate', text)}
-                placeholder="YYYY-MM-DD"
-              />
-            </View>
+            <DatePickerField
+              label="Expected Harvest Date"
+              value={formData.expectedHarvestDate}
+              onPress={() => setShowHarvestDatePicker(true)}
+              placeholder="Select expected harvest date"
+            />
           </View>
 
           {/* Notes */}
@@ -283,6 +512,43 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           {/* Bottom Spacing */}
           <View style={{ height: 100 }} />
         </ScrollView>
+
+        {/* Location Dropdown Modal */}
+        <DropdownModal
+          visible={showLocationDropdown}
+          title="Select Farm Location"
+          options={Object.keys(FARM_LOCATIONS)}
+          selectedValue={formData.location}
+          onSelect={handleLocationSelect}
+          onClose={() => setShowLocationDropdown(false)}
+        />
+
+        {/* Area Dropdown Modal */}
+        <DropdownModal
+          visible={showAreaDropdown}
+          title={`Select Area in ${formData.location}`}
+          options={formData.location ? FARM_LOCATIONS[formData.location]?.areas || [] : []}
+          selectedValue={formData.area}
+          onSelect={handleAreaSelect}
+          onClose={() => setShowAreaDropdown(false)}
+        />
+
+        {/* Custom Date Pickers */}
+        <DatePickerModal
+          visible={showPlantedDatePicker}
+          value={formData.plantedDate}
+          onChange={handlePlantedDateChange}
+          onClose={() => setShowPlantedDatePicker(false)}
+          title="Select Planted Date"
+        />
+
+        <DatePickerModal
+          visible={showHarvestDatePicker}
+          value={formData.expectedHarvestDate}
+          onChange={handleHarvestDateChange}
+          onClose={() => setShowHarvestDatePicker(false)}
+          title="Select Harvest Date"
+        />
       </View>
     </Modal>
   );
@@ -371,6 +637,166 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 100,
+  },
+  // Dropdown Styles
+  dropdownInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8F8F8',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  dropdownInputText: {
+    fontSize: 16,
+    color: '#2E2E2E',
+  },
+  dropdownInputPlaceholder: {
+    color: '#9B9B9B',
+  },
+  dropdownOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  dropdownContainer: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '80%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  dropdownHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+  },
+  dropdownTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2E2E2E',
+  },
+  dropdownClose: {
+    padding: 4,
+  },
+  dropdownContent: {
+    maxHeight: 300,
+  },
+  dropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  dropdownOptionSelected: {
+    backgroundColor: '#E8F5E8',
+  },
+  dropdownOptionText: {
+    fontSize: 16,
+    color: '#2E2E2E',
+    flex: 1,
+  },
+  dropdownOptionTextSelected: {
+    color: '#4CAF50',
+    fontWeight: '500',
+  },
+  // Date Input Styles
+  dateInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8F8F8',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  dateInputText: {
+    fontSize: 16,
+    color: '#2E2E2E',
+  },
+  dateInputPlaceholder: {
+    color: '#9B9B9B',
+  },
+  // Date Picker Modal Styles
+  datePickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  datePickerContainer: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  datePickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+  },
+  datePickerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2E2E2E',
+  },
+  datePickerClose: {
+    padding: 4,
+  },
+  datePickerContent: {
+    padding: 20,
+  },
+  datePicker: {
+    backgroundColor: 'white',
+  },
+  datePickerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    gap: 12,
+  },
+  datePickerButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: '#F8F8F8',
+  },
+  datePickerButtonPrimary: {
+    backgroundColor: '#4CAF50',
+  },
+  datePickerButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666',
+  },
+  datePickerButtonPrimaryText: {
+    color: 'white',
   },
   emojiSection: {
     backgroundColor: 'white',
