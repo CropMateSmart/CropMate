@@ -24,7 +24,7 @@ import CropMateLogo from '../../assets/Images/Logo_c.png';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-const HomeScreen = () => {
+const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { unreadCount } = useNotifications();
@@ -72,7 +72,13 @@ const HomeScreen = () => {
           <View style={styles.logoContainer}>
             {/* CropMate Logo Icon */}
             <View style={styles.logoIcon}>
-              <Image source={CropMateLogo} style={styles.logo}></Image>
+              <MaterialCommunityIcons name="leaf" size={20} color="#2E7D32" />
+              <MaterialCommunityIcons 
+                name="sprout-outline" 
+                size={12} 
+                color="#4CAF50" 
+                style={styles.sproutIcon}
+              />
             </View>
             
             {/* App Name with Gradient Effect */}
@@ -86,6 +92,7 @@ const HomeScreen = () => {
               </View>
             </View>
           </View>
+          {/* <Text style={styles.welcomeText}>Divin Mathem's, Farmer</Text> */}
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.headerIcon}>
@@ -142,12 +149,15 @@ const HomeScreen = () => {
             <Text style={styles.actionText}>Schedule</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionCard}>
-            <View style={styles.actionIconContainer}>
-              <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
-            </View>
-            <Text style={styles.actionText}>My Crops</Text>
-          </TouchableOpacity>
+        <TouchableOpacity 
+         style={styles.actionCard}
+         onPress={() => navigation.navigate('MyCrops')}
+        >
+        <View style={styles.actionIconContainer}>
+        <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
+        </View>
+        <Text style={styles.actionText}>My Crops</Text>
+        </TouchableOpacity>
           
           <TouchableOpacity style={styles.actionCard}>
             <View style={styles.actionIconContainer}>
