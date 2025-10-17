@@ -24,7 +24,7 @@ import CropMateLogo from '../../assets/Images/Logo_c.png';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-const HomeScreen = ({ navigation }) => {
+const HomeScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { unreadCount } = useNotifications();
