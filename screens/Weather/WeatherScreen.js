@@ -61,9 +61,9 @@ const WeatherScreen = ({ navigation }) => {
       const realWeatherData = await fetchWeatherData(location);
       setWeatherData(realWeatherData);
     } catch (error) {
-      console.error('Error fetching real weather data:', error);
+      // console.error('Error fetching real weather data:', error);
       setError('Failed to fetch weather data. Please check your location and try again.');
-      Alert.alert('Error', 'Failed to fetch weather data. Please check your location and try again.');
+      // Alert.alert('Error', 'Failed to fetch weather data. Please check your location and try again.');
     }
     setLoading(false);
   };
