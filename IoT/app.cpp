@@ -15,8 +15,8 @@
 #include "DHT.h"
 
 // --- CONFIG: update these ---
-const char* WIFI_SSID = "YourHotspotSSID";
-const char* WIFI_PASS = "YourHotspotPassword";
+const char* WIFI_SSID = "DIVIN";
+const char* WIFI_PASS = "12345678";
 
 // ThingSpeak (fallback cloud)
 const char* THINGSPEAK_HOST = "api.thingspeak.com";
