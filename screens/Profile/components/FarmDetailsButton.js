@@ -29,15 +29,10 @@ const FarmDetailsButton = ({ onPress, farmCount = 0 }) => {
       activeOpacity={0.9}
     >
       <Animated.View style={[styles.container, { transform: [{ scale: scaleValue }] }]}>
-        <LinearGradient
-          colors={['#47C14B', '#3AA83E']}
-          style={styles.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-        >
+        <View style={styles.background}>
           <View style={styles.content}>
             <View style={styles.iconContainer}>
-              <Ionicons name="business" size={24} color="white" />
+              <Ionicons name="business" size={24} color="#101010ff" />
             </View>
             
             <View style={styles.textContainer}>
@@ -51,18 +46,13 @@ const FarmDetailsButton = ({ onPress, farmCount = 0 }) => {
             </View>
             
             <View style={styles.arrowContainer}>
-              <Ionicons name="chevron-forward" size={20} color="white" />
+              <Ionicons name="chevron-forward" size={20} color="#666" />
             </View>
           </View>
           
           {/* Status indicator */}
-          <View style={styles.statusIndicator}>
-            <View style={[styles.statusDot, farmCount > 0 ? styles.activeDot : styles.inactiveDot]} />
-            <Text style={styles.statusText}>
-              {farmCount > 0 ? 'Complete' : 'Setup Required'}
-            </Text>
-          </View>
-        </LinearGradient>
+       
+        </View>
       </Animated.View>
     </TouchableOpacity>
   );
@@ -70,28 +60,31 @@ const FarmDetailsButton = ({ onPress, farmCount = 0 }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 20,
-    marginBottom: 16,
-    borderRadius: 16,
-    shadowColor: '#47C14B',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 8,
+    marginHorizontal: 0, // Remove horizontal margin since ProfileSection handles padding
+    marginBottom: 8, // Match other menu items spacing
+    borderRadius: 12, // Match other menu items border radius
+    backgroundColor: 'white', // White background like other menu items
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+    overflow: 'hidden', // For the green accent
   },
-  gradient: {
-    borderRadius: 16,
-    padding: 20,
+  background: {
+    padding: 16, // Match other menu items padding
+    borderLeftWidth: 4, // Green accent on the left
+    borderLeftColor: '#47C14B', // Green accent color
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(244, 244, 244, 0.1)', // Light green background
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -100,43 +93,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: 'white',
-    marginBottom: 4,
+    fontSize: 16, // Match other menu items font size
+    fontWeight: '600',
+    color: '#1A1A1A', // Dark text like other menu items
+    marginBottom: 2,
   },
   subtitle: {
     fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: '#666', // Gray text like other menu items
   },
   arrowContainer: {
     padding: 4,
   },
-  statusIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  activeDot: {
-    backgroundColor: '#7EE881',
-  },
-  inactiveDot: {
-    backgroundColor: '#FFD700',
-  },
-  statusText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontWeight: '500',
-  },
+
 });
 
 export default FarmDetailsButton;
