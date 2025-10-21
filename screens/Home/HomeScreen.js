@@ -159,14 +159,25 @@ const HomeScreen = () => {
         <Text style={styles.actionText}>My Crops</Text>
         </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionCard}>
-            <View style={styles.actionIconContainer}>
-              <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#47C14B" />
-            </View>
-            <Text style={styles.actionText}>Alerts</Text>
-          </TouchableOpacity>
+         {/* UPDATED ALERT BUTTON */}
+  <TouchableOpacity 
+    style={styles.actionCard}
+    onPress={() => navigation.navigate('Alerts')} // ← ADDED NAVIGATION
+  >
+    <View style={styles.actionIconContainer}>
+      <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#47C14B" />
+      {/* ADDED BADGE */}
+      {unreadCount > 0 && (
+        <View style={styles.alertBadge}>
+          <Text style={styles.alertBadgeText}>
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </Text>
         </View>
-
+      )}
+    </View>
+    <Text style={styles.actionText}>Alerts</Text>
+  </TouchableOpacity>
+</View>
         {/* Weather Widget */}
         <WeatherWidget />
 
@@ -357,6 +368,24 @@ const styles = StyleSheet.create({
     color: '#2E2E2E',
     marginTop: 20,
     marginBottom: 12,
+  },
+  alertBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    backgroundColor: '#FF5252',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#F7F4EE',
+  },
+  alertBadgeText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
   },
 });
 
