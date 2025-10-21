@@ -1,5 +1,6 @@
 // context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { Alert } from 'react-native';
 
 const NotificationsContext = createContext();
 
@@ -20,8 +21,6 @@ export const NotificationsProvider = ({ children }) => {
       timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
       type: 'alert',
       read: false,
-      screen: 'FieldDetails',
-      params: { fieldId: 'A' }
     },
     {
       id: '2',
@@ -30,38 +29,6 @@ export const NotificationsProvider = ({ children }) => {
       timestamp: new Date(Date.now() - 1000 * 60 * 120), // 2 hours ago
       type: 'info',
       read: false,
-      screen: 'Weather',
-      params: {}
-    },
-    {
-      id: '3',
-      title: 'Crop Health Report',
-      message: 'Your tomato plants are showing signs of nutrient deficiency',
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
-      type: 'warning',
-      read: true,
-      screen: 'CropAnalysis',
-      params: { cropId: 'tomato-001' }
-    },
-    {
-      id: '4',
-      title: 'Device Connected',
-      message: 'New sensor device (ESP32-FARM-002) has been successfully paired',
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
-      type: 'success',
-      read: true,
-      screen: 'Devices',
-      params: {}
-    },
-    {
-      id: '5',
-      title: 'Harvest Reminder',
-      message: 'Your maize crop in Field B is ready for harvest next week',
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 72), // 3 days ago
-      type: 'reminder',
-      read: true,
-      screen: 'CropSchedule',
-      params: { cropId: 'maize-001' }
     }
   ]);
 
@@ -72,6 +39,68 @@ export const NotificationsProvider = ({ children }) => {
     const count = notifications.filter(notification => !notification.read).length;
     setUnreadCount(count);
   }, [notifications]);
+
+  // SIMPLE NOTIFICATION WITH POP-UP
+  const addNotification = (title, message, type = 'info', showPopup = true) => {
+    const newNotification = {
+      id: Date.now().toString(),
+      title,
+      message,
+      type,
+      read: false,
+      timestamp: new Date(),
+    };
+
+    setNotifications(prev => [newNotification, ...prev]);
+
+    // SHOW POP-UP ALERT
+    if (showPopup) {
+      Alert.alert(
+        `🔔 ${title}`,
+        message,
+        [{ text: 'OK' }]
+      );
+    }
+
+    console.log('REAL-TIME NOTIFICATION:', { title, message, type });
+  };
+
+  // SPECIAL FUNCTION FOR CROP SCHEDULING
+const addCropScheduleNotification = (cropName, date, action = 'scheduled', activityType = 'planting') => {
+  const actions = {
+    'scheduled': 'scheduled for',
+    'updated': 'updated for', 
+    'deleted': 'deleted for'
+  };
+   // Map activity types to display names
+  const activityNames = {
+    'planting': 'planting',
+    'irrigation': 'irrigation',
+    'fertilizing': 'fertilizing',
+    'harvesting': 'harvesting',
+    'pruning': 'pruning',
+    'spraying': 'spraying'
+    // Add more as needed
+  };
+    const displayActivity = activityNames[activityType] || activityType;
+
+     addNotification(
+    '🌱 Farm Activity Scheduled',
+    `${cropName} ${displayActivity} ${actions[action]} ${new Date(date).toLocaleDateString()}`,
+    'info',
+    true
+  );
+};
+
+  // SPECIAL FUNCTION FOR WEATHER ALERTS
+  const addWeatherAlert = (message, severity = 'warning') => {
+    addNotification(
+      '🌧️ Weather Alert',
+      message,
+      severity,
+      true // Show pop-up
+    );
+  };
 
   const markAsRead = (notificationId) => {
     setNotifications(prev =>
@@ -95,23 +124,15 @@ export const NotificationsProvider = ({ children }) => {
     );
   };
 
-  const addNotification = (notification) => {
-    const newNotification = {
-      id: Date.now().toString(),
-      timestamp: new Date(),
-      read: false,
-      ...notification
-    };
-    setNotifications(prev => [newNotification, ...prev]);
-  };
-
   const value = {
     notifications,
     unreadCount,
     markAsRead,
     markAllAsRead,
     deleteNotification,
-    addNotification
+    addNotification,
+    addCropScheduleNotification, // ADD THIS
+    addWeatherAlert // ADD THIS
   };
 
   return (

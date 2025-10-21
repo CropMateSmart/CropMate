@@ -20,8 +20,12 @@ import ScheduleModal from './components/ScheduleModal';
 // Storage
 import { saveSchedule, getSchedules } from './utils/storage';
 
+// NOTIFICATIONS - MAKE SURE THIS IMPORT PATH IS CORRECT
+import { useNotifications } from '../../../context/NotificationsContext';
+
 const ScheduleScreen = () => {
   const navigation = useNavigation();
+  const { addCropScheduleNotification } = useNotifications();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [schedules, setSchedules] = useState([]);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -62,24 +66,37 @@ const ScheduleScreen = () => {
     setIsModalVisible(true);
   };
 
-  const handleSaveSchedule = async (scheduleData) => {
-    try {
-      const newSchedules = selectedSchedule
-        ? schedules.map(s => s.id === selectedSchedule.id ? { ...scheduleData, id: s.id } : s)
-        : [...schedules, { ...scheduleData, id: Date.now().toString() }];
-      
-      await saveSchedule(newSchedules);
-      setSchedules(newSchedules);
-      setIsModalVisible(false);
-      setSelectedSchedule(null);
-      
-      Alert.alert('Success', selectedSchedule ? 'Schedule updated!' : 'Schedule saved!');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to save schedule');
-      console.error('Save error:', error);
-    }
-  };
-
+const handleSaveSchedule = async (scheduleData) => {
+  try {
+    const isEditing = !!selectedSchedule;
+    const newSchedules = selectedSchedule
+      ? schedules.map(s => s.id === selectedSchedule.id ? { ...scheduleData, id: s.id } : s)
+      : [...schedules, { ...scheduleData, id: Date.now().toString() }];
+    
+    await saveSchedule(newSchedules);
+    setSchedules(newSchedules);
+    setIsModalVisible(false);
+    setSelectedSchedule(null);
+    
+    // Get crop name and activity type
+    const cropName = scheduleData.cropType || scheduleData.cropName || scheduleData.title || 'Crop';
+    const activityType = scheduleData.activityType || scheduleData.type || scheduleData.taskType || scheduleData.category || 'planting';
+    
+    // Create notification
+    addCropScheduleNotification(
+      cropName, 
+      scheduleData.date, 
+      isEditing ? 'updated' : 'scheduled',
+      activityType
+    );
+    
+    Alert.alert('Success', isEditing ? 'Schedule updated!' : 'Schedule saved!');
+    
+  } catch (error) {
+    console.error('Save schedule error:', error);
+    Alert.alert('Error', 'Failed to save schedule');
+  }
+};
   const handleDeleteSchedule = async (scheduleId) => {
     Alert.alert(
       'Delete Schedule',
