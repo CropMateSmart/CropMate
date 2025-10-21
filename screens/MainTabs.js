@@ -16,6 +16,7 @@ import ScheduleScreen from './Home/schedule/ScheduleScreen';
 import NotificationsScreen from './Home/notifications/NotificationsScreen';
 import WeatherScreen from './Weather/WeatherScreen';
 import AlertsScreen from './Home/alerts/AlertsScreen';
+import SecurityScreen from './Profile/SecurityScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -34,6 +35,21 @@ function HomeStackScreen() {
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
       <Stack.Screen name="Weather" component={WeatherScreen} />
       <Stack.Screen name="Alerts" component={AlertsScreen} />
+      <Stack.Screen name="Security" component={SecurityScreen} />
+    </Stack.Navigator>
+  );
+}
+function ProfileStackScreen() {
+  return (
+    <Stack.Navigator 
+      screenOptions={{ 
+        headerShown: false,
+        cardStyle: { backgroundColor: 'white' }
+      }}
+    >
+      <Stack.Screen name="ProfileMain" component={ProfileScreen} />
+      <Stack.Screen name="Security" component={SecurityScreen} />
+      {/* Add other profile-related screens here */}
     </Stack.Navigator>
   );
 }
@@ -195,15 +211,15 @@ export default function MainTabs() {
         }}
       />
       <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          tabBarLabel: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
-          ),
-        }}
-      />
+  name="Profile"
+  component={ProfileStackScreen} // Change to ProfileStackScreen
+  options={{
+    tabBarLabel: 'Profile',
+    tabBarIcon: ({ color, size }) => (
+      <Ionicons name="person" size={size} color={color} />
+    ),
+  }}
+/>
     </Tab.Navigator>
   );
 }

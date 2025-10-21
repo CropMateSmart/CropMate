@@ -302,12 +302,12 @@ const ProfileScreen = () => {
       onPress={handleFarmDetailsPress}
     />
     
-    <ProfileMenuItem
-      icon="shield-checkmark"
-      title="Security"
-      description="Change password & security settings"
-      onPress={() => console.log('Security')}
-    />
+ <ProfileMenuItem
+  icon="shield-checkmark"
+  title="Security"
+  description="Change password & security settings"
+  onPress={() => navigation.navigate('Security')}
+/>
     
     <ProfileMenuItem
       icon="card"
