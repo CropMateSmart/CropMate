@@ -41,3 +41,4 @@ config.js
 /ios
 /android
 .env
+s.py
