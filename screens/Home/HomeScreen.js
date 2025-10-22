@@ -1,4 +1,3 @@
-// screens/Home/HomeScreen.js
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -9,18 +8,16 @@ import {
   RefreshControl,
   TouchableOpacity,
   Dimensions,
-  Image
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useNotifications } from '../../context/NotificationsContext';
+import { useDevice } from '../../context/DeviceContext';
 import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
-import CropMateLogo from '../../assets/Images/Logo_c.png';
-
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -28,31 +25,101 @@ const HomeScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { unreadCount } = useNotifications();
+  const { connectedDevice, connectionStatus, realTimeData } = useDevice();
+  
   const [refreshing, setRefreshing] = useState(false);
-  const [deviceData, setDeviceData] = useState({
-    device_id: "esp32-farm-001",
-    ts: Date.now() / 1000,
-    soil_moisture_pct: 28.5,
-    air_temp_c: 24.4,
-    air_humidity_pct: 62.1,
-    battery_v: 3.86,
-    firmware_version: "v0.1.2"
-  });
-  const [connectedDevices, setConnectedDevices] = useState(1);
+  const [weatherKey, setWeatherKey] = useState(0); // Key to force WeatherWidget refresh
 
-  const onRefresh = React.useCallback(() => {
+  // Generate insights based on real device data
+  const generateInsights = () => {
+    const insights = [];
+
+    if (realTimeData) {
+      // Soil moisture insight
+      if (realTimeData.soil < 20) {
+        insights.push({
+          title: "Irrigation Needed",
+          description: `Soil moisture is low (${realTimeData.soil}%). Consider watering your crops.`,
+          icon: "water",
+          color: "#FF9800",
+          actionText: "View Details"
+        });
+      } else if (realTimeData.soil > 80) {
+        insights.push({
+          title: "Overwatering Alert",
+          description: `Soil moisture is high (${realTimeData.soil}%). Reduce irrigation to prevent root rot.`,
+          icon: "water-off",
+          color: "#F44336",
+          actionText: "Adjust Schedule"
+        });
+      }
+
+      // Temperature insight
+      if (realTimeData.temperature > 30) {
+        insights.push({
+          title: "High Temperature",
+          description: `Temperature is ${realTimeData.temperature}°C. Monitor plant stress levels.`,
+          icon: "thermometer",
+          color: "#FF5722",
+          actionText: "Check Plants"
+        });
+      } else if (realTimeData.temperature < 10) {
+        insights.push({
+          title: "Low Temperature",
+          description: `Temperature is ${realTimeData.temperature}°C. Protect sensitive crops from cold.`,
+          icon: "thermometer",
+          color: "#03A9F4",
+          actionText: "Take Action"
+        });
+      }
+
+      // Humidity insight
+      if (realTimeData.humidity > 80) {
+        insights.push({
+          title: "High Humidity",
+          description: `Humidity is ${realTimeData.humidity}%. Watch for fungal diseases.`,
+          icon: "cloud",
+          color: "#2196F3",
+          actionText: "Monitor"
+        });
+      }
+    }
+
+    // Default insights if no device data
+    if (insights.length === 0) {
+      insights.push(
+        {
+          title: "Optimal Planting Window",
+          description: "Next 3 days are ideal for planting tomatoes based on weather forecast",
+          icon: "leaf",
+          color: "#4CAF50"
+        },
+        {
+          title: "Connect Your Device",
+          description: "Connect an IoT device to get personalized farming insights",
+          icon: "hardware-chip",
+          color: "#9B9B9B",
+          actionText: "Setup Device"
+        }
+      );
+    }
+
+    return insights;
+  };
+
+  const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    // Simulate data refresh
+    
+    // Force WeatherWidget to refresh by changing its key
+    setWeatherKey(prev => prev + 1);
+    
+    // Simulate additional refresh operations
     setTimeout(() => {
-      setDeviceData({
-        ...deviceData,
-        soil_moisture_pct: 25 + Math.random() * 10,
-        air_temp_c: 22 + Math.random() * 5,
-        air_humidity_pct: 55 + Math.random() * 15,
-      });
       setRefreshing(false);
     }, 2000);
-  }, [deviceData]);
+  }, []);
+
+  const insights = generateInsights();
 
   return (
     <View style={styles.container}>
@@ -92,7 +159,6 @@ const HomeScreen = () => {
               </View>
             </View>
           </View>
-          {/* <Text style={styles.welcomeText}>Divin Mathem's, Farmer</Text> */}
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.headerIcon}>
@@ -149,59 +215,67 @@ const HomeScreen = () => {
             <Text style={styles.actionText}>Schedule</Text>
           </TouchableOpacity>
           
-        <TouchableOpacity 
-         style={styles.actionCard}
-         onPress={() => navigation.navigate('MyCrops')}
-        >
-        <View style={styles.actionIconContainer}>
-        <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
-        </View>
-        <Text style={styles.actionText}>My Crops</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate('MyCrops')}
+          >
+            <View style={styles.actionIconContainer}>
+              <MaterialCommunityIcons name="sprout" size={28} color="#47C14B" />
+            </View>
+            <Text style={styles.actionText}>My Crops</Text>
+          </TouchableOpacity>
           
-         {/* UPDATED ALERT BUTTON */}
-  <TouchableOpacity 
-    style={styles.actionCard}
-    onPress={() => navigation.navigate('Alerts')} // ← ADDED NAVIGATION
-  >
-    <View style={styles.actionIconContainer}>
-      <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#47C14B" />
-      {/* ADDED BADGE */}
-      {unreadCount > 0 && (
-        <View style={styles.alertBadge}>
-          <Text style={styles.alertBadgeText}>
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </Text>
+          {/* UPDATED ALERT BUTTON */}
+          <TouchableOpacity 
+            style={styles.actionCard}
+            onPress={() => navigation.navigate('Alerts')}
+          >
+            <View style={styles.actionIconContainer}>
+              <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#47C14B" />
+              {/* ADDED BADGE */}
+              {unreadCount > 0 && (
+                <View style={styles.alertBadge}>
+                  <Text style={styles.alertBadgeText}>
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.actionText}>Alerts</Text>
+          </TouchableOpacity>
         </View>
-      )}
-    </View>
-    <Text style={styles.actionText}>Alerts</Text>
-  </TouchableOpacity>
-</View>
-        {/* Weather Widget */}
-        <WeatherWidget />
 
-        {/* Connected Device Card */}
-        {deviceData && (
-          <DeviceCard data={deviceData} connectedDevices={connectedDevices} />
-        )}
+        {/* Weather Widget - with key to force refresh */}
+        <WeatherWidget key={weatherKey} />
 
-        {/* Quick Insights */}
-        <Text style={styles.sectionTitle}>Today's Insights</Text>
-        <QuickInsightCard
-          title="Optimal Planting Window"
-          description="Next 3 days are ideal for planting tomatoes based on weather forecast"
-          icon="leaf"
-          color="#4CAF50"
-        />
+        {/* Connected Device Card - Now dynamic */}
+        <DeviceCard />
+
+        {/* Quick Insights - Dynamic based on real data */}
+        <Text style={styles.sectionTitle}>
+          {connectedDevice && connectionStatus === 'connected' ? "Today's Insights" : "Farming Insights"}
+        </Text>
         
-        <QuickInsightCard
-          title="Irrigation Needed"
-          description="Field A requires watering - soil moisture below 20%"
-          icon="water"
-          color="#FF9800"
-          actionText="View Details"
-        />
+        {insights.map((insight, index) => (
+          <QuickInsightCard
+            key={index}
+            title={insight.title}
+            description={insight.description}
+            icon={insight.icon}
+            color={insight.color}
+            actionText={insight.actionText}
+          />
+        ))}
+
+        {/* Connection Status Banner */}
+        {connectedDevice && connectionStatus === 'connected' && (
+          <View style={styles.connectionBanner}>
+            <Ionicons name="checkmark-circle" size={16} color="#4CAF50" />
+            <Text style={styles.connectionBannerText}>
+              Device connected • Real-time data active
+            </Text>
+          </View>
+        )}
 
         {/* Bottom spacing for tab bar */}
         <View style={{ height: 100 }} />
@@ -252,10 +326,6 @@ const styles = StyleSheet.create({
     elevation: 3,
     position: 'relative',
     marginBottom: 20,
-  },
-  logo:{
-    width: '100%',
-    height: '100%'
   },
   appNameContainer: {
     flexDirection: 'column',
@@ -355,6 +425,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 2,
+    position: 'relative',
   },
   actionText: {
     fontSize: 12,
@@ -386,6 +457,22 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 10,
     fontWeight: 'bold',
+  },
+  connectionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  connectionBannerText: {
+    fontSize: 14,
+    color: '#2E7D32',
+    fontWeight: '500',
+    marginLeft: 8,
   },
 });
 

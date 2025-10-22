@@ -260,7 +260,7 @@ const ProfileScreen = () => {
         )}
         scrollEventThrottle={16}
       >
-        {/* Profile Header Section */}
+        {/* Profile Header Section - Now includes device connection info */}
         <View 
           onLayout={(event) => {
             const layout = event.nativeEvent.layout;
@@ -277,47 +277,47 @@ const ProfileScreen = () => {
         </View>
 
         {/* Account Section */}
-<View 
-  onLayout={(event) => {
-    const layout = event.nativeEvent.layout;
-    updateSectionPosition('account', layout.y);
-  }}
->
-  <ProfileSection title="Account">
-    <ProfileMenuItem
-      icon="person-outline"
-      title="Personal Information"
-      description="Update your personal details"
-      onPress={() => console.log('Personal Information')}
-    />
-    
-    {/* Convert Farm Details to a regular ProfileMenuItem for consistency */}
-    <ProfileMenuItem
-      icon="business"
-      title="Farm Details"
-      description={farmCount > 0 
-        ? `${farmCount} farm${farmCount > 1 ? 's' : ''} registered`
-        : 'Add your farm information'
-      }
-      onPress={handleFarmDetailsPress}
-    />
-    
- <ProfileMenuItem
-  icon="shield-checkmark"
-  title="Security"
-  description="Change password & security settings"
-  onPress={() => navigation.navigate('Security')}
-/>
-    
-    <ProfileMenuItem
-      icon="card"
-      title="Subscription"
-      description="Manage your premium plan"
-      badge="Premium"
-      onPress={() => console.log('Subscription')}
-    />
-  </ProfileSection>
-</View>
+        <View 
+          onLayout={(event) => {
+            const layout = event.nativeEvent.layout;
+            updateSectionPosition('account', layout.y);
+          }}
+        >
+          <ProfileSection title="Account">
+            <ProfileMenuItem
+              icon="person-outline"
+              title="Personal Information"
+              description="Update your personal details"
+              onPress={() => console.log('Personal Information')}
+            />
+            
+            {/* Convert Farm Details to a regular ProfileMenuItem for consistency */}
+            <ProfileMenuItem
+              icon="business"
+              title="Farm Details"
+              description={farmCount > 0 
+                ? `${farmCount} farm${farmCount > 1 ? 's' : ''} registered`
+                : 'Add your farm information'
+              }
+              onPress={handleFarmDetailsPress}
+            />
+            
+            <ProfileMenuItem
+              icon="shield-checkmark"
+              title="Security"
+              description="Change password & security settings"
+              onPress={() => navigation.navigate('Security')}
+            />
+            
+            <ProfileMenuItem
+              icon="card"
+              title="Subscription"
+              description="Manage your premium plan"
+              badge="Premium"
+              onPress={() => console.log('Subscription')}
+            />
+          </ProfileSection>
+        </View>
 
         {/* Preferences Section */}
         <View 
@@ -489,11 +489,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   separator: {
-  height: 1,
-  backgroundColor: '#E0E0E0',
-  marginHorizontal: 16,
-  marginVertical: 8,
-},
+    height: 1,
+    backgroundColor: '#E0E0E0',
+    marginHorizontal: 16,
+    marginVertical: 8,
+  },
 });
 
 export default ProfileScreen;

@@ -17,6 +17,8 @@ import NotificationsScreen from './Home/notifications/NotificationsScreen';
 import WeatherScreen from './Weather/WeatherScreen';
 import AlertsScreen from './Home/alerts/AlertsScreen';
 import SecurityScreen from './Profile/SecurityScreen';
+import DeviceManagementScreen from './Profile/DeviceManagementScreen';
+import MyCropsScreen from './Home/MyCrops/MyCropsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -35,10 +37,12 @@ function HomeStackScreen() {
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
       <Stack.Screen name="Weather" component={WeatherScreen} />
       <Stack.Screen name="Alerts" component={AlertsScreen} />
-      <Stack.Screen name="Security" component={SecurityScreen} />
+      <Stack.Screen name="MyCrops" component={MyCropsScreen} />
     </Stack.Navigator>
   );
 }
+
+// Create a stack navigator for the Profile tab
 function ProfileStackScreen() {
   return (
     <Stack.Navigator 
@@ -49,6 +53,7 @@ function ProfileStackScreen() {
     >
       <Stack.Screen name="ProfileMain" component={ProfileScreen} />
       <Stack.Screen name="Security" component={SecurityScreen} />
+      <Stack.Screen name="DeviceManagement" component={DeviceManagementScreen} />
       {/* Add other profile-related screens here */}
     </Stack.Navigator>
   );
@@ -64,6 +69,34 @@ function AssistantStackScreen() {
       }}
     >
       <Stack.Screen name="AssistantHome" component={AIAssistantScreen} />
+    </Stack.Navigator>
+  );
+}
+
+// Create a stack navigator for the Analysis tab
+function AnalysisStackScreen() {
+  return (
+    <Stack.Navigator 
+      screenOptions={{ 
+        headerShown: false,
+        cardStyle: { backgroundColor: 'white' }
+      }}
+    >
+      <Stack.Screen name="AnalysisMain" component={AnalysisScreen} />
+    </Stack.Navigator>
+  );
+}
+
+// Create a stack navigator for the Agronomist tab
+function AgronomistStackScreen() {
+  return (
+    <Stack.Navigator 
+      screenOptions={{ 
+        headerShown: false,
+        cardStyle: { backgroundColor: 'white' }
+      }}
+    >
+      <Stack.Screen name="AgronomistMain" component={AgronomistScreen} />
     </Stack.Navigator>
   );
 }
@@ -192,7 +225,7 @@ export default function MainTabs() {
       />
       <Tab.Screen
         name="Analysis"
-        component={AnalysisScreen}
+        component={AnalysisStackScreen}
         options={{
           tabBarLabel: 'Deep-Analysis',
           tabBarIcon: ({ color, size }) => (
@@ -202,7 +235,7 @@ export default function MainTabs() {
       />
       <Tab.Screen
         name="Agronomist"
-        component={AgronomistScreen}
+        component={AgronomistStackScreen}
         options={{
           tabBarLabel: 'Agronomist',
           tabBarIcon: ({ color, size }) => (
@@ -211,15 +244,15 @@ export default function MainTabs() {
         }}
       />
       <Tab.Screen
-  name="Profile"
-  component={ProfileStackScreen} // Change to ProfileStackScreen
-  options={{
-    tabBarLabel: 'Profile',
-    tabBarIcon: ({ color, size }) => (
-      <Ionicons name="person" size={size} color={color} />
-    ),
-  }}
-/>
+        name="Profile"
+        component={ProfileStackScreen}
+        options={{
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person" size={size} color={color} />
+          ),
+        }}
+      />
     </Tab.Navigator>
   );
 }

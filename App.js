@@ -15,6 +15,7 @@ import FarmSetupScreen from './screens/Onboarding/FarmSetupScreen';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { useAuth } from './hooks/useAuth';
 import MyCropsScreen from './screens/Home/MyCrops/MyCropsScreen';
+import { DeviceProvider } from './context/DeviceContext';
 
 const Stack = createNativeStackNavigator();
 
@@ -30,77 +31,79 @@ export default function App() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <NotificationsProvider>
-          <NavigationContainer>
-            <Stack.Navigator
-              screenOptions={{
-                animation: 'slide_from_right',
-                gestureEnabled: true,
-              }}
-            >
-              {!user ? (
-                <>
-                  <Stack.Screen
-                    name="Login"
-                    component={Login}
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="ForgotPassword"
-                    component={ForgotPasswordScreen}
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="VerificationScreen"
-                    component={VerificationScreen}
-                    options={{ headerShown: false }}
-                  />
-                </>
-              ) : !onboardingCompleted ? (
-                <>
-                  <Stack.Screen
-                    name="FarmSetup"
-                    component={FarmSetupScreen}
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="MainTabs"
-                    component={MainTabs}
-                    options={{ headerShown: false }}
-                  />
-                </>
-              ) : (
-                <>
-                  <Stack.Screen
-                    name="MainTabs"
-                    component={MainTabs}
-                    options={{
-                      headerShown: false,
-                      gestureEnabled: false,
-                    }}
-                  />
-                  <Stack.Screen
-                    name="FarmDetails"
-                    component={FarmDetailsScreen}
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
+    <DeviceProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <NotificationsProvider>
+            <NavigationContainer>
+              <Stack.Navigator
+                screenOptions={{
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
+                }}
+              >
+                {!user ? (
+                  <>
+                    <Stack.Screen
+                      name="Login"
+                      component={Login}
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="ForgotPassword"
+                      component={ForgotPasswordScreen}
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="VerificationScreen"
+                      component={VerificationScreen}
+                      options={{ headerShown: false }}
+                    />
+                  </>
+                ) : !onboardingCompleted ? (
+                  <>
+                    <Stack.Screen
+                      name="FarmSetup"
+                      component={FarmSetupScreen}
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="MainTabs"
+                      component={MainTabs}
+                      options={{ headerShown: false }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Stack.Screen
+                      name="MainTabs"
+                      component={MainTabs}
+                      options={{
+                        headerShown: false,
+                        gestureEnabled: false,
+                      }}
+                    />
+                    <Stack.Screen
+                      name="FarmDetails"
+                      component={FarmDetailsScreen}
+                      options={{
+                        headerShown: false,
+                        animation: 'slide_from_right',
+                      }}
+                    />
 
-                  <Stack.Screen 
-                    name="MyCrops" 
-                    component={MyCropsScreen} 
-                    options={{headerShown: false}}
-                  />
-                </>
-              )}
-            </Stack.Navigator>
-          </NavigationContainer>
-        </NotificationsProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+                    <Stack.Screen 
+                      name="MyCrops" 
+                      component={MyCropsScreen} 
+                      options={{headerShown: false}}
+                    />
+                  </>
+                )}
+              </Stack.Navigator>
+            </NavigationContainer>
+          </NotificationsProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </DeviceProvider>
   );
 }

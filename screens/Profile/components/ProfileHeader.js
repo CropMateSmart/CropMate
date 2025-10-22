@@ -1,28 +1,87 @@
-// screens/Profile/components/ProfileHeader.js
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import { useDevice } from '../../../context/DeviceContext';
+import { useNavigation } from '@react-navigation/native';
 
 const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, farmerLocation }) => {
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission Denied', 'Sorry, we need camera roll permissions to make this work!');
-      return;
+  const { connectedDevice, connectionStatus, connectionMode } = useDevice();
+  const navigation = useNavigation();
+
+  const handleManageDevices = () => {
+    navigation.navigate('DeviceManagement');
+  };
+
+  const ConnectionStatusCard = () => {
+    if (!connectedDevice) {
+      return (
+        <View style={styles.connectionCard}>
+          <View style={styles.connectionHeader}>
+            <Ionicons name="hardware-chip-outline" size={20} color="#9B9B9B" />
+            <Text style={styles.connectionTitle}>No Device Connected</Text>
+          </View>
+          <Text style={styles.connectionDescription}>
+            Connect an IoT device to monitor your farm in real-time
+          </Text>
+          <TouchableOpacity 
+            style={styles.manageButton}
+            onPress={handleManageDevices}
+          >
+            <Ionicons name="add" size={16} color="white" />
+            <Text style={styles.manageButtonText}>Connect Device</Text>
+          </TouchableOpacity>
+        </View>
+      );
     }
 
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
+    return (
+      <View style={styles.connectionCard}>
+        <View style={styles.connectionHeader}>
+          <View style={styles.deviceInfo}>
+            <Ionicons name="hardware-chip" size={20} color="#47C14B" />
+            <Text style={styles.connectionTitle}>{connectedDevice.name}</Text>
+          </View>
+          <View style={[
+            styles.statusBadge,
+            connectionStatus === 'connected' ? styles.connectedBadge : styles.connectingBadge
+          ]}>
+            <View style={[
+              styles.statusDot,
+              connectionStatus === 'connected' ? styles.connectedDot : styles.connectingDot
+            ]} />
+            <Text style={styles.statusText}>
+              {connectionStatus === 'connected' ? 'Connected' : 'Connecting...'}
+            </Text>
+          </View>
+        </View>
+        
+        <View style={styles.connectionDetails}>
+          <View style={styles.detailItem}>
+            <Ionicons 
+              name={connectionMode === 'wifi' ? 'wifi' : 'cloud'} 
+              size={14} 
+              color={connectionMode === 'wifi' ? '#47C14B' : '#FF9800'} 
+            />
+            <Text style={styles.detailText}>
+              {connectionMode === 'wifi' ? 'Wi-Fi' : 'Server'}
+            </Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Ionicons name="location" size={14} color="#9B9B9B" />
+            <Text style={styles.detailText}>{connectedDevice.ip}</Text>
+          </View>
+        </View>
 
-    if (!result.canceled) {
-      onImageChange(result.assets[0].uri);
-    }
+        <TouchableOpacity 
+          style={styles.manageButton}
+          onPress={handleManageDevices}
+        >
+          <Ionicons name="settings-outline" size={16} color="white" />
+          <Text style={styles.manageButtonText}>Manage Devices</Text>
+        </TouchableOpacity>
+      </View>
+    );
   };
 
   return (
@@ -33,9 +92,6 @@ const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, f
             source={profileImage ? { uri: profileImage } : require('../../../assets/Images/divin.jpeg')}
             style={styles.avatar}
           />
-          <TouchableOpacity style={styles.cameraButton} onPress={pickImage}>
-            <Ionicons name="camera" size={16} color="white" />
-          </TouchableOpacity>
         </View>
         
         <View style={styles.userInfo}>
@@ -47,22 +103,8 @@ const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, f
           </View>
         </View>
         
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>24</Text>
-            <Text style={styles.statLabel}>Fields</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>5</Text>
-            <Text style={styles.statLabel}>Devices</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>87%</Text>
-            <Text style={styles.statLabel}>Success</Text>
-          </View>
-        </View>
+        {/* Replaced stats with connection card */}
+        <ConnectionStatusCard />
         
         <LinearGradient
           colors={['rgba(71, 193, 75, 0.1)', 'transparent']}
@@ -105,19 +147,6 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#F0F0F0',
   },
-  cameraButton: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#47C14B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'white',
-  },
   userInfo: {
     alignItems: 'center',
     marginBottom: 20,
@@ -143,36 +172,94 @@ const styles = StyleSheet.create({
     color: '#9B9B9B',
     marginLeft: 4,
   },
-  statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+  connectionCard: {
     width: '100%',
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#F0F0F0',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    backgroundColor: '#F8FAF8',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
+  },
+  connectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  deviceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  connectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginLeft: 0,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  connectedBadge: {
+    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+  },
+  connectingBadge: {
+    backgroundColor: 'rgba(255, 152, 0, 0.1)',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
+  },
+  connectedDot: {
+    backgroundColor: '#4CAF50',
+  },
+  connectingDot: {
+    backgroundColor: '#FF9800',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  connectionDescription: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  connectionDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginBottom: 16,
   },
-  statItem: {
+  detailItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
-  statValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1A1A1A',
-    marginBottom: 4,
-  },
-  statLabel: {
+  detailText: {
     fontSize: 12,
     color: '#9B9B9B',
+    marginLeft: 6,
   },
-  statDivider: {
-    width: 1,
-    height: '80%',
-    backgroundColor: '#F0F0F0',
-    alignSelf: 'center',
+  manageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#47C14B',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+  },
+  manageButtonText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
   },
   achievementBadge: {
     flexDirection: 'row',
