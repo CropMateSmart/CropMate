@@ -19,7 +19,7 @@ const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, f
         <View style={styles.connectionCard}>
           <View style={styles.connectionHeader}>
             <Ionicons name="hardware-chip-outline" size={20} color="#9B9B9B" />
-            <Text style={styles.connectionTitle}>No Device Connected</Text>
+            <Text style={styles.connectionTitle}>   No Device Connected</Text>
           </View>
           <Text style={styles.connectionDescription}>
             Connect an IoT device to monitor your farm in real-time
@@ -183,7 +183,6 @@ const styles = StyleSheet.create({
   },
   connectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
