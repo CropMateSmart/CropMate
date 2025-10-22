@@ -40,7 +40,7 @@ const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, f
         <View style={styles.connectionHeader}>
           <View style={styles.deviceInfo}>
             <Ionicons name="hardware-chip" size={20} color="#47C14B" />
-            <Text style={styles.connectionTitle}>  {connectedDevice.name}</Text>
+            <Text style={styles.connectionTitle}>  {connectedDevice.name}   </Text>
           </View>
           <View style={[
             styles.statusBadge,
