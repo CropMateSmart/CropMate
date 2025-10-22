@@ -144,7 +144,10 @@ const FarmSetupScreen = ({ navigation }) => {
       }, { merge: true });
 
       Alert.alert('Success', 'Farm details saved successfully!');
-      navigation.replace('MainTabs');
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'MainTabs' }],
+        });
       
     } catch (error) {
       console.error('Error saving farm:', error);
@@ -160,13 +163,22 @@ const FarmSetupScreen = ({ navigation }) => {
         onboardingCompleted: true,
         hasFarms: false,
       }, { merge: true }).then(() => {
-        navigation.replace('MainTabs');
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainTabs' }],
+          });
       }).catch(error => {
         console.error('Error updating user:', error);
-        navigation.replace('MainTabs');
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainTabs' }],
+          });
       });
     } else {
-      navigation.replace('MainTabs');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs' }],
+      });
     }
   };
 
