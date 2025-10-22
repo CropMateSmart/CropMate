@@ -57,7 +57,7 @@ const DeviceCard = () => {
         </View>
       </View>
 
-      <View style={styles.deviceInfo}>
+      <View style={styles.detailsContainer}>
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
             <Ionicons name="thermometer" size={20} color="#FF5722" />
@@ -166,6 +166,11 @@ const styles = StyleSheet.create({
   deviceInfo: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  detailsContainer: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    marginTop: 8,
   },
   cardTitle: {
     fontSize: 18,
