@@ -310,7 +310,7 @@ const ProfileScreen = () => {
               title="Subscription"
               description="Manage your premium plan"
               badge="Premium"
-              onPress={() => console.log('Subscription')}
+              onPress={() => navigation.navigate('Subscription')}
             />
           </ProfileSection>
         </View>
