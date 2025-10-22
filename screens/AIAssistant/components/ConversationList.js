@@ -10,7 +10,9 @@ import {
   Animated,
   Modal,
   FlatList,
-  RefreshControl
+  RefreshControl,
+  Switch,
+  Platform
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
@@ -23,7 +25,8 @@ const ConversationList = ({
   onSelectConversation,
   onDeleteConversation,
   onArchiveConversation,
-  insets
+  insets,
+  isLoading
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
@@ -108,7 +111,7 @@ const ConversationList = ({
   );
 
   const renderHeader = () => (
-    <>
+    <View style={styles.headerContainer}>
       {/* Header with gradient */}
       <LinearGradient
         colors={['rgba(71, 193, 75, 0.25)', 'transparent']}
@@ -153,6 +156,11 @@ const ConversationList = ({
             placeholderTextColor="#9B9B9B"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              // Keyboard will dismiss naturally on submit
+              filterAndSortConversations();
+            }}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
@@ -162,35 +170,41 @@ const ConversationList = ({
         </View>
 
         <View style={styles.filterControls}>
-          <TouchableOpacity
-            style={styles.filterButton}
-            onPress={() => setFilterModalVisible(true)}
-          >
-            <Feather name="filter" size={18} color="#47C14B" />
-            <Text style={styles.filterButtonText}>Filter</Text>
-          </TouchableOpacity>
+          <View style={styles.leftFilters}>
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={() => setFilterModalVisible(true)}
+            >
+              <Feather name="filter" size={18} color="#47C14B" />
+              <Text style={styles.filterButtonText}>Filter</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.sortButton}
-            onPress={() => {
-              const sortOptions = ['recent', 'alphabetical', 'oldest'];
-              const currentIndex = sortOptions.indexOf(sortBy);
-              const nextIndex = (currentIndex + 1) % sortOptions.length;
-              setSortBy(sortOptions[nextIndex]);
-            }}
-          >
-            <MaterialCommunityIcons name="sort" size={18} color="#47C14B" />
-            <Text style={styles.sortButtonText}>
-              {sortBy === 'recent' ? 'Recent' : 
-               sortBy === 'alphabetical' ? 'A-Z' : 'Oldest'}
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.sortButton}
+              onPress={() => {
+                const sortOptions = ['recent', 'alphabetical', 'oldest'];
+                const currentIndex = sortOptions.indexOf(sortBy);
+                const nextIndex = (currentIndex + 1) % sortOptions.length;
+                setSortBy(sortOptions[nextIndex]);
+              }}
+            >
+              <MaterialCommunityIcons name="sort" size={18} color="#47C14B" />
+              <Text style={styles.sortButtonText}>
+                {sortBy === 'recent' ? 'Recent' : 
+                 sortBy === 'alphabetical' ? 'A-Z' : 'Oldest'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-          {filterArchived && (
-            <View style={styles.archivedBadge}>
-              <Text style={styles.archivedBadgeText}>Archived</Text>
-            </View>
-          )}
+          <View style={styles.archiveSwitchContainer}>
+            <Text style={styles.archiveSwitchText}>Archived</Text>
+            <Switch
+              value={filterArchived}
+              onValueChange={setFilterArchived}
+              trackColor={{ false: '#E0E0E0', true: '#47C14B' }}
+              thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
+            />
+          </View>
         </View>
       </View>
 
@@ -199,7 +213,14 @@ const ConversationList = ({
           {filteredConversations.length} Conversation{filteredConversations.length !== 1 ? 's' : ''}
         </Text>
       )}
-    </>
+    </View>
+  );
+
+  const renderLoadingState = () => (
+    <View style={styles.loadingContainer}>
+      <MaterialCommunityIcons name="robot-happy-outline" size={48} color="#47C14B" />
+      <Text style={styles.loadingText}>Loading conversations...</Text>
+    </View>
   );
 
   return (
@@ -216,7 +237,7 @@ const ConversationList = ({
           />
         )}
         ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmptyState}
+        ListEmptyComponent={isLoading ? renderLoadingState : renderEmptyState}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: insets.bottom + 100 }
@@ -230,6 +251,7 @@ const ConversationList = ({
           />
         }
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
       />
 
       <FilterModal
@@ -247,6 +269,9 @@ const ConversationList = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F7F4EE',
+  },
+  headerContainer: {
     backgroundColor: '#F7F4EE',
   },
   gradientOverlay: {
@@ -329,6 +354,11 @@ const styles = StyleSheet.create({
   filterControls: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  leftFilters: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
   filterButton: {
@@ -363,16 +393,15 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginLeft: 6,
   },
-  archivedBadge: {
-    backgroundColor: '#FFE5B4',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+  archiveSwitchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  archivedBadgeText: {
-    fontSize: 12,
-    color: '#B8860B',
-    fontWeight: '600',
+  archiveSwitchText: {
+    fontSize: 14,
+    color: '#47C14B',
+    fontWeight: '500',
   },
   conversationCount: {
     fontSize: 13,
@@ -403,6 +432,18 @@ const styles = StyleSheet.create({
     color: '#9B9B9B',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#47C14B',
+    fontWeight: '500',
+    marginTop: 12,
   },
 });
 

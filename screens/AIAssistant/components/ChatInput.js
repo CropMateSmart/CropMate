@@ -7,18 +7,15 @@ import {
   StyleSheet,
   Animated,
   Text,
-  Modal,
   Image,
   ScrollView,
   Platform,
   Alert,
-  KeyboardAvoidingView
+  Keyboard
 } from 'react-native';
-import { Ionicons, MaterialIcons, Feather } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Audio } from 'expo-av';
 import AudioRecorder from './AudioRecorder';
-import ImagePreview from './ImagePreview';
 
 const ChatInput = ({ onSendMessage, disabled }) => {
   const [inputText, setInputText] = useState('');
@@ -27,15 +24,54 @@ const ChatInput = ({ onSendMessage, disabled }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingUri, setRecordingUri] = useState(null);
   const [showMediaOptions, setShowMediaOptions] = useState(false);
-  const [showImagePreview, setShowImagePreview] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+  
   const sendButtonScale = useRef(new Animated.Value(1)).current;
   const mediaButtonRotate = useRef(new Animated.Value(0)).current;
 
   const maxInputHeight = 120;
   const minInputHeight = 40;
 
-  const handleSend = () => {
-    if (inputText.trim() || selectedImages.length > 0 || recordingUri) {
+  const buildMessagePayload = () => {
+    let type = 'text';
+    const payload = {
+      text: inputText.trim(),
+    };
+
+    // Determine message type and build payload
+    if (recordingUri && selectedImages.length > 0) {
+      type = 'multimodal';
+      payload.audioUri = recordingUri;
+      payload.images = selectedImages;
+    } else if (recordingUri) {
+      type = 'audio';
+      payload.audioUri = recordingUri;
+    } else if (selectedImages.length > 0) {
+      type = 'image';
+      payload.images = selectedImages;
+    }
+
+    return { type, ...payload };
+  };
+
+  const handleSend = async () => {
+    if ((!inputText.trim() && selectedImages.length === 0 && !recordingUri) || isSending) {
+      return;
+    }
+
+    setIsSending(true);
+    
+    try {
       // Animate send button
       Animated.sequence([
         Animated.timing(sendButtonScale, {
@@ -50,30 +86,42 @@ const ChatInput = ({ onSendMessage, disabled }) => {
         }),
       ]).start();
 
-      // Prepare message content
-      const messageContent = {
-        type: 'text',
-        text: inputText.trim(),
+      const messageContent = buildMessagePayload();
+      await onSendMessage(messageContent);
+
+      // Reset input state
+      resetInputState();
+      
+    } catch (error) {
+      console.error('Error sending message:', error);
+      Alert.alert('Error', 'Failed to send message. Please try again.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const resetInputState = () => {
+    setInputText('');
+    setSelectedImages([]);
+    setRecordingUri(null);
+    setInputHeight(minInputHeight);
+    setShowMediaOptions(false);
+    Keyboard.dismiss();
+  };
+
+  const handleStopRecording = (uri) => {
+    setRecordingUri(uri);
+    setIsRecording(false);
+    
+    // Auto-send audio if no other content
+    if (!inputText.trim() && selectedImages.length === 0) {
+      const audioMessage = {
+        type: 'audio',
+        audioUri: uri,
+        text: '', // Optional: you could add transcribed text here
       };
-
-      if (selectedImages.length > 0) {
-        messageContent.type = 'image';
-        messageContent.images = selectedImages;
-        messageContent.text = inputText.trim(); // Caption
-      }
-
-      if (recordingUri) {
-        messageContent.type = 'audio';
-        messageContent.audioUri = recordingUri;
-      }
-
-      onSendMessage(messageContent);
-
-      // Reset input
-      setInputText('');
-      setSelectedImages([]);
+      onSendMessage(audioMessage);
       setRecordingUri(null);
-      setInputHeight(minInputHeight);
     }
   };
 
@@ -108,7 +156,6 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     if (!result.canceled) {
       setSelectedImages([...selectedImages, ...result.assets]);
       setShowMediaOptions(false);
-      setShowImagePreview(true);
     }
   };
 
@@ -127,16 +174,12 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     if (!result.canceled) {
       setSelectedImages([...selectedImages, ...result.assets]);
       setShowMediaOptions(false);
-      setShowImagePreview(true);
     }
   };
 
   const removeImage = (index) => {
     const updated = selectedImages.filter((_, i) => i !== index);
     setSelectedImages(updated);
-    if (updated.length === 0) {
-      setShowImagePreview(false);
-    }
   };
 
   const handleContentSizeChange = (event) => {
@@ -157,6 +200,8 @@ const ChatInput = ({ onSendMessage, disabled }) => {
       },
     ],
   };
+
+  const isSendDisabled = isSending || disabled || (!inputText.trim() && selectedImages.length === 0 && !recordingUri);
 
   return (
     <>
@@ -184,27 +229,31 @@ const ChatInput = ({ onSendMessage, disabled }) => {
       {/* Audio Recording UI */}
       {isRecording && (
         <AudioRecorder
-          onStopRecording={(uri) => {
-            setRecordingUri(uri);
-            setIsRecording(false);
-          }}
+          onStopRecording={handleStopRecording}
           onCancel={() => setIsRecording(false)}
         />
       )}
 
       {/* Main Input Container */}
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingBottom: keyboardVisible ? 10 : 105 }]}>
         <View style={styles.inputWrapper}>
           {/* Media Button */}
-          <Animated.View style={rotateStyle}>
-            <TouchableOpacity
-              style={styles.mediaButton}
-              onPress={toggleMediaOptions}
-              disabled={disabled}
-            >
-              <Ionicons name="add" size={24} color="#47C14B" />
-            </TouchableOpacity>
-          </Animated.View>
+          {!isRecording && (
+            <Animated.View style={rotateStyle}>
+              <TouchableOpacity
+                style={styles.mediaButton}
+                onPress={toggleMediaOptions}
+                disabled={isSending || disabled}
+                accessibilityLabel="Add media"
+              >
+                <Ionicons 
+                  name={showMediaOptions ? "close" : "add"} 
+                  size={24} 
+                  color="#47C14B" 
+                />
+              </TouchableOpacity>
+            </Animated.View>
+          )}
 
           {/* Text Input */}
           <TextInput
@@ -215,26 +264,40 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             onChangeText={setInputText}
             multiline
             onContentSizeChange={handleContentSizeChange}
-            editable={!disabled && !isRecording}
+            editable={!disabled && !isRecording && !isSending}
             maxLength={1000}
+            accessibilityLabel="Message input"
           />
 
           {/* Audio/Send Button */}
-          {inputText.trim() || selectedImages.length > 0 ? (
+          {!isRecording && (
             <Animated.View style={{ transform: [{ scale: sendButtonScale }] }}>
               <TouchableOpacity
-                style={styles.sendButton}
+                style={[
+                  styles.sendButton,
+                  isSendDisabled && styles.sendButtonDisabled
+                ]}
                 onPress={handleSend}
-                disabled={disabled}
+                disabled={isSendDisabled}
+                accessibilityLabel="Send message"
+                accessibilityRole="button"
               >
-                <Ionicons name="send" size={20} color="#FFFFFF" />
+                <Ionicons 
+                  name="send" 
+                  size={20} 
+                  color={isSendDisabled ? "#9B9B9B" : "#FFFFFF"} 
+                />
               </TouchableOpacity>
             </Animated.View>
-          ) : (
+          )}
+
+          {/* Audio Button (only show when no content and not recording) */}
+          {!isRecording && !inputText.trim() && selectedImages.length === 0 && !recordingUri && (
             <TouchableOpacity
               style={styles.audioButton}
               onPress={() => setIsRecording(true)}
-              disabled={disabled}
+              disabled={isSending || disabled}
+              accessibilityLabel="Record audio"
             >
               <MaterialIcons name="mic" size={24} color="#47C14B" />
             </TouchableOpacity>
@@ -243,10 +306,11 @@ const ChatInput = ({ onSendMessage, disabled }) => {
 
         {/* Media Options */}
         {showMediaOptions && (
-          <Animated.View style={styles.mediaOptions}>
+          <View style={styles.mediaOptions}>
             <TouchableOpacity
               style={styles.mediaOption}
               onPress={pickImage}
+              accessibilityLabel="Choose from gallery"
             >
               <View style={styles.mediaIconContainer}>
                 <Ionicons name="image" size={22} color="#FFFFFF" />
@@ -257,13 +321,14 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             <TouchableOpacity
               style={styles.mediaOption}
               onPress={takePhoto}
+              accessibilityLabel="Take photo"
             >
               <View style={[styles.mediaIconContainer, { backgroundColor: '#FF6B6B' }]}>
                 <Ionicons name="camera" size={22} color="#FFFFFF" />
               </View>
               <Text style={styles.mediaOptionText}>Camera</Text>
             </TouchableOpacity>
-          </Animated.View>
+          </View>
         )}
       </View>
     </>
@@ -277,8 +342,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#E8E8E8',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 8,
-    marginBottom:150,
+    paddingBottom: Platform.OS === 'ios' ? 105 : 105,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -319,6 +383,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 3,
+  },
+  sendButtonDisabled: {
+    backgroundColor: '#E0E0E0',
+    shadowOpacity: 0,
   },
   audioButton: {
     width: 40,

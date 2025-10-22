@@ -53,7 +53,6 @@ const AudioRecorder = ({ onStopRecording, onCancel }) => {
         }
       });
     } catch (err) {
-      console.error('Failed to start recording', err);
       onCancel();
     }
   };
@@ -61,9 +60,13 @@ const AudioRecorder = ({ onStopRecording, onCancel }) => {
   const stopRecording = async () => {
     if (!recording) return;
 
-    await recording.stopAndUnloadAsync();
-    const uri = recording.getURI();
-    onStopRecording(uri);
+    try {
+      await recording.stopAndUnloadAsync();
+      const uri = recording.getURI();
+      onStopRecording(uri); // This will trigger auto-send
+    } catch (error) {
+      onCancel();
+    }
   };
 
   const animateWaves = () => {
@@ -153,9 +156,8 @@ const AudioRecorder = ({ onStopRecording, onCancel }) => {
     </View>
   );
 };
-// Component Styles
+
 const styles = StyleSheet.create({
-  // AudioRecorder styles
   recordingContainer: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,

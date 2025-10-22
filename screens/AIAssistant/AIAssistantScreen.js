@@ -15,6 +15,7 @@ const AIAssistantScreen = ({ navigation }) => {
   const [conversations, setConversations] = useState([]);
   const [currentConversation, setCurrentConversation] = useState(null);
   const [slideAnim] = useState(new Animated.Value(0));
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     loadConversations();
@@ -22,6 +23,7 @@ const AIAssistantScreen = ({ navigation }) => {
 
   const loadConversations = async () => {
     try {
+      setIsLoading(true);
       const storedConversations = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
       if (storedConversations) {
         const parsed = JSON.parse(storedConversations);
@@ -29,6 +31,8 @@ const AIAssistantScreen = ({ navigation }) => {
       }
     } catch (error) {
       console.error('Error loading conversations:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -139,6 +143,7 @@ const AIAssistantScreen = ({ navigation }) => {
             onDeleteConversation={deleteConversation}
             onArchiveConversation={archiveConversation}
             insets={insets}
+            isLoading={isLoading}
           />
         </Animated.View>
       )}
