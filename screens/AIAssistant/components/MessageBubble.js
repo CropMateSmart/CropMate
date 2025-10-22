@@ -1,5 +1,5 @@
 // screens/AIAssistant/components/MessageBubble.js
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,19 +17,25 @@ import { formatMessageTime } from '../utils/helpers';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-const MessageBubble = ({ message, isFirstInGroup, isLastInGroup }) => {
+const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) => {
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const isUser = message.sender === 'user';
 
-  React.useEffect(() => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-      tension: 50,
-      friction: 7,
-    }).start();
+  useEffect(() => {
+    // Use bounce animation if provided (for AI messages), otherwise use scale
+    if (bounceAnim) {
+      // Already animated from parent, just show it
+      return;
+    } else {
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 7,
+      }).start();
+    }
   }, []);
 
   const openImageModal = (image) => {
@@ -41,10 +47,20 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup }) => {
     <View style={[
       styles.bubble,
       isUser ? styles.userBubble : styles.aiBubble,
+      message.isError && styles.errorBubble,
       isFirstInGroup && (isUser ? styles.userFirstBubble : styles.aiFirstBubble),
       isLastInGroup && (isUser ? styles.userLastBubble : styles.aiLastBubble),
     ]}>
-      <Text style={[styles.messageText, isUser ? styles.userText : styles.aiText]}>
+      {message.isError && (
+        <View style={styles.errorIcon}>
+          <Ionicons name="alert-circle" size={16} color="#FF6B6B" />
+        </View>
+      )}
+      <Text style={[
+        styles.messageText, 
+        isUser ? styles.userText : styles.aiText,
+        message.isError && styles.errorText
+      ]}>
         {message.text}
       </Text>
       <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
@@ -114,13 +130,18 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup }) => {
     }
   };
 
+  // Use bounceAnim if provided, otherwise use scaleAnim
+  const animationStyle = bounceAnim 
+    ? { transform: [{ scale: bounceAnim }] }
+    : { transform: [{ scale: scaleAnim }] };
+
   return (
     <>
       <Animated.View
         style={[
           styles.container,
           isUser ? styles.userContainer : styles.aiContainer,
-          { transform: [{ scale: scaleAnim }] }
+          animationStyle
         ]}
       >
         {!isUser && isFirstInGroup && (
@@ -137,6 +158,7 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup }) => {
         {renderMessage()}
       </Animated.View>
 
+      {/* Image Modal */}
       {/* Image Modal */}
       <Modal
         visible={imageModalVisible}
@@ -204,6 +226,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E8E8',
   },
+  errorBubble: {
+    backgroundColor: '#FFF5F5',
+    borderColor: '#FFE0E0',
+  },
+  errorIcon: {
+    marginBottom: 4,
+  },
   userFirstBubble: {
     borderTopRightRadius: 18,
     borderTopLeftRadius: 18,
@@ -237,6 +266,9 @@ const styles = StyleSheet.create({
   },
   aiText: {
     color: '#2E2E2E',
+  },
+  errorText: {
+    color: '#D32F2F',
   },
   timestamp: {
     fontSize: 11,

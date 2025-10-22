@@ -9,7 +9,8 @@ import {
   Platform,
   FlatList,
   Animated,
-  StatusBar
+  StatusBar,
+  Easing
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import { generateUniqueId } from '../utils/helpers';
 import { GestureHandlerRootView, PanGestureHandler } from 'react-native-gesture-handler';
+import { sendMessageToAI } from '../services/apiService';
 
 const ChatInterface = ({
   conversation,
@@ -29,6 +31,11 @@ const ChatInterface = ({
   const [isTyping, setIsTyping] = useState(false);
   const flatListRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  
+  // AI Loading animations
+  const spinAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const bounceAnim = useRef(new Animated.Value(0)).current;
 
   // Handle swipe-to-go-back
   const handleSwipe = (event) => {
@@ -63,6 +70,43 @@ const ChatInterface = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (isTyping) {
+      // Start spinning animation
+      Animated.loop(
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      ).start();
+
+      // Start pulsing animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.2,
+            duration: 1000,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    } else {
+      spinAnim.stopAnimation();
+      pulseAnim.stopAnimation();
+      spinAnim.setValue(0);
+      pulseAnim.setValue(1);
+    }
+  }, [isTyping]);
+
   const sendMessage = async (content) => {
     const newMessage = {
       id: generateUniqueId(),
@@ -76,11 +120,15 @@ const ChatInterface = ({
     
     // Update conversation title if it's the first message
     let updatedTitle = conversation.title;
-    if (messages.length === 0 && content.type === 'text') {
+    if (messages.length === 0 && content.type === 'text' && content.text) {
       updatedTitle = content.text.slice(0, 50) + (content.text.length > 50 ? '...' : '');
+    } else if (messages.length === 0 && content.type === 'image') {
+      updatedTitle = '📷 Image conversation';
+    } else if (messages.length === 0 && content.type === 'audio') {
+      updatedTitle = '🎤 Audio conversation';
     }
 
-    // Save conversation
+    // Save conversation with user message
     const updatedConversation = {
       ...conversation,
       title: updatedTitle,
@@ -90,8 +138,8 @@ const ChatInterface = ({
     
     await onUpdateConversation(updatedConversation);
 
-    // Simulate AI response
-    simulateAIResponse(updatedMessages);
+    // Get AI response from backend
+    await getAIResponse(content, updatedMessages);
     
     // Scroll to bottom
     setTimeout(() => {
@@ -99,36 +147,101 @@ const ChatInterface = ({
     }, 100);
   };
 
-  const simulateAIResponse = (currentMessages) => {
+  const getAIResponse = async (userMessage, currentMessages) => {
     setIsTyping(true);
     
-    setTimeout(async () => {
-      const aiResponse = {
+    try {
+      // Send to Flask backend
+      const response = await sendMessageToAI(userMessage, conversation.id);
+
+      if (response.success && response.data) {
+        // Create AI message with bounce animation
+        bounceAnim.setValue(0);
+        
+        const aiResponse = {
+          id: generateUniqueId(),
+          type: 'text',
+          text: response.data.response,
+          timestamp: new Date().toISOString(),
+          sender: 'ai'
+        };
+
+        const updatedMessages = [...currentMessages, aiResponse];
+        setMessages(updatedMessages);
+        setIsTyping(false);
+
+        // Bounce animation for new message
+        Animated.spring(bounceAnim, {
+          toValue: 1,
+          useNativeDriver: true,
+          tension: 50,
+          friction: 5,
+        }).start();
+
+        // Save conversation with AI response
+        const updatedConversation = {
+          ...conversation,
+          messages: updatedMessages,
+          lastModified: new Date().toISOString()
+        };
+        
+        await onUpdateConversation(updatedConversation);
+
+        // Scroll to bottom immediately
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 50);
+      } else {
+        // Handle error response
+        const errorMessage = {
+          id: generateUniqueId(),
+          type: 'text',
+          text: response.message || 'Sorry, I encountered an error. Please try again.',
+          timestamp: new Date().toISOString(),
+          sender: 'ai',
+          isError: true
+        };
+
+        const updatedMessages = [...currentMessages, errorMessage];
+        setMessages(updatedMessages);
+        setIsTyping(false);
+
+        await onUpdateConversation({
+          ...conversation,
+          messages: updatedMessages,
+          lastModified: new Date().toISOString()
+        });
+
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 50);
+      }
+    } catch (error) {
+      // console.error('Error getting AI response:', error);
+      
+      const errorMessage = {
         id: generateUniqueId(),
         type: 'text',
-        text: "I'm analyzing your request. This is a simulated response that would come from your AI backend. I can help you with agricultural insights, crop management, pest control, and more!",
+        text: 'Sorry, I could not process your request. Please check your connection and try again.',
         timestamp: new Date().toISOString(),
-        sender: 'ai'
+        sender: 'ai',
+        isError: true
       };
 
-      const updatedMessages = [...currentMessages, aiResponse];
+      const updatedMessages = [...currentMessages, errorMessage];
       setMessages(updatedMessages);
       setIsTyping(false);
 
-      // Save with AI response
-      const updatedConversation = {
+      await onUpdateConversation({
         ...conversation,
         messages: updatedMessages,
         lastModified: new Date().toISOString()
-      };
-      
-      await onUpdateConversation(updatedConversation);
+      });
 
-      // Scroll to bottom
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }, 1500);
+      }, 50);
+    }
   };
 
   const handleBack = () => {
@@ -146,21 +259,44 @@ const ChatInterface = ({
       message={item}
       isFirstInGroup={index === 0 || messages[index - 1]?.sender !== item.sender}
       isLastInGroup={index === messages.length - 1 || messages[index + 1]?.sender !== item.sender}
+      bounceAnim={index === messages.length - 1 && item.sender === 'ai' ? bounceAnim : null}
     />
   );
+
+  const spin = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg']
+  });
 
   const renderTypingIndicator = () => {
     if (!isTyping) return null;
 
     return (
       <View style={styles.typingContainer}>
-        <View style={styles.typingBubble}>
-          <View style={styles.typingDots}>
-            <Animated.View style={[styles.dot, { opacity: fadeAnim }]} />
-            <Animated.View style={[styles.dot, { opacity: fadeAnim }]} />
-            <Animated.View style={[styles.dot, { opacity: fadeAnim }]} />
-          </View>
+        <View style={styles.loaderContent}>
+          {/* Spinning outer circles */}
+          <Animated.View style={[
+            styles.spinnerOuter,
+            { transform: [{ rotate: spin }] }
+          ]}>
+            <View style={styles.spinnerSegment1} />
+            <View style={styles.spinnerSegment2} />
+            <View style={styles.spinnerSegment3} />
+          </Animated.View>
+          
+          {/* Pulsing center icon */}
+          <Animated.View style={[
+            styles.centerIcon,
+            { transform: [{ scale: pulseAnim }] }
+          ]}>
+            <MaterialCommunityIcons 
+              name="robot-happy-outline" 
+              size={24} 
+              color="#47C14B" 
+            />
+          </Animated.View>
         </View>
+        <Text style={styles.typingText}>AI is thinking...</Text>
       </View>
     );
   };
@@ -221,8 +357,10 @@ const ChatInterface = ({
                {conversation?.title || 'New Conversation'}
              </Text>
              <View style={styles.statusContainer}>
-               <View style={styles.statusDot} />
-               <Text style={styles.statusText}>AI Assistant Online</Text>
+               <View style={[styles.statusDot, isTyping && styles.statusDotActive]} />
+               <Text style={[styles.statusText, isTyping && styles.statusTextActive]}>
+                 {isTyping ? 'AI is typing...' : 'AI Assistant Online'}
+               </Text>
              </View>
            </View>
 
@@ -311,10 +449,16 @@ const ChatInterface = ({
      backgroundColor: '#47C14B',
      marginRight: 6,
    },
+   statusDotActive: {
+     backgroundColor: '#FFA500',
+   },
    statusText: {
      fontSize: 12,
      color: '#47C14B',
      fontWeight: '500',
+   },
+   statusTextActive: {
+     color: '#FFA500',
    },
    menuButton: {
      padding: 8,
@@ -387,26 +531,62 @@ const ChatInterface = ({
    },
    typingContainer: {
      paddingHorizontal: 16,
-     paddingVertical: 8,
+     paddingVertical: 16,
+     alignItems: 'flex-start',
    },
-   typingBubble: {
-     backgroundColor: '#E8E8E8',
-     paddingHorizontal: 16,
-     paddingVertical: 12,
-     borderRadius: 18,
-     alignSelf: 'flex-start',
-     maxWidth: '70%',
-   },
-   typingDots: {
-     flexDirection: 'row',
+   loaderContent: {
+     width: 70,
+     height: 70,
      alignItems: 'center',
-     gap: 4,
+     justifyContent: 'center',
+     marginBottom: 8,
    },
-   dot: {
-     width: 8,
-     height: 8,
-     borderRadius: 4,
-     backgroundColor: '#6B6B6B',
+   spinnerOuter: {
+     position: 'absolute',
+     width: 70,
+     height: 70,
+     alignItems: 'center',
+     justifyContent: 'center',
+   },
+   spinnerSegment1: {
+     position: 'absolute',
+     width: 70,
+     height: 70,
+     borderRadius: 35,
+     borderWidth: 3,
+     borderColor: 'transparent',
+     borderTopColor: '#47C14B',
+     borderRightColor: '#47C14B',
+   },
+   spinnerSegment2: {
+     position: 'absolute',
+     width: 50,
+     height: 50,
+     borderRadius: 25,
+     borderWidth: 2.5,
+     borderColor: 'transparent',
+     borderBottomColor: '#7ED957',
+     borderLeftColor: '#7ED957',
+   },
+   spinnerSegment3: {
+     position: 'absolute',
+     width: 30,
+     height: 30,
+     borderRadius: 15,
+     borderWidth: 2,
+     borderColor: 'transparent',
+     borderTopColor: '#A8E890',
+   },
+   centerIcon: {
+     alignItems: 'center',
+     justifyContent: 'center',
+     zIndex: 10,
+   },
+   typingText: {
+     fontSize: 13,
+     color: '#47C14B',
+     fontWeight: '500',
+     marginLeft: 4,
    },
  });
 
