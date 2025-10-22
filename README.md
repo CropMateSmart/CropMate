@@ -44,3 +44,9 @@ npm install react-native-swipeable
 
 #async storage with sync when back online
 npm install @react-native-async-storage/async-storage @react-native-community/netinfo
+
+# Location
+expo install expo-location
+
+# babel.config.js
+npx expo install babel-preset-expo

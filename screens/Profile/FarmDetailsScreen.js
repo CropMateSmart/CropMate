@@ -9,6 +9,9 @@ import {
   TextInput,
   Alert,
   StatusBar,
+  FlatList,
+  TouchableWithoutFeedback,
+  Keyboard,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,9 +31,14 @@ import {
   writeBatch
 } from 'firebase/firestore';
 import NetInfo from '@react-native-community/netinfo';
+import CONFIG from '../../config'; // Add this import
 
 const FARM_STORAGE_KEY = '@user_farms';
 const PENDING_SYNC_KEY = '@pending_sync_operations';
+
+// Add Google Places API configuration
+const GOOGLE_PLACES_API_KEY = CONFIG.GOOGLE_MAPS_API_KEY;
+const GOOGLE_PLACES_API_URL = 'https://maps.googleapis.com/maps/api/place/autocomplete/json';
 
 const FarmDetailsScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
@@ -41,6 +49,12 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [pendingSync, setPendingSync] = useState([]);
+
+  // Add location suggestion states
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isFetchingLocations, setIsFetchingLocations] = useState(false);
 
   // Use refs to track listeners and prevent duplicates
   const unsubscribeRef = useRef(null);
@@ -71,6 +85,93 @@ const FarmDetailsScreen = ({ navigation, route }) => {
       }
     };
   }, []); // Empty dependency array - run only once
+
+  // Add location suggestions effect
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (locationQuery && locationQuery.length >= 3) {
+        fetchLocationSuggestions(locationQuery);
+      } else {
+        setLocationSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [locationQuery]);
+
+  // Fetch location suggestions function
+  const fetchLocationSuggestions = async (query) => {
+    if (!query || query.length < 3) {
+      setLocationSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    if (!GOOGLE_PLACES_API_KEY || GOOGLE_PLACES_API_KEY === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+      console.warn('Google Maps API key not configured');
+      return;
+    }
+
+    setIsFetchingLocations(true);
+    try {
+      const response = await fetch(
+        `${GOOGLE_PLACES_API_URL}?input=${encodeURIComponent(query)}&key=${GOOGLE_PLACES_API_KEY}&types=geocode`
+      );
+      
+      const data = await response.json();
+      
+      if (data.status === 'OK') {
+        setLocationSuggestions(data.predictions);
+        setShowSuggestions(true);
+      } else {
+        console.log('Google Places API response:', data.status);
+        setLocationSuggestions([]);
+        setShowSuggestions(false);
+      }
+    } catch (error) {
+      console.error('Error fetching location suggestions:', error);
+      setLocationSuggestions([]);
+      setShowSuggestions(false);
+    }
+    setIsFetchingLocations(false);
+  };
+
+  // Handle location selection
+  const handleLocationSelect = (location) => {
+    setEditingFarm(prev => ({ ...prev, location: location.description }));
+    setLocationQuery(location.description);
+    setShowSuggestions(false);
+    Keyboard.dismiss();
+  };
+
+  // Handle location input change
+  const handleLocationChange = (text) => {
+    setLocationQuery(text);
+    setEditingFarm(prev => ({ ...prev, location: text }));
+    
+    if (text.length === 0) {
+      setShowSuggestions(false);
+      setLocationSuggestions([]);
+    }
+  };
+
+  // Clear suggestions when tapping outside
+  const handleOutsideTap = () => {
+    setShowSuggestions(false);
+    Keyboard.dismiss();
+  };
+
+  // Render location suggestion item
+  const renderSuggestionItem = ({ item }) => (
+    <TouchableOpacity
+      style={styles.suggestionItem}
+      onPress={() => handleLocationSelect(item)}
+    >
+      <Ionicons name="location-outline" size={20} color="#666" />
+      <Text style={styles.suggestionText}>{item.description}</Text>
+    </TouchableOpacity>
+  );
 
   const initializeFarmsData = async () => {
     try {
@@ -262,6 +363,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
       soilType: '',
       irrigation: '',
     });
+    setLocationQuery(''); // Reset location query
   };
 
   const generateLocalId = () => `local_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -390,6 +492,8 @@ const FarmDetailsScreen = ({ navigation, route }) => {
 
       setIsEditing(false);
       setEditingFarm(null);
+      setLocationQuery(''); // Reset location query
+      setShowSuggestions(false); // Hide suggestions
       
     } catch (error) {
       console.error('Error saving farm:', error);
@@ -401,6 +505,7 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   const handleEditFarm = (farm) => {
     setIsEditing(true);
     setEditingFarm({ ...farm });
+    setLocationQuery(farm.location || ''); // Set location query for editing
   };
 
   const handleDeleteFarm = async (farmId) => {
@@ -460,277 +565,304 @@ const FarmDetailsScreen = ({ navigation, route }) => {
   const handleCancelEdit = () => {
     setIsEditing(false);
     setEditingFarm(null);
+    setLocationQuery(''); // Reset location query
+    setShowSuggestions(false); // Hide suggestions
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-      
-      {/* Header with sync status */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <TouchableOpacity 
-          style={styles.backButton} 
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="chevron-back" size={24} color="#1A1A1A" />
-        </TouchableOpacity>
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>Farm Details</Text>
-          {!isOnline && (
-            <Text style={styles.offlineIndicator}>Offline</Text>
-          )}
-          {pendingSync.length > 0 && (
-            <Text style={styles.syncIndicator}>
-              {pendingSync.length} pending sync
-            </Text>
-          )}
-        </View>
-        <TouchableOpacity 
-          style={styles.addButton} 
-          onPress={handleAddFarm}
-          disabled={isEditing}
-        >
-          <Ionicons name="add" size={24} color="#47C14B" />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView 
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {isEditing ? (
-          // Edit/Add Farm Form
-          <View style={styles.editContainer}>
-            <Text style={styles.editTitle}>
-              {editingFarm.id ? 'Edit Farm' : 'Add New Farm'}
-            </Text>
-            
+    <TouchableWithoutFeedback onPress={handleOutsideTap}>
+      <View style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        
+        {/* Header with sync status */}
+        <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+          <TouchableOpacity 
+            style={styles.backButton} 
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="chevron-back" size={24} color="#1A1A1A" />
+          </TouchableOpacity>
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Farm Details</Text>
             {!isOnline && (
-              <View style={styles.offlineBanner}>
-                <Ionicons name="cloud-offline" size={16} color="#666" />
-                <Text style={styles.offlineBannerText}>
-                  You're offline. Changes will sync when you're back online.
-                </Text>
-              </View>
+              <Text style={styles.offlineIndicator}>Offline</Text>
             )}
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Farm Name *</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.name}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, name: text }))}
-                placeholder="Enter farm name"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Farm Size</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.size}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, size: text }))}
-                placeholder="e.g., 50 hectares"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Location</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.location}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, location: text }))}
-                placeholder="e.g., Benoni, Gauteng"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Crop Type</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.cropType}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, cropType: text }))}
-                placeholder="e.g., Maize, Wheat"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Soil Type</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.soilType}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, soilType: text }))}
-                placeholder="e.g., Loamy, Sandy"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Irrigation System</Text>
-              <TextInput
-                style={styles.input}
-                value={editingFarm.irrigation}
-                onChangeText={(text) => setEditingFarm(prev => ({ ...prev, irrigation: text }))}
-                placeholder="e.g., Drip, Sprinkler"
-                placeholderTextColor="#9B9B9B"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.buttonRow}>
-              <TouchableOpacity 
-                style={[styles.button, styles.cancelButton, loading && styles.buttonDisabled]} 
-                onPress={handleCancelEdit}
-                disabled={loading}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={[styles.button, styles.saveButton, loading && styles.buttonDisabled]} 
-                onPress={handleSaveFarm}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Saving...' : isOnline ? 'Save Farm' : 'Save Locally'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            {pendingSync.length > 0 && (
+              <Text style={styles.syncIndicator}>
+                {pendingSync.length} pending sync
+              </Text>
+            )}
           </View>
-        ) : (
-          // Farms List View
-          <>
-            {/* Quick Stats Card */}
-            <View style={styles.statsCard}>
-              <LinearGradient
-                colors={['rgba(71, 193, 75, 0.1)', 'rgba(71, 193, 75, 0.05)']}
-                style={styles.statsGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-              >
-                <View style={styles.statsRow}>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>{totalFarms}</Text>
-                    <Text style={styles.statLabel}>Total Farms</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>{totalHectares}</Text>
-                    <Text style={styles.statLabel}>Hectares</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statItem}>
-                    <Text style={styles.statNumber}>{cropTypes}</Text>
-                    <Text style={styles.statLabel}>Crop Types</Text>
-                  </View>
+          <TouchableOpacity 
+            style={styles.addButton} 
+            onPress={handleAddFarm}
+            disabled={isEditing}
+          >
+            <Ionicons name="add" size={24} color="#47C14B" />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {isEditing ? (
+            // Edit/Add Farm Form
+            <View style={styles.editContainer}>
+              <Text style={styles.editTitle}>
+                {editingFarm.id ? 'Edit Farm' : 'Add New Farm'}
+              </Text>
+              
+              {!isOnline && (
+                <View style={styles.offlineBanner}>
+                  <Ionicons name="cloud-offline" size={16} color="#666" />
+                  <Text style={styles.offlineBannerText}>
+                    You're offline. Changes will sync when you're back online.
+                  </Text>
                 </View>
-              </LinearGradient>
-            </View>
-
-            {/* Sync Status Banner */}
-            {!isOnline && (
-              <View style={styles.syncBanner}>
-                <Ionicons name="cloud-offline" size={20} color="#666" />
-                <Text style={styles.syncBannerText}>
-                  You're offline. {pendingSync.length > 0 ? `${pendingSync.length} changes pending sync` : 'Working offline'}
-                </Text>
+              )}
+              
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Farm Name *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editingFarm.name}
+                  onChangeText={(text) => setEditingFarm(prev => ({ ...prev, name: text }))}
+                  placeholder="Enter farm name"
+                  placeholderTextColor="#9B9B9B"
+                  editable={!loading}
+                />
               </View>
-            )}
 
-            {/* Farms List */}
-            <View style={styles.farmsSection}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Your Farms</Text>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Farm Size</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editingFarm.size}
+                  onChangeText={(text) => setEditingFarm(prev => ({ ...prev, size: text }))}
+                  placeholder="e.g., 50 hectares"
+                  placeholderTextColor="#9B9B9B"
+                  editable={!loading}
+                />
+              </View>
+
+              <View style={[styles.inputGroup, { zIndex: 1000 }]}>
+                <Text style={styles.label}>Location</Text>
+                <View style={styles.locationInputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    value={locationQuery}
+                    onChangeText={handleLocationChange}
+                    placeholder="Start typing your location..."
+                    placeholderTextColor="#9B9B9B"
+                    editable={!loading}
+                    onFocus={() => locationQuery.length >= 3 && setShowSuggestions(true)}
+                  />
+                  {isFetchingLocations && (
+                    <View style={styles.loadingIndicator}>
+                      <Ionicons name="search" size={20} color="#999" />
+                    </View>
+                  )}
+                </View>
+                
+                {showSuggestions && locationSuggestions.length > 0 && (
+                  <View style={styles.suggestionsContainer}>
+                    {locationSuggestions.map((item) => (
+                      <TouchableOpacity
+                        key={item.place_id}
+                        style={styles.suggestionItem}
+                        onPress={() => handleLocationSelect(item)}
+                      >
+                        <Ionicons name="location-outline" size={20} color="#666" />
+                        <Text style={styles.suggestionText}>{item.description}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Crop Type</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editingFarm.cropType}
+                  onChangeText={(text) => setEditingFarm(prev => ({ ...prev, cropType: text }))}
+                  placeholder="e.g., Maize, Wheat"
+                  placeholderTextColor="#9B9B9B"
+                  editable={!loading}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Soil Type</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editingFarm.soilType}
+                  onChangeText={(text) => setEditingFarm(prev => ({ ...prev, soilType: text }))}
+                  placeholder="e.g., Loamy, Sandy"
+                  placeholderTextColor="#9B9B9B"
+                  editable={!loading}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Irrigation System</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editingFarm.irrigation}
+                  onChangeText={(text) => setEditingFarm(prev => ({ ...prev, irrigation: text }))}
+                  placeholder="e.g., Drip, Sprinkler"
+                  placeholderTextColor="#9B9B9B"
+                  editable={!loading}
+                />
+              </View>
+
+              <View style={styles.buttonRow}>
                 <TouchableOpacity 
-                  style={styles.addSmallButton}
-                  onPress={handleAddFarm}
+                  style={[styles.button, styles.cancelButton, loading && styles.buttonDisabled]} 
+                  onPress={handleCancelEdit}
+                  disabled={loading}
                 >
-                  <Ionicons name="add" size={20} color="#47C14B" />
-                  <Text style={styles.addButtonText}>Add Farm</Text>
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={[styles.button, styles.saveButton, loading && styles.buttonDisabled]} 
+                  onPress={handleSaveFarm}
+                  disabled={loading}
+                >
+                  <Text style={styles.saveButtonText}>
+                    {loading ? 'Saving...' : isOnline ? 'Save Farm' : 'Save Locally'}
+                  </Text>
                 </TouchableOpacity>
               </View>
-              
-              {farms.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <Ionicons name="business-outline" size={64} color="#E0E0E0" />
-                  <Text style={styles.emptyTitle}>No Farms Added</Text>
-                  <Text style={styles.emptyText}>
-                    Add your first farm to get started with farm management
-                  </Text>
-                  <TouchableOpacity 
-                    style={styles.emptyButton}
-                    onPress={handleAddFarm}
-                  >
-                    <Text style={styles.emptyButtonText}>Add First Farm</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                farms.map((farm) => (
-                  <View key={farm.id} style={styles.farmCard}>
-                    <View style={styles.farmHeader}>
-                      <View style={styles.farmNameContainer}>
-                        <Ionicons name="business" size={20} color="#47C14B" />
-                        <Text style={styles.farmName}>{farm.name}</Text>
-                        {farm.isLocal && (
-                          <Ionicons name="cloud-offline" size={14} color="#FFA500" style={styles.localIndicator} />
-                        )}
-                      </View>
-                      <View style={styles.farmActions}>
-                        <TouchableOpacity 
-                          style={styles.actionButton}
-                          onPress={() => handleEditFarm(farm)}
-                        >
-                          <Ionicons name="pencil" size={18} color="#47C14B" />
-                        </TouchableOpacity>
-                        <TouchableOpacity 
-                          style={styles.actionButton}
-                          onPress={() => handleDeleteFarm(farm.id)}
-                        >
-                          <Ionicons name="trash" size={18} color="#FF6B6B" />
-                        </TouchableOpacity>
-                      </View>
+            </View>
+          ) : (
+            // Farms List View (unchanged)
+            <>
+              {/* Quick Stats Card */}
+              <View style={styles.statsCard}>
+                <LinearGradient
+                  colors={['rgba(71, 193, 75, 0.1)', 'rgba(71, 193, 75, 0.05)']}
+                  style={styles.statsGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                >
+                  <View style={styles.statsRow}>
+                    <View style={styles.statItem}>
+                      <Text style={styles.statNumber}>{totalFarms}</Text>
+                      <Text style={styles.statLabel}>Total Farms</Text>
                     </View>
-                    
-                    <View style={styles.farmDetails}>
-                      <View style={styles.detailRow}>
-                        <View style={styles.detailItem}>
-                          <Ionicons name="location" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.location || 'Not specified'}</Text>
-                        </View>
-                        <View style={styles.detailItem}>
-                          <Ionicons name="resize" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.size || 'Not specified'}</Text>
-                        </View>
-                      </View>
-                      <View style={styles.detailRow}>
-                        <View style={styles.detailItem}>
-                          <Ionicons name="leaf" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.cropType || 'Not specified'}</Text>
-                        </View>
-                        <View style={styles.detailItem}>
-                          <Ionicons name="water" size={14} color="#9B9B9B" />
-                          <Text style={styles.detailText}>{farm.irrigation || 'Not specified'}</Text>
-                        </View>
-                      </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statItem}>
+                      <Text style={styles.statNumber}>{totalHectares}</Text>
+                      <Text style={styles.statLabel}>Hectares</Text>
+                    </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statItem}>
+                      <Text style={styles.statNumber}>{cropTypes}</Text>
+                      <Text style={styles.statLabel}>Crop Types</Text>
                     </View>
                   </View>
-                ))
+                </LinearGradient>
+              </View>
+
+              {/* Sync Status Banner */}
+              {!isOnline && (
+                <View style={styles.syncBanner}>
+                  <Ionicons name="cloud-offline" size={20} color="#666" />
+                  <Text style={styles.syncBannerText}>
+                    You're offline. {pendingSync.length > 0 ? `${pendingSync.length} changes pending sync` : 'Working offline'}
+                  </Text>
+                </View>
               )}
-            </View>
-          </>
-        )}
-      </ScrollView>
-    </View>
+
+              {/* Farms List */}
+              <View style={styles.farmsSection}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Your Farms</Text>
+                  <TouchableOpacity 
+                    style={styles.addSmallButton}
+                    onPress={handleAddFarm}
+                  >
+                    <Ionicons name="add" size={20} color="#47C14B" />
+                    <Text style={styles.addButtonText}>Add Farm</Text>
+                  </TouchableOpacity>
+                </View>
+                
+                {farms.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <Ionicons name="business-outline" size={64} color="#E0E0E0" />
+                    <Text style={styles.emptyTitle}>No Farms Added</Text>
+                    <Text style={styles.emptyText}>
+                      Add your first farm to get started with farm management
+                    </Text>
+                    <TouchableOpacity 
+                      style={styles.emptyButton}
+                      onPress={handleAddFarm}
+                    >
+                      <Text style={styles.emptyButtonText}>Add First Farm</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  farms.map((farm) => (
+                    <View key={farm.id} style={styles.farmCard}>
+                      <View style={styles.farmHeader}>
+                        <View style={styles.farmNameContainer}>
+                          <Ionicons name="business" size={20} color="#47C14B" />
+                          <Text style={styles.farmName}>{farm.name}</Text>
+                          {farm.isLocal && (
+                            <Ionicons name="cloud-offline" size={14} color="#FFA500" style={styles.localIndicator} />
+                          )}
+                        </View>
+                        <View style={styles.farmActions}>
+                          <TouchableOpacity 
+                            style={styles.actionButton}
+                            onPress={() => handleEditFarm(farm)}
+                          >
+                            <Ionicons name="pencil" size={18} color="#47C14B" />
+                          </TouchableOpacity>
+                          <TouchableOpacity 
+                            style={styles.actionButton}
+                            onPress={() => handleDeleteFarm(farm.id)}
+                          >
+                            <Ionicons name="trash" size={18} color="#FF6B6B" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.farmDetails}>
+                        <View style={styles.detailRow}>
+                          <View style={styles.detailItem}>
+                            <Ionicons name="location" size={14} color="#9B9B9B" />
+                            <Text style={styles.detailText}>{farm.location || 'Not specified'}</Text>
+                          </View>
+                          <View style={styles.detailItem}>
+                            <Ionicons name="resize" size={14} color="#9B9B9B" />
+                            <Text style={styles.detailText}>{farm.size || 'Not specified'}</Text>
+                          </View>
+                        </View>
+                        <View style={styles.detailRow}>
+                          <View style={styles.detailItem}>
+                            <Ionicons name="leaf" size={14} color="#9B9B9B" />
+                            <Text style={styles.detailText}>{farm.cropType || 'Not specified'}</Text>
+                          </View>
+                          <View style={styles.detailItem}>
+                            <Ionicons name="water" size={14} color="#9B9B9B" />
+                            <Text style={styles.detailText}>{farm.irrigation || 'Not specified'}</Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+                  ))
+                )}
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </TouchableWithoutFeedback>
   );
 };
 
@@ -957,6 +1089,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
+    zIndex: 1,
   },
   editTitle: {
     fontSize: 18,
@@ -982,6 +1115,7 @@ const styles = StyleSheet.create({
   },
   inputGroup: {
     marginBottom: 16,
+    zIndex: 2,
   },
   label: {
     fontSize: 14,
@@ -997,6 +1131,49 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#FAFAFA',
     color: '#1A1A1A',
+  },
+  locationInputContainer: {
+    position: 'relative',
+  },
+  loadingIndicator: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+  },
+  suggestionsContainer: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    backgroundColor: 'white',
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    maxHeight: 200,
+    zIndex: 1000,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  suggestionsList: {
+    flex: 1,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  suggestionText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#333',
+    flex: 1,
   },
   buttonRow: {
     flexDirection: 'row',
