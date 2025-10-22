@@ -191,7 +191,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 40,
-    paddingVertical: 60,
+    marginBottom: 280,
+
   },
   emptyTitle: {
     fontSize: 20,
