@@ -1,4 +1,3 @@
-// screens/Profile/ProfileScreen.js
 import { useNavigation } from '@react-navigation/native';
 import FarmDetailsButton from './components/FarmDetailsButton';
 import React, { useState, useRef, useEffect } from 'react';
