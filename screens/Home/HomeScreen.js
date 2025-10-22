@@ -7,6 +7,7 @@ import {
   StatusBar,
   RefreshControl,
   TouchableOpacity,
+  Image,
   Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +19,7 @@ import { useDevice } from '../../context/DeviceContext';
 import DeviceCard from './components/DeviceCard';
 import QuickInsightCard from './components/QuickInsightCard';
 import WeatherWidget from './components/WeatherWidget';
+import CropMateLogo from '../../assets/Images/Logo_c.png';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -139,13 +141,7 @@ const HomeScreen = () => {
           <View style={styles.logoContainer}>
             {/* CropMate Logo Icon */}
             <View style={styles.logoIcon}>
-              <MaterialCommunityIcons name="leaf" size={20} color="#2E7D32" />
-              <MaterialCommunityIcons 
-                name="sprout-outline" 
-                size={12} 
-                color="#4CAF50" 
-                style={styles.sproutIcon}
-              />
+              <Image source={CropMateLogo} style={styles.logo}></Image>
             </View>
             
             {/* App Name with Gradient Effect */}
