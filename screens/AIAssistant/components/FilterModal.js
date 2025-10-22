@@ -81,22 +81,6 @@ const FilterModal = ({
             ))}
           </View>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Filter</Text>
-            <View style={styles.switchOption}>
-              <View style={styles.optionLeft}>
-                <Ionicons name="archive-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.optionText}>Show Archived</Text>
-              </View>
-              <Switch
-                value={filterArchived}
-                onValueChange={setFilterArchived}
-                trackColor={{ false: '#E0E0E0', true: '#47C14B' }}
-                thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
-              />
-            </View>
-          </View>
-
           <TouchableOpacity
             style={styles.applyButton}
             onPress={onClose}
@@ -168,13 +152,6 @@ const styles = StyleSheet.create({
   selectedOptionText: {
     color: '#47C14B',
     fontWeight: '500',
-  },
-  switchOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
   },
   applyButton: {
     backgroundColor: '#47C14B',
