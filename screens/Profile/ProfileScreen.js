@@ -284,7 +284,7 @@ const ProfileScreen = () => {
               icon="person-outline"
               title="Personal Information"
               description="Update your personal details"
-              onPress={() => console.log('Personal Information')}
+              onPress={() => navigation.navigate('PersonalInfo')}
             />
             
             {/* Convert Farm Details to a regular ProfileMenuItem for consistency */}
