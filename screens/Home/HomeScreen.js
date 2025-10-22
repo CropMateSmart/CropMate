@@ -323,6 +323,10 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 20,
   },
+  logo:{
+    width: '100%',
+    height: '100%'
+  },
   appNameContainer: {
     flexDirection: 'column',
   },
