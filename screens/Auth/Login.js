@@ -229,14 +229,6 @@ export default function Login({ navigation }) {
       // Clear any previous errors
       setErrors({ email: '', password: '', name: '' });
       
-      if (userData && userData.onboardingCompleted) {
-        // User has completed onboarding, go to main app
-        navigation.navigate('MainTabs');
-      } else {
-        // User needs to complete onboarding
-        navigation.navigate('FarmSetup');
-      }
-      
     } catch (error) {
       // console.error('Login error:', error);
       

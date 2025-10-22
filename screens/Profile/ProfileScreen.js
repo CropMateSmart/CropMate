@@ -183,11 +183,8 @@ const ProfileScreen = () => {
           onPress: async () => {
             try {
               await signOut(auth);
-              // Navigation will be handled by your auth flow
-              // Typically you'd navigate to Login screen
-              navigation.navigate('Login');
             } catch (error) {
-              console.error("Error signing out:", error);
+              //console.error("Error signing out:", error);
               Alert.alert("Error", "Failed to sign out. Please try again.");
             }
           }

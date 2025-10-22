@@ -305,7 +305,7 @@ const WeatherScreen = ({ navigation }) => {
                 onPress={() => handleFarmSelect(item)}
               >
                 <View style={styles.farmItemContent}>
-                  <MaterialCommunityIcons name="farm" size={24} color="#47C14B" />
+                  <MaterialCommunityIcons name="home-group" size={24} color="#47C14B" />
                   <View style={styles.farmItemInfo}>
                     <Text style={styles.farmItemName}>{item.name}</Text>
                     <Text style={styles.farmItemLocation}>{item.location}</Text>
