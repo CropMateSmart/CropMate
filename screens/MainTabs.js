@@ -19,8 +19,8 @@ import SecurityScreen from './Profile/SecurityScreen';
 import DeviceManagementScreen from './Profile/DeviceManagementScreen';
 import MyCropsScreen from './Home/MyCrops/MyCropsScreen';
 import FarmDetailsScreen from './Profile/FarmDetailsScreen';
-import SubscriptionScreen from './Profile/SubscriptionScreen';
 import EditProfileScreen from './Profile/EditProfileScreen';
+import SubscriptionScreen from './Profile/SubscriptionScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -57,9 +57,9 @@ function ProfileStackScreen() {
       <Stack.Screen name="Security" component={SecurityScreen} />
       <Stack.Screen name="DeviceManagement" component={DeviceManagementScreen} />
       <Stack.Screen name="FarmDetails" component={FarmDetailsScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       {/* Add other profile-related screens here */}
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
     </Stack.Navigator>
   );
 }
