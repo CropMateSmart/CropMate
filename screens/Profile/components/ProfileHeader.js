@@ -5,7 +5,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useDevice } from '../../../context/DeviceContext';
 import { useNavigation } from '@react-navigation/native';
 
-const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, farmerLocation }) => {
+const ProfileHeader = ({ 
+  profileImage, 
+  onImageChange, 
+  farmerName, 
+  farmerTitle, 
+  farmerLocation,
+  farmerBio,
+  farmerExperience,
+  farmerSpecialization 
+}) => {
   const { connectedDevice, connectionStatus, connectionMode } = useDevice();
   const navigation = useNavigation();
 
@@ -97,10 +106,34 @@ const ProfileHeader = ({ profileImage, onImageChange, farmerName, farmerTitle, f
         <View style={styles.userInfo}>
           <Text style={styles.userName}>{farmerName}</Text>
           <Text style={styles.userTitle}>{farmerTitle}</Text>
+          
+          {/* Display additional user information if available */}
+          {farmerBio && farmerBio !== "Tell us about your farming experience" && (
+            <Text style={styles.userBio}>{farmerBio}</Text>
+          )}
+          
           <View style={styles.locationContainer}>
             <Ionicons name="location" size={14} color="#9B9B9B" />
             <Text style={styles.locationText}>{farmerLocation}</Text>
           </View>
+          
+          {/* Display experience and specialization if available */}
+          {(farmerExperience || farmerSpecialization) && (
+            <View style={styles.expertiseContainer}>
+              {farmerExperience && (
+                <View style={styles.expertiseItem}>
+                  <Ionicons name="time" size={12} color="#47C14B" />
+                  <Text style={styles.expertiseText}>{farmerExperience}</Text>
+                </View>
+              )}
+              {farmerSpecialization && (
+                <View style={styles.expertiseItem}>
+                  <Ionicons name="leaf" size={12} color="#47C14B" />
+                  <Text style={styles.expertiseText}>{farmerSpecialization}</Text>
+                </View>
+              )}
+            </View>
+          )}
         </View>
         
         {/* Replaced stats with connection card */}
@@ -150,28 +183,62 @@ const styles = StyleSheet.create({
   userInfo: {
     alignItems: 'center',
     marginBottom: 20,
+    width: '100%',
   },
   userName: {
     fontSize: 22,
     fontWeight: '700',
     color: '#1A1A1A',
     marginBottom: 4,
+    textAlign: 'center',
   },
   userTitle: {
     fontSize: 14,
     color: '#47C14B',
     fontWeight: '500',
     marginBottom: 8,
+    textAlign: 'center',
+  },
+  userBio: {
+    fontSize: 13,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 12,
+    lineHeight: 18,
+    fontStyle: 'italic',
   },
   locationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: 8,
   },
   locationText: {
     fontSize: 13,
     color: '#9B9B9B',
     marginLeft: 4,
   },
+  expertiseContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    marginTop: 8,
+    gap: 12,
+  },
+  expertiseItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(71, 193, 75, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  expertiseText: {
+    fontSize: 11,
+    color: '#47C14B',
+    fontWeight: '500',
+    marginLeft: 4,
+  },
+  // ... rest of your styles remain exactly the same
   connectionCard: {
     width: '100%',
     backgroundColor: '#F8FAF8',

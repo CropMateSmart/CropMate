@@ -29,7 +29,7 @@ import ProfileMenuItem from './components/ProfileMenuItem';
 // Firebase imports
 import { auth } from '../../firebase';
 import { signOut } from 'firebase/auth';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { firestore } from '../../firebase';
 
 const ProfileScreen = () => {
@@ -42,11 +42,14 @@ const ProfileScreen = () => {
   const [activeSection, setActiveSection] = useState('Profile');
   const [farmCount, setFarmCount] = useState(0);
   
-  // State for profile picture and farmer details
+  // State for profile picture and farmer details - ALL from database
   const [profileImage, setProfileImage] = useState(null);
   const [farmerName, setFarmerName] = useState("");
-  const [farmerTitle, setFarmerTitle] = useState("Professional Farmer");
+  const [farmerTitle, setFarmerTitle] = useState("");
   const [farmerLocation, setFarmerLocation] = useState("");
+  const [farmerBio, setFarmerBio] = useState("");
+  const [farmerExperience, setFarmerExperience] = useState("");
+  const [farmerSpecialization, setFarmerSpecialization] = useState("");
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -80,10 +83,6 @@ const ProfileScreen = () => {
       return;
     }
 
-    // Set initial data from auth
-    setFarmerName(user.displayName || "Farmer");
-    setFarmerLocation("Loading...");
-
     // Fetch user data from Firestore
     const userRef = doc(firestore, 'users', user.uid);
     const unsubscribe = onSnapshot(userRef, (docSnap) => {
@@ -91,22 +90,29 @@ const ProfileScreen = () => {
         const data = docSnap.data();
         setUserData(data);
         
-        // Update profile information
-        if (data.displayName) {
-          setFarmerName(data.displayName);
-        }
-        if (data.location) {
-          setFarmerLocation(data.location);
-        }
-        if (data.title) {
-          setFarmerTitle(data.title);
+        // Update ALL profile information from database
+        setFarmerName(data.displayName || user.displayName || "Farmer");
+        setFarmerTitle(data.title || data.farmerTitle || "Professional Farmer");
+        setFarmerLocation(data.location || data.farmerLocation || "Set your location");
+        setFarmerBio(data.bio || data.farmerBio || "Tell us about your farming experience");
+        setFarmerExperience(data.experience || data.farmerExperience || "");
+        setFarmerSpecialization(data.specialization || data.farmerSpecialization || "");
+        
+        // Set profile image if available
+        if (data.photoURL) {
+          setProfileImage(data.photoURL);
+        } else if (user.photoURL) {
+          setProfileImage(user.photoURL);
         }
         
         setLoading(false);
       } else {
-        // User document doesn't exist, create it?
+        // User document doesn't exist, set defaults
         console.log("No user document found");
+        setFarmerName(user.displayName || "Farmer");
+        setFarmerTitle("Professional Farmer");
         setFarmerLocation("Set your location");
+        setFarmerBio("Tell us about your farming experience");
         setLoading(false);
       }
     }, (error) => {
@@ -124,7 +130,6 @@ const ProfileScreen = () => {
   const fetchFarmCount = async (userId) => {
     try {
       // This would need to be implemented based on your Firestore structure
-      // You might need to query the farms collection for this user
       // For now, I'll set a placeholder - you'll need to adjust this
       setFarmCount(1); // Default to 1, update based on actual data
     } catch (error) {
@@ -193,15 +198,19 @@ const ProfileScreen = () => {
     );
   };
 
-  // Function to handle editing farmer details
+  // Function to handle editing farmer details - Now navigates to edit screen
   const handleEditFarmerDetails = () => {
-    // For now, we'll use a simple alert
-    // In a real app, you might want to create a proper edit form
-    Alert.alert(
-      "Edit Profile",
-      "Profile editing feature coming soon!",
-      [{ text: "OK" }]
-    );
+    navigation.navigate('EditProfile', {
+      userData: {
+        displayName: farmerName,
+        title: farmerTitle,
+        location: farmerLocation,
+        bio: farmerBio,
+        experience: farmerExperience,
+        specialization: farmerSpecialization,
+        photoURL: profileImage,
+      }
+    });
   };
 
   if (loading) {
@@ -256,7 +265,7 @@ const ProfileScreen = () => {
         )}
         scrollEventThrottle={16}
       >
-        {/* Profile Header Section - Now includes device connection info */}
+        {/* Profile Header Section */}
         <View 
           onLayout={(event) => {
             const layout = event.nativeEvent.layout;
@@ -269,6 +278,9 @@ const ProfileScreen = () => {
             farmerName={farmerName}
             farmerTitle={farmerTitle}
             farmerLocation={farmerLocation}
+            farmerBio={farmerBio}
+            farmerExperience={farmerExperience}
+            farmerSpecialization={farmerSpecialization}
           />
         </View>
 
@@ -284,7 +296,7 @@ const ProfileScreen = () => {
               icon="person-outline"
               title="Personal Information"
               description="Update your personal details"
-              onPress={() => navigation.navigate('PersonalInfo')}
+              onPress={handleEditFarmerDetails} // Now goes to edit screen
             />
             
             {/* Convert Farm Details to a regular ProfileMenuItem for consistency */}
