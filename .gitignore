@@ -42,3 +42,4 @@ config.js
 /android
 .env
 s.py
+system_instruction.txt
