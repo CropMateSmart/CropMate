@@ -14,11 +14,13 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import { generateUniqueId } from '../utils/helpers';
 import { GestureHandlerRootView, PanGestureHandler } from 'react-native-gesture-handler';
 import { sendMessageToAI } from '../services/apiService';
+import { STORAGE_KEYS } from '../utils/constants';
 
 const ChatInterface = ({
   conversation,
@@ -32,12 +34,33 @@ const ChatInterface = ({
   const flatListRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   
-  // AI Loading animations
+  // Improved AI Loading animations
   const spinAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
+  const dotAnim1 = useRef(new Animated.Value(0)).current;
+  const dotAnim2 = useRef(new Animated.Value(0)).current;
+  const dotAnim3 = useRef(new Animated.Value(0)).current;
 
-  // Handle swipe-to-go-back
+  // Save conversation to AsyncStorage in real-time
+  const saveConversationToStorage = async (updatedConversation) => {
+    try {
+      const allConversations = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+      let conversations = allConversations ? JSON.parse(allConversations) : [];
+      
+      const index = conversations.findIndex(c => c.id === updatedConversation.id);
+      if (index !== -1) {
+        conversations[index] = updatedConversation;
+      } else {
+        conversations.unshift(updatedConversation);
+      }
+      
+      await AsyncStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(conversations));
+    } catch (error) {
+      // Silent fail for storage - don't disrupt user experience
+    }
+  };
+
   const handleSwipe = (event) => {
     try {
       const translationX = event?.nativeEvent?.translationX ?? 0;
@@ -50,12 +73,10 @@ const ChatInterface = ({
   };
 
   useEffect(() => {
-    // Hide bottom tabs
     navigation?.getParent()?.setOptions({
       tabBarStyle: { display: 'none' }
     });
 
-    // Fade in animation
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 300,
@@ -63,7 +84,6 @@ const ChatInterface = ({
     }).start();
 
     return () => {
-      // Show bottom tabs when leaving
       navigation?.getParent()?.setOptions({
         tabBarStyle: undefined
       });
@@ -72,36 +92,62 @@ const ChatInterface = ({
 
   useEffect(() => {
     if (isTyping) {
-      // Start spinning animation
+      // Faster spinning animation (1.5s instead of 2s)
       Animated.loop(
         Animated.timing(spinAnim, {
           toValue: 1,
-          duration: 2000,
+          duration: 1500,
           easing: Easing.linear,
           useNativeDriver: true,
         })
       ).start();
 
-      // Start pulsing animation
+      // Pulse animation
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
-            toValue: 1.2,
-            duration: 1000,
+            toValue: 1.15,
+            duration: 800,
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
           }),
           Animated.timing(pulseAnim, {
             toValue: 1,
-            duration: 1000,
+            duration: 800,
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
           }),
         ])
       ).start();
+
+      // Animated dots
+      const animateDot = (anim, delay) => {
+        Animated.loop(
+          Animated.sequence([
+            Animated.delay(delay),
+            Animated.timing(anim, {
+              toValue: 1,
+              duration: 400,
+              useNativeDriver: true,
+            }),
+            Animated.timing(anim, {
+              toValue: 0,
+              duration: 400,
+              useNativeDriver: true,
+            }),
+          ])
+        ).start();
+      };
+
+      animateDot(dotAnim1, 0);
+      animateDot(dotAnim2, 200);
+      animateDot(dotAnim3, 400);
     } else {
       spinAnim.stopAnimation();
       pulseAnim.stopAnimation();
+      dotAnim1.stopAnimation();
+      dotAnim2.stopAnimation();
+      dotAnim3.stopAnimation();
       spinAnim.setValue(0);
       pulseAnim.setValue(1);
     }
@@ -118,17 +164,21 @@ const ChatInterface = ({
     const updatedMessages = [...messages, newMessage];
     setMessages(updatedMessages);
     
-    // Update conversation title if it's the first message
+    // Update conversation title if first message
     let updatedTitle = conversation.title;
-    if (messages.length === 0 && content.type === 'text' && content.text) {
-      updatedTitle = content.text.slice(0, 50) + (content.text.length > 50 ? '...' : '');
-    } else if (messages.length === 0 && content.type === 'image') {
-      updatedTitle = '📷 Image conversation';
-    } else if (messages.length === 0 && content.type === 'audio') {
-      updatedTitle = '🎤 Audio conversation';
+    if (messages.length === 0) {
+      if (content.type === 'text' && content.text) {
+        updatedTitle = content.text.slice(0, 50) + (content.text.length > 50 ? '...' : '');
+      } else if (content.type === 'image') {
+        updatedTitle = '📷 Image conversation';
+      } else if (content.type === 'audio') {
+        updatedTitle = '🎤 Audio conversation';
+      } else if (content.type === 'multimodal') {
+        updatedTitle = '🎭 Multimodal conversation';
+      }
     }
 
-    // Save conversation with user message
+    // Save with user message immediately
     const updatedConversation = {
       ...conversation,
       title: updatedTitle,
@@ -137,8 +187,9 @@ const ChatInterface = ({
     };
     
     await onUpdateConversation(updatedConversation);
+    await saveConversationToStorage(updatedConversation);
 
-    // Get AI response from backend
+    // Get AI response
     await getAIResponse(content, updatedMessages);
     
     // Scroll to bottom
@@ -151,11 +202,11 @@ const ChatInterface = ({
     setIsTyping(true);
     
     try {
-      // Send to Flask backend
+      // Send to Flask backend - response comes immediately when ready
       const response = await sendMessageToAI(userMessage, conversation.id);
 
       if (response.success && response.data) {
-        // Create AI message with bounce animation
+        // Reset bounce animation
         bounceAnim.setValue(0);
         
         const aiResponse = {
@@ -163,7 +214,8 @@ const ChatInterface = ({
           type: 'text',
           text: response.data.response,
           timestamp: new Date().toISOString(),
-          sender: 'ai'
+          sender: 'ai',
+          processingTime: response.data.processing_time
         };
 
         const updatedMessages = [...currentMessages, aiResponse];
@@ -174,11 +226,11 @@ const ChatInterface = ({
         Animated.spring(bounceAnim, {
           toValue: 1,
           useNativeDriver: true,
-          tension: 50,
-          friction: 5,
+          tension: 60,
+          friction: 6,
         }).start();
 
-        // Save conversation with AI response
+        // Save immediately with AI response
         const updatedConversation = {
           ...conversation,
           messages: updatedMessages,
@@ -186,17 +238,18 @@ const ChatInterface = ({
         };
         
         await onUpdateConversation(updatedConversation);
+        await saveConversationToStorage(updatedConversation);
 
         // Scroll to bottom immediately
         setTimeout(() => {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 50);
       } else {
-        // Handle error response
+        // Handle error with user-friendly message from backend
         const errorMessage = {
           id: generateUniqueId(),
           type: 'text',
-          text: response.message || 'Sorry, I encountered an error. Please try again.',
+          text: response.message || 'Sorry, I encountered an issue. Please try again.',
           timestamp: new Date().toISOString(),
           sender: 'ai',
           isError: true
@@ -206,23 +259,25 @@ const ChatInterface = ({
         setMessages(updatedMessages);
         setIsTyping(false);
 
-        await onUpdateConversation({
+        const updatedConversation = {
           ...conversation,
           messages: updatedMessages,
           lastModified: new Date().toISOString()
-        });
+        };
+
+        await onUpdateConversation(updatedConversation);
+        await saveConversationToStorage(updatedConversation);
 
         setTimeout(() => {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 50);
       }
     } catch (error) {
-      // console.error('Error getting AI response:', error);
-      
+      // This should rarely happen as apiService handles errors
       const errorMessage = {
         id: generateUniqueId(),
         type: 'text',
-        text: 'Sorry, I could not process your request. Please check your connection and try again.',
+        text: 'Unable to connect to the AI service. Please check your internet connection and try again.',
         timestamp: new Date().toISOString(),
         sender: 'ai',
         isError: true
@@ -232,11 +287,14 @@ const ChatInterface = ({
       setMessages(updatedMessages);
       setIsTyping(false);
 
-      await onUpdateConversation({
+      const updatedConversation = {
         ...conversation,
         messages: updatedMessages,
         lastModified: new Date().toISOString()
-      });
+      };
+
+      await onUpdateConversation(updatedConversation);
+      await saveConversationToStorage(updatedConversation);
 
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
@@ -273,8 +331,8 @@ const ChatInterface = ({
 
     return (
       <View style={styles.typingContainer}>
-        <View style={styles.loaderContent}>
-          {/* Spinning outer circles */}
+        <View style={styles.typingContent}>
+          {/* Spinning loader */}
           <Animated.View style={[
             styles.spinnerOuter,
             { transform: [{ rotate: spin }] }
@@ -291,12 +349,19 @@ const ChatInterface = ({
           ]}>
             <MaterialCommunityIcons 
               name="robot-happy-outline" 
-              size={24} 
+              size={20} 
               color="#47C14B" 
             />
           </Animated.View>
         </View>
-        <Text style={styles.typingText}>AI is thinking...</Text>
+
+        {/* Horizontal typing text with animated dots */}
+        <View style={styles.typingTextContainer}>
+          <Text style={styles.typingText}>AI is typing</Text>
+          <Animated.Text style={[styles.dot, { opacity: dotAnim1 }]}>.</Animated.Text>
+          <Animated.Text style={[styles.dot, { opacity: dotAnim2 }]}>.</Animated.Text>
+          <Animated.Text style={[styles.dot, { opacity: dotAnim3 }]}>.</Animated.Text>
+        </View>
       </View>
     );
   };
@@ -530,29 +595,31 @@ const ChatInterface = ({
      fontWeight: '500',
    },
    typingContainer: {
-     paddingHorizontal: 16,
-     paddingVertical: 16,
-     alignItems: 'flex-start',
+     flexDirection: 'row',
+     alignItems: 'center',
+     paddingHorizontal: 8,
+     paddingVertical: 12,
+     marginLeft: 8,
    },
-   loaderContent: {
-     width: 70,
-     height: 70,
+   typingContent: {
+     width: 50,
+     height: 50,
      alignItems: 'center',
      justifyContent: 'center',
-     marginBottom: 8,
+     marginRight: 12,
    },
    spinnerOuter: {
      position: 'absolute',
-     width: 70,
-     height: 70,
+     width: 50,
+     height: 50,
      alignItems: 'center',
      justifyContent: 'center',
    },
    spinnerSegment1: {
      position: 'absolute',
-     width: 70,
-     height: 70,
-     borderRadius: 35,
+     width: 50,
+     height: 50,
+     borderRadius: 25,
      borderWidth: 3,
      borderColor: 'transparent',
      borderTopColor: '#47C14B',
@@ -560,9 +627,9 @@ const ChatInterface = ({
    },
    spinnerSegment2: {
      position: 'absolute',
-     width: 50,
-     height: 50,
-     borderRadius: 25,
+     width: 36,
+     height: 36,
+     borderRadius: 18,
      borderWidth: 2.5,
      borderColor: 'transparent',
      borderBottomColor: '#7ED957',
@@ -570,9 +637,9 @@ const ChatInterface = ({
    },
    spinnerSegment3: {
      position: 'absolute',
-     width: 30,
-     height: 30,
-     borderRadius: 15,
+     width: 22,
+     height: 22,
+     borderRadius: 11,
      borderWidth: 2,
      borderColor: 'transparent',
      borderTopColor: '#A8E890',
@@ -582,11 +649,20 @@ const ChatInterface = ({
      justifyContent: 'center',
      zIndex: 10,
    },
+   typingTextContainer: {
+     flexDirection: 'row',
+     alignItems: 'center',
+   },
    typingText: {
-     fontSize: 13,
+     fontSize: 14,
      color: '#47C14B',
-     fontWeight: '500',
-     marginLeft: 4,
+     fontWeight: '600',
+   },
+   dot: {
+     fontSize: 18,
+     color: '#47C14B',
+     fontWeight: 'bold',
+     marginLeft: 1,
    },
  });
 

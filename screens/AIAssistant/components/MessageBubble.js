@@ -24,9 +24,7 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
   const isUser = message.sender === 'user';
 
   useEffect(() => {
-    // Use bounce animation if provided (for AI messages), otherwise use scale
     if (bounceAnim) {
-      // Already animated from parent, just show it
       return;
     } else {
       Animated.spring(scaleAnim, {
@@ -130,7 +128,6 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
     }
   };
 
-  // Use bounceAnim if provided, otherwise use scaleAnim
   const animationStyle = bounceAnim 
     ? { transform: [{ scale: bounceAnim }] }
     : { transform: [{ scale: scaleAnim }] };
@@ -158,7 +155,6 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
         {renderMessage()}
       </Animated.View>
 
-      {/* Image Modal */}
       {/* Image Modal */}
       <Modal
         visible={imageModalVisible}
@@ -201,7 +197,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   avatarContainer: {
-    marginRight: 8,
+    marginRight: 6,
     marginTop: 4,
   },
   aiAvatar: {
@@ -263,9 +259,11 @@ const styles = StyleSheet.create({
   },
   userText: {
     color: '#FFFFFF',
+    textAlign: 'left',
   },
   aiText: {
     color: '#2E2E2E',
+    textAlign: 'justify',
   },
   errorText: {
     color: '#D32F2F',

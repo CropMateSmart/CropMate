@@ -1,4 +1,5 @@
 // screens/AIAssistant/utils/constants.js
+
 export const STORAGE_KEYS = {
   CONVERSATIONS: '@smart_chat_conversations',
   USER_PREFERENCES: '@smart_chat_preferences',
@@ -9,6 +10,7 @@ export const MESSAGE_TYPES = {
   TEXT: 'text',
   IMAGE: 'image',
   AUDIO: 'audio',
+  MULTIMODAL: 'multimodal',
 };
 
 export const SORT_OPTIONS = {

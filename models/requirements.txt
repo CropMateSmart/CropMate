@@ -1,7 +1,6 @@
 flask
 flask-cors
-google-generativeai
-pymupdf
 pillow
+google-generativeai
 python-dotenv
 scipy

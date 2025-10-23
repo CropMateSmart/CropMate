@@ -48,7 +48,6 @@ const ChatInput = ({ onSendMessage, disabled }) => {
       text: inputText.trim(),
     };
 
-    // Determine message type and build payload
     if (recordingUri && selectedImages.length > 0) {
       type = 'multimodal';
       payload.audioUri = recordingUri;
@@ -71,6 +70,12 @@ const ChatInput = ({ onSendMessage, disabled }) => {
 
     setIsSending(true);
     
+    // Build message content before clearing
+    const messageContent = buildMessagePayload();
+    
+    // Clear input IMMEDIATELY
+    resetInputState();
+    
     try {
       // Animate send button
       Animated.sequence([
@@ -86,14 +91,9 @@ const ChatInput = ({ onSendMessage, disabled }) => {
         }),
       ]).start();
 
-      const messageContent = buildMessagePayload();
       await onSendMessage(messageContent);
-
-      // Reset input state
-      resetInputState();
       
     } catch (error) {
-      console.error('Error sending message:', error);
       Alert.alert('Error', 'Failed to send message. Please try again.');
     } finally {
       setIsSending(false);
@@ -118,10 +118,12 @@ const ChatInput = ({ onSendMessage, disabled }) => {
       const audioMessage = {
         type: 'audio',
         audioUri: uri,
-        text: '', // Optional: you could add transcribed text here
+        text: '',
       };
-      onSendMessage(audioMessage);
+      
+      // Clear and send immediately
       setRecordingUri(null);
+      onSendMessage(audioMessage);
     }
   };
 
@@ -269,7 +271,7 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             accessibilityLabel="Message input"
           />
 
-          {/* Audio/Send Button */}
+          {/* Send Button */}
           {!isRecording && (
             <Animated.View style={{ transform: [{ scale: sendButtonScale }] }}>
               <TouchableOpacity
@@ -291,7 +293,7 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             </Animated.View>
           )}
 
-          {/* Audio Button (only show when no content and not recording) */}
+          {/* Audio Button */}
           {!isRecording && !inputText.trim() && selectedImages.length === 0 && !recordingUri && (
             <TouchableOpacity
               style={styles.audioButton}
