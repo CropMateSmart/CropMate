@@ -10,7 +10,9 @@ import {
   FlatList,
   Alert,
   RefreshControl,
-  Dimensions
+  Dimensions,
+  Modal,
+  Button
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,11 +25,11 @@ import ViewToggle from './components/ViewToggle';
 import CropCard from './components/CropCard';
 import AddCropModal from './components/AddCropModal';
 import CropStats from './components/CropStats';
-import CropSummaryModal from './components/CropSummaryModal'; // Add this import
+import CropSummaryModal from './components/CropSummaryModal';
 
 // Hooks & Utils
 import { useCrops } from './hooks/useCrops';
-import { FILTER_OPTIONS, SORT_OPTIONS, HEALTH_STATUS } from './utils/constants';
+import { FILTER_OPTIONS, SORT_OPTIONS, HEALTH_STATUS, GROWTH_STAGES } from './utils/constants';
 import { sampleCrops } from './data/sampleData';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -42,8 +44,8 @@ const MyCropsScreen = ({ navigation }) => {
   const [viewMode, setViewMode] = useState('list');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCrop, setEditingCrop] = useState(null);
-  const [selectedCrop, setSelectedCrop] = useState(null); // Add this state
-  const [showSummaryModal, setShowSummaryModal] = useState(false); // Add this state
+  const [selectedCrop, setSelectedCrop] = useState(null);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Hooks
   const { crops, loading, addCrop, updateCrop, deleteCrop, getCropStats, refreshCrops } = useCrops();
@@ -65,12 +67,12 @@ const MyCropsScreen = ({ navigation }) => {
                            crop.variety.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            crop.location.toLowerCase().includes(searchQuery.toLowerCase());
       
-      // Type filter
+      // Type filter - FIXED VERSION
       const matchesFilter = activeFilter === FILTER_OPTIONS.ALL ? true :
                            activeFilter === FILTER_OPTIONS.NEEDS_CARE ? 
-                           (crop.health === HEALTH_STATUS.FAIR.label || crop.health === HEALTH_STATUS.POOR.label) :
+                           (crop.health === 'Fair' || crop.health === 'Poor' || crop.health === 'Needs Attention' || crop.health === 'Critical') :
                            activeFilter === FILTER_OPTIONS.READY_HARVEST ?
-                           crop.growthStage === 'Harvesting' :
+                           crop.growthStage === GROWTH_STAGES.HARVESTING :
                            crop.type === activeFilter;
 
       return matchesSearch && matchesFilter;
@@ -85,10 +87,12 @@ const MyCropsScreen = ({ navigation }) => {
           return new Date(a.expectedHarvestDate) - new Date(b.expectedHarvestDate);
         case SORT_OPTIONS.HEALTH:
           const healthOrder = { 
-            [HEALTH_STATUS.EXCELLENT.label]: 0, 
-            [HEALTH_STATUS.GOOD.label]: 1, 
-            [HEALTH_STATUS.FAIR.label]: 2, 
-            [HEALTH_STATUS.POOR.label]: 3 
+            'Excellent': 0, 
+            'Good': 1, 
+            'Fair': 2, 
+            'Poor': 3,
+            'Needs Attention': 2,
+            'Critical': 3
           };
           return healthOrder[a.health] - healthOrder[b.health];
         default:
@@ -143,8 +147,9 @@ const MyCropsScreen = ({ navigation }) => {
     setShowAddModal(true);
   };
 
-  // Add this new handler for crop summary
+  // FIXED: Crop press handler
   const handleCropPress = (crop) => {
+    console.log('Opening summary for:', crop.name);
     setSelectedCrop(crop);
     setShowSummaryModal(true);
   };
@@ -173,14 +178,14 @@ const MyCropsScreen = ({ navigation }) => {
             viewMode="grid"
             onEdit={handleEditPress}
             onDelete={handleDeleteCrop}
-            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+            onPress={() => handleCropPress(item)}
           />
         )}
         keyExtractor={item => item.id}
         numColumns={2}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
-        key="grid" // Add key to force re-render when view mode changes
+        key="grid"
       />
     </View>
   );
@@ -195,13 +200,13 @@ const MyCropsScreen = ({ navigation }) => {
             viewMode="list"
             onEdit={handleEditPress}
             onDelete={handleDeleteCrop}
-            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+            onPress={() => handleCropPress(item)}
           />
         )}
         keyExtractor={item => item.id}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
-        key="list" // Add key to force re-render when view mode changes
+        key="list"
       />
     </View>
   );
@@ -322,7 +327,7 @@ const MyCropsScreen = ({ navigation }) => {
         editCrop={editingCrop}
       />
 
-      {/* Crop Summary Modal */}
+      {/* Crop Summary Modal - FIXED */}
       <CropSummaryModal
         visible={showSummaryModal}
         crop={selectedCrop}
@@ -390,20 +395,20 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8, // Reduced from 12 to 8
+    gap: 8,
   },
   addButton: {
-    width: 40, // Reduced from 44
-    height: 40, // Reduced from 44
+    width: 40,
+    height: 40,
     borderRadius: 20,
     backgroundColor: '#4CAF50',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 2 }, // Reduced from 4
-    shadowOpacity: 0.2, // Reduced from 0.3
-    shadowRadius: 4, // Reduced from 8
-    elevation: 2, // Reduced from 4
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   scrollView: {
     flex: 1,

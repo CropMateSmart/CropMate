@@ -1,5 +1,5 @@
 // screens/MyCrops/components/AddCropModal.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react'; // Added useEffect
 import {
   View,
   Text,
@@ -43,28 +43,91 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   const [showAreaDropdown, setShowAreaDropdown] = useState(false);
   
   const [formData, setFormData] = useState({
-    name: editCrop?.name || '',
-    type: editCrop?.type || CROP_TYPES.VEGETABLE,
-    variety: editCrop?.variety || '',
-    plantedDate: editCrop?.plantedDate || new Date().toISOString().split('T')[0],
-    expectedHarvestDate: editCrop?.expectedHarvestDate || '',
-    growthStage: editCrop?.growthStage || GROWTH_STAGES.SEEDLING,
-    health: editCrop?.health || HEALTH_STATUS.GOOD.label,
-    location: editCrop?.location || '',
-    area: editCrop?.area || '',
-    soilType: editCrop?.soilType || SOIL_TYPES.LOAMY,
-    notes: editCrop?.notes || '',
-    image: editCrop?.image || '🌱'
+    name: '',
+    type: CROP_TYPES.VEGETABLE,
+    variety: '',
+    plantedDate: new Date().toISOString().split('T')[0],
+    expectedHarvestDate: '',
+    growthStage: GROWTH_STAGES.SEEDLING,
+    health: HEALTH_STATUS.GOOD.label,
+    location: '',
+    area: '',
+    soilType: SOIL_TYPES.LOAMY,
+    notes: '',
+    image: '🌱'
   });
 
   const [errors, setErrors] = useState({});
 
+  // Debug the editCrop prop
+  useEffect(() => {
+    console.log('🔵 AddCropModal - editCrop received:', editCrop);
+    console.log('🔵 AddCropModal - isEditing:', isEditing);
+    
+    if (isEditing && editCrop) {
+      console.log('🔵 AddCropModal - editCrop properties:', Object.keys(editCrop));
+      console.log('🔵 AddCropModal - editCrop values:', {
+        name: editCrop.name,
+        variety: editCrop.variety,
+        type: editCrop.type,
+        location: editCrop.location,
+        area: editCrop.area,
+        soilType: editCrop.soilType,
+        plantedDate: editCrop.plantedDate,
+        expectedHarvestDate: editCrop.expectedHarvestDate,
+        growthStage: editCrop.growthStage,
+        health: editCrop.health,
+        notes: editCrop.notes,
+        image: editCrop.image
+      });
+    }
+  }, [editCrop, isEditing]);
+
+  // Initialize form data when editCrop changes
+  useEffect(() => {
+    if (isEditing && editCrop) {
+      setFormData({
+        name: editCrop.name || '',
+        type: editCrop.type || CROP_TYPES.VEGETABLE,
+        variety: editCrop.variety || '',
+        plantedDate: editCrop.plantedDate || new Date().toISOString().split('T')[0],
+        expectedHarvestDate: editCrop.expectedHarvestDate || '',
+        growthStage: editCrop.growthStage || GROWTH_STAGES.SEEDLING,
+        health: editCrop.health || HEALTH_STATUS.GOOD.label,
+        location: editCrop.location || '',
+        area: editCrop.area || '',
+        soilType: editCrop.soilType || SOIL_TYPES.LOAMY,
+        notes: editCrop.notes || '',
+        image: editCrop.image || '🌱'
+      });
+    } else {
+      // Reset form for new crop
+      setFormData({
+        name: '',
+        type: CROP_TYPES.VEGETABLE,
+        variety: '',
+        plantedDate: new Date().toISOString().split('T')[0],
+        expectedHarvestDate: '',
+        growthStage: GROWTH_STAGES.SEEDLING,
+        health: HEALTH_STATUS.GOOD.label,
+        location: '',
+        area: '',
+        soilType: SOIL_TYPES.LOAMY,
+        notes: '',
+        image: '🌱'
+      });
+    }
+  }, [editCrop, isEditing]);
+
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.name.trim()) newErrors.name = 'Crop name is required';
-    if (!formData.location.trim()) newErrors.location = 'Location is required';
-    if (!formData.area.trim()) newErrors.area = 'Area is required';
+    // Only validate required fields when adding new crop
+    if (!isEditing) {
+      if (!formData.name.trim()) newErrors.name = 'Crop name is required';
+      if (!formData.location.trim()) newErrors.location = 'Location is required';
+      if (!formData.area.trim()) newErrors.area = 'Area is required';
+    }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -73,6 +136,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   const handleSave = () => {
     if (!validateForm()) return;
     
+    console.log('🟢 Saving crop data:', formData);
     onSave(formData);
     handleClose();
   };
@@ -101,6 +165,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   };
 
   const updateField = (field, value) => {
+    console.log(`🟡 Updating field ${field}:`, value);
     setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
@@ -137,17 +202,22 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   };
 
   const formatDisplayDate = (dateString) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+    if (!dateString) return 'Not set';
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    } catch (error) {
+      console.log('Date formatting error:', error);
+      return 'Invalid date';
+    }
   };
 
   const CropEmojiPicker = () => {
-    const emojis = ['🌱', '🌽', '🍅', '🥬', '🥕', '🍓', '🫑', '🥦', '🍆', '🌶️'];
+    const emojis = ['🌱', '🌽', '🍅', '🥬', '🥕', '🍓', '🥦',];
     
     return (
       <View style={styles.emojiSection}>
@@ -359,6 +429,61 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     );
   };
 
+  // Render crop information display for edit mode
+  const CropInfoDisplay = () => {
+    if (!isEditing) return null;
+
+    console.log('🔵 CropInfoDisplay - formData:', formData);
+
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Crop Information</Text>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Crop Name:</Text>
+          <Text style={styles.infoValue}>{formData.name || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Variety:</Text>
+          <Text style={styles.infoValue}>{formData.variety || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Type:</Text>
+          <Text style={styles.infoValue}>{formData.type || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Location:</Text>
+          <Text style={styles.infoValue}>{formData.location || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Area:</Text>
+          <Text style={styles.infoValue}>{formData.area || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Soil Type:</Text>
+          <Text style={styles.infoValue}>{formData.soilType || 'Not specified'}</Text>
+        </View>
+        
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>Planted Date:</Text>
+          <Text style={styles.infoValue}>{formatDisplayDate(formData.plantedDate)}</Text>
+        </View>
+        
+        {formData.expectedHarvestDate && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Expected Harvest:</Text>
+            <Text style={styles.infoValue}>{formatDisplayDate(formData.expectedHarvestDate)}</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   return (
     <Modal
       visible={visible}
@@ -373,141 +498,186 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
             <Ionicons name="close" size={24} color="#2E2E2E" />
           </TouchableOpacity>
           <Text style={styles.modalTitle}>
-            {isEditing ? 'Edit Crop' : 'Add New Crop'}
+            {isEditing ? 'Update Crop' : 'Add New Crop'}
           </Text>
           <TouchableOpacity onPress={handleSave} style={styles.saveButton}>
-            <Text style={styles.saveButtonText}>Save</Text>
+            <Text style={styles.saveButtonText}>{isEditing ? 'Update' : 'Save'}</Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Basic Information */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Basic Information</Text>
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Crop Name *</Text>
-              <TextInput
-                style={[styles.input, errors.name && styles.inputError]}
-                value={formData.name}
-                onChangeText={(text) => updateField('name', text)}
-                placeholder="e.g., Tomatoes, Corn, Lettuce"
-              />
-              {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
-            </View>
+          
+          {isEditing ? (
+            // EDIT MODE - Only show editable fields
+            <>
+              {/* Display current crop information (read-only) */}
+              <CropInfoDisplay />
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Variety</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.variety}
-                onChangeText={(text) => updateField('variety', text)}
-                placeholder="e.g., Cherry, Sweet Corn, Romaine"
-              />
-            </View>
-          </View>
+              {/* Editable fields for edit mode */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Update Crop Status</Text>
+                
+                <PickerSection
+                  label="Growth Stage"
+                  value={formData.growthStage}
+                  options={Object.values(GROWTH_STAGES)}
+                  onValueChange={(value) => updateField('growthStage', value)}
+                />
 
-          {/* Emoji Picker */}
-          <CropEmojiPicker />
+                <PickerSection
+                  label="Health Status"
+                  value={formData.health}
+                  options={Object.values(HEALTH_STATUS).map(status => status.label)}
+                  onValueChange={(value) => updateField('health', value)}
+                />
+              </View>
 
-          {/* Type & Growth */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Type & Growth</Text>
-            
-            <PickerSection
-              label="Crop Type"
-              value={formData.type}
-              options={Object.values(CROP_TYPES)}
-              onValueChange={(value) => updateField('type', value)}
-            />
+              {/* Notes Section */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Additional Notes</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={formData.notes}
+                  onChangeText={(text) => updateField('notes', text)}
+                  placeholder="Update notes about this crop..."
+                  multiline
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                />
+              </View>
+            </>
+          ) : (
+            // ADD MODE - Show all fields
+            <>
+              {/* Basic Information */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Basic Information</Text>
+                
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Crop Name *</Text>
+                  <TextInput
+                    style={[styles.input, errors.name && styles.inputError]}
+                    value={formData.name}
+                    onChangeText={(text) => updateField('name', text)}
+                    placeholder="e.g., Tomatoes, Corn, Lettuce"
+                  />
+                  {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
+                </View>
 
-            <PickerSection
-              label="Growth Stage"
-              value={formData.growthStage}
-              options={Object.values(GROWTH_STAGES)}
-              onValueChange={(value) => updateField('growthStage', value)}
-            />
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Variety</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={formData.variety}
+                    onChangeText={(text) => updateField('variety', text)}
+                    placeholder="e.g., Cherry, Sweet Corn, Romaine"
+                  />
+                </View>
+              </View>
 
-            <PickerSection
-              label="Health Status"
-              value={formData.health}
-              options={Object.values(HEALTH_STATUS).map(status => status.label)}
-              onValueChange={(value) => updateField('health', value)}
-            />
-          </View>
+              {/* Emoji Picker */}
+              <CropEmojiPicker />
 
-          {/* Location & Soil */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Location & Soil</Text>
-            
-            {/* Location Dropdown */}
-            <DropdownField
-              label="Farm Location *"
-              value={formData.location}
-              onPress={() => setShowLocationDropdown(true)}
-              placeholder="Select farm location"
-              showDropdown={showLocationDropdown}
-              onCloseDropdown={() => setShowLocationDropdown(false)}
-            />
-            {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
+              {/* Type & Growth */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Type & Growth</Text>
+                
+                <PickerSection
+                  label="Crop Type"
+                  value={formData.type}
+                  options={Object.values(CROP_TYPES)}
+                  onValueChange={(value) => updateField('type', value)}
+                />
 
-            {/* Area Dropdown */}
-            <DropdownField
-              label="Field/Area *"
-              value={formData.area}
-              onPress={() => {
-                if (!formData.location) {
-                  Alert.alert('Select Location', 'Please select a farm location first');
-                  return;
-                }
-                setShowAreaDropdown(true);
-              }}
-              placeholder={formData.location ? "Select area" : "Select location first"}
-              showDropdown={showAreaDropdown}
-              onCloseDropdown={() => setShowAreaDropdown(false)}
-            />
-            {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
+                <PickerSection
+                  label="Growth Stage"
+                  value={formData.growthStage}
+                  options={Object.values(GROWTH_STAGES)}
+                  onValueChange={(value) => updateField('growthStage', value)}
+                />
 
-            <PickerSection
-              label="Soil Type"
-              value={formData.soilType}
-              options={Object.values(SOIL_TYPES)}
-              onValueChange={(value) => updateField('soilType', value)}
-            />
-          </View>
+                <PickerSection
+                  label="Health Status"
+                  value={formData.health}
+                  options={Object.values(HEALTH_STATUS).map(status => status.label)}
+                  onValueChange={(value) => updateField('health', value)}
+                />
+              </View>
 
-          {/* Dates */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Dates</Text>
-            
-            <DatePickerField
-              label="Planted Date"
-              value={formData.plantedDate}
-              onPress={() => setShowPlantedDatePicker(true)}
-              placeholder="Select planted date"
-            />
+              {/* Location & Soil */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Location & Soil</Text>
+                
+                {/* Location Dropdown */}
+                <DropdownField
+                  label="Farm Location *"
+                  value={formData.location}
+                  onPress={() => setShowLocationDropdown(true)}
+                  placeholder="Select farm location"
+                  showDropdown={showLocationDropdown}
+                  onCloseDropdown={() => setShowLocationDropdown(false)}
+                />
+                {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
 
-            <DatePickerField
-              label="Expected Harvest Date"
-              value={formData.expectedHarvestDate}
-              onPress={() => setShowHarvestDatePicker(true)}
-              placeholder="Select expected harvest date"
-            />
-          </View>
+                {/* Area Dropdown */}
+                <DropdownField
+                  label="Field/Area *"
+                  value={formData.area}
+                  onPress={() => {
+                    if (!formData.location) {
+                      Alert.alert('Select Location', 'Please select a farm location first');
+                      return;
+                    }
+                    setShowAreaDropdown(true);
+                  }}
+                  placeholder={formData.location ? "Select area" : "Select location first"}
+                  showDropdown={showAreaDropdown}
+                  onCloseDropdown={() => setShowAreaDropdown(false)}
+                />
+                {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
 
-          {/* Notes */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Additional Notes</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={formData.notes}
-              onChangeText={(text) => updateField('notes', text)}
-              placeholder="Any additional notes about this crop..."
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-            />
-          </View>
+                <PickerSection
+                  label="Soil Type"
+                  value={formData.soilType}
+                  options={Object.values(SOIL_TYPES)}
+                  onValueChange={(value) => updateField('soilType', value)}
+                />
+              </View>
+
+              {/* Dates */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Dates</Text>
+                
+                <DatePickerField
+                  label="Planted Date"
+                  value={formData.plantedDate}
+                  onPress={() => setShowPlantedDatePicker(true)}
+                  placeholder="Select planted date"
+                />
+
+                <DatePickerField
+                  label="Expected Harvest Date"
+                  value={formData.expectedHarvestDate}
+                  onPress={() => setShowHarvestDatePicker(true)}
+                  placeholder="Select expected harvest date"
+                />
+              </View>
+
+              {/* Notes */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Additional Notes</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={formData.notes}
+                  onChangeText={(text) => updateField('notes', text)}
+                  placeholder="Any additional notes about this crop..."
+                  multiline
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                />
+              </View>
+            </>
+          )}
 
           {/* Bottom Spacing */}
           <View style={{ height: 100 }} />
@@ -637,6 +807,28 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 100,
+  },
+  // Info display styles for edit mode
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  infoLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#7B7B7B',
+    flex: 1,
+  },
+  infoValue: {
+    fontSize: 14,
+    color: '#2E2E2E',
+    fontWeight: '400',
+    flex: 1,
+    textAlign: 'right',
   },
   // Dropdown Styles
   dropdownInput: {
