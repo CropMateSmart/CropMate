@@ -23,6 +23,7 @@ import EditProfileScreen from './Profile/EditProfileScreen';
 import SubscriptionScreen from './Profile/SubscriptionScreen';
 import HelpCenterScreen from './Profile/HelpCenterScreen';
 import ContactSupportScreen from './Profile/ContactSupportScreen';
+import TermsPrivacyScreen from './Profile/TermsPrivacyScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -63,6 +64,7 @@ function ProfileStackScreen() {
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
       <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+      <Stack.Screen name="TermsPrivacy" component={TermsPrivacyScreen} />
       
       {/* Add other profile-related screens here */}
     </Stack.Navigator>

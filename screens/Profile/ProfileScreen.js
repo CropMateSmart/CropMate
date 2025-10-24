@@ -403,7 +403,7 @@ const ProfileScreen = () => {
               icon="document-text"
               title="Terms & Privacy"
               description="View our policies"
-              onPress={() => console.log('Terms & Privacy')}
+              onPress={() => navigation.navigate('TermsPrivacy')}
             />
           </ProfileSection>
         </View>
