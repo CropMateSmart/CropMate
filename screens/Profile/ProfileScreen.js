@@ -32,9 +32,17 @@ import { signOut } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { firestore } from '../../firebase';
 
+// ADD THIS IMPORT
+import { useTranslation } from 'react-i18next';
+
 const ProfileScreen = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  
+  // ADD THIS HOOK
+  const { t, i18n } = useTranslation();
+  const [refreshKey, setRefreshKey] = useState(0);
+  
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -74,6 +82,19 @@ const ProfileScreen = () => {
     outputRange: [1, 0.95],
     extrapolate: 'clamp',
   });
+
+  // ADD THIS: Listen for language changes
+  useEffect(() => {
+    const handleLanguageChange = () => {
+      setRefreshKey(prev => prev + 1);
+    };
+
+    i18n.on('languageChanged', handleLanguageChange);
+
+    return () => {
+      i18n.off('languageChanged', handleLanguageChange);
+    };
+  }, [i18n]);
 
   // Fetch user data from Firebase
   useEffect(() => {
@@ -142,22 +163,22 @@ const ProfileScreen = () => {
   useEffect(() => {
     const listener = scrollY.addListener(({ value }) => {
       if (value >= sectionPositions.actions - 100) {
-        setActiveSection('Actions');
+        setActiveSection(t('actions') || 'Actions');
       } else if (value >= sectionPositions.support - 100) {
-        setActiveSection('Support');
+        setActiveSection(t('support') || 'Support');
       } else if (value >= sectionPositions.preferences - 100) {
-        setActiveSection('Preferences');
+        setActiveSection(t('preferences') || 'Preferences');
       } else if (value >= sectionPositions.account - 100) {
-        setActiveSection('Account');
+        setActiveSection(t('account') || 'Account');
       } else {
-        setActiveSection('Profile');
+        setActiveSection(t('profile') || 'Profile');
       }
     });
 
     return () => {
       scrollY.removeListener(listener);
     };
-  }, [scrollY, sectionPositions]);
+  }, [scrollY, sectionPositions, t]);
 
   // Function to update section positions
   const updateSectionPosition = (sectionName, yPosition) => {
@@ -175,22 +196,21 @@ const ProfileScreen = () => {
   // Handle sign out
   const handleSignOut = async () => {
     Alert.alert(
-      "Sign Out",
-      "Are you sure you want to sign out?",
+      t('signOut') || "Sign Out",
+      t('confirmSignOut') || "Are you sure you want to sign out?",
       [
         {
-          text: "Cancel",
+          text: t('cancel') || "Cancel",
           style: "cancel"
         },
         {
-          text: "Sign Out",
+          text: t('signOut') || "Sign Out",
           style: "destructive",
           onPress: async () => {
             try {
               await signOut(auth);
             } catch (error) {
-              //console.error("Error signing out:", error);
-              Alert.alert("Error", "Failed to sign out. Please try again.");
+              Alert.alert(t('error') || "Error", t('signOutFailed') || "Failed to sign out. Please try again.");
             }
           }
         }
@@ -216,13 +236,13 @@ const ProfileScreen = () => {
   if (loading) {
     return (
       <View style={[styles.container, styles.loadingContainer]}>
-        <Text>Loading profile...</Text>
+        <Text>{t('loadingProfile') || 'Loading profile...'}</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} key={refreshKey}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       
       {/* Animated Header Background */}
@@ -291,37 +311,36 @@ const ProfileScreen = () => {
             updateSectionPosition('account', layout.y);
           }}
         >
-          <ProfileSection title="Account">
+          <ProfileSection title={t('account') || "Account"}>
             <ProfileMenuItem
               icon="person-outline"
-              title="Personal Information"
-              description="Update your personal details"
-              onPress={handleEditFarmerDetails} // Now goes to edit screen
+              title={t('personalInfo') || "Personal Information"}
+              description={t('updatePersonalDetails') || "Update your personal details"}
+              onPress={handleEditFarmerDetails}
             />
             
-            {/* Convert Farm Details to a regular ProfileMenuItem for consistency */}
             <ProfileMenuItem
               icon="business"
-              title="Farm Details"
+              title={t('farmDetails') || "Farm Details"}
               description={farmCount > 0 
-                ? `${farmCount} farm${farmCount > 1 ? 's' : ''} registered`
-                : 'Add your farm information'
+                ? `${farmCount} ${t('farm') || 'farm'}${farmCount > 1 ? t('pluralSuffix') || 's' : ''} ${t('registered') || 'registered'}`
+                : t('addFarmInformation') || 'Add your farm information'
               }
               onPress={handleFarmDetailsPress}
             />
             
             <ProfileMenuItem
               icon="shield-checkmark"
-              title="Security"
-              description="Change password & security settings"
+              title={t('security') || "Security"}
+              description={t('changePasswordSecurity') || "Change password & security settings"}
               onPress={() => navigation.navigate('Security')}
             />
             
             <ProfileMenuItem
               icon="card"
-              title="Subscription"
-              description="Manage your premium plan"
-              badge="Premium"
+              title={t('subscription') || "Subscription"}
+              description={t('managePremiumPlan') || "Manage your premium plan"}
+              badge={t('premium') || "Premium"}
               onPress={() => navigation.navigate('Subscription')}
             />
           </ProfileSection>
@@ -334,11 +353,11 @@ const ProfileScreen = () => {
             updateSectionPosition('preferences', layout.y);
           }}
         >
-          <ProfileSection title="Preferences">
+          <ProfileSection title={t('preferences') || "Preferences"}>
             <ProfileMenuItem
               icon="notifications"
-              title="Push Notifications"
-              description="Receive important updates"
+              title={t('pushNotifications') || "Push Notifications"}
+              description={t('receiveImportantUpdates') || "Receive important updates"}
               customRight={
                 <Switch
                   value={notificationsEnabled}
@@ -351,8 +370,8 @@ const ProfileScreen = () => {
             
             <ProfileMenuItem
               icon="moon"
-              title="Dark Mode"
-              description="Switch to dark theme"
+              title={t('darkMode') || "Dark Mode"}
+              description={t('switchToDarkTheme') || "Switch to dark theme"}
               customRight={
                 <Switch
                   value={darkModeEnabled}
@@ -365,15 +384,27 @@ const ProfileScreen = () => {
             
             <ProfileMenuItem
               icon="language"
-              title="Language"
-              description="English (US)"
-              onPress={() => console.log('Language')}
+              title={t('language') || "Language"}
+             description={`${
+  i18n.language === 'en' ? 'English' :
+  i18n.language === 'zu' ? 'Zulu' :
+  i18n.language === 'xh' ? 'Xhosa' :
+  i18n.language === 'af' ? 'Afrikaans' :
+  i18n.language === 'nso' ? 'Sepedi' :
+  i18n.language === 'tn' ? 'Setswana' :
+  i18n.language === 'st' ? 'Sesotho' :
+  i18n.language === 'ts' ? 'Xitsonga' :
+  i18n.language === 'ss' ? 'siSwati' :
+  i18n.language === 've' ? 'Tshivenda' :
+  i18n.language === 'nr' ? 'isiNdebele' : 'English'
+} (${i18n.language.toUpperCase()})`}
+              onPress={() => navigation.navigate('Language')}
             />
             
             <ProfileMenuItem
               icon="water"
-              title="Units"
-              description="Metric (hectares, °C)"
+              title={t('units') || "Units"}
+              description={t('metricUnits') || "Metric (hectares, °C)"}
               onPress={() => console.log('Units')}
             />
           </ProfileSection>
@@ -386,23 +417,23 @@ const ProfileScreen = () => {
             updateSectionPosition('support', layout.y);
           }}
         >
-          <ProfileSection title="Support">
+          <ProfileSection title={t('support') || "Support"}>
             <ProfileMenuItem
               icon="help-circle"
-              title="Help Center"
-              description="Find answers to common questions"
+              title={t('helpCenter') || "Help Center"}
+              description={t('findAnswersToQuestions') || "Find answers to common questions"}
               onPress={() => navigation.navigate('HelpCenter')}
             />
             <ProfileMenuItem
               icon="chatbubbles"
-              title="Contact Support"
-              description="Get help from our team"
+              title={t('contactSupport') || "Contact Support"}
+              description={t('getHelpFromTeam') || "Get help from our team"}
               onPress={() => navigation.navigate('ContactSupport')}
             />
             <ProfileMenuItem
               icon="document-text"
-              title="Terms & Privacy"
-              description="View our policies"
+              title={t('termsPrivacy') || "Terms & Privacy"}
+              description={t('viewOurPolicies') || "View our policies"}
               onPress={() => navigation.navigate('TermsPrivacy')}
             />
           </ProfileSection>
@@ -415,10 +446,10 @@ const ProfileScreen = () => {
             updateSectionPosition('actions', layout.y);
           }}
         >
-          <ProfileSection title="Actions">
+          <ProfileSection title={t('actions') || "Actions"}>
             <ProfileMenuItem
               icon="log-out"
-              title="Sign Out"
+              title={t('signOut') || "Sign Out"}
               color="#FF6B6B"
               onPress={handleSignOut}
             />

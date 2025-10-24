@@ -5,6 +5,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import './services/translation';
 
 import Login from './screens/Auth/Login';
 import ForgotPasswordScreen from './screens/Auth/ForgotPasswordScreen';
