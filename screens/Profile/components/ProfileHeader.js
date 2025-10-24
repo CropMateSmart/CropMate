@@ -98,7 +98,7 @@ const ProfileHeader = ({
       <View style={styles.profileCard}>
         <View style={styles.avatarContainer}>
           <Image
-            source={profileImage ? { uri: profileImage } : require('../../../assets/Images/divin.jpeg')}
+            source={profileImage ? { uri: profileImage } : null}
             style={styles.avatar}
           />
         </View>

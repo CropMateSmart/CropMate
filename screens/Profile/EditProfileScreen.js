@@ -17,9 +17,11 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { auth, firestore } from '../../firebase';
+import { auth, firestore, storage } from '../../firebase'; // Import storage
 import { doc, updateDoc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'; // Storage functions
+import * as ImagePicker from 'expo-image-picker'; // Image picker
 
 const EditProfileScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
@@ -36,6 +38,7 @@ const EditProfileScreen = ({ navigation, route }) => {
   });
   
   const [profileImage, setProfileImage] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -54,6 +57,76 @@ const EditProfileScreen = ({ navigation, route }) => {
     }
   }, [userData]);
 
+  // Request permissions when component mounts
+  useEffect(() => {
+    (async () => {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission required', 'Sorry, we need camera roll permissions to change your profile picture.');
+      }
+    })();
+  }, []);
+
+  // Handle profile image change - UPDATED FUNCTION
+  const handleImageChange = async () => {
+    try {
+      // Open image picker
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets[0]) {
+        setUploading(true);
+        
+        const imageUri = result.assets[0].uri;
+        
+        // Upload image to Firebase Storage
+        const downloadURL = await uploadImageToStorage(imageUri);
+        
+        if (downloadURL) {
+          setProfileImage(downloadURL);
+          Alert.alert('Success', 'Profile picture updated! Remember to save your changes.');
+        }
+        
+        setUploading(false);
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      Alert.alert('Error', 'Failed to pick image. Please try again.');
+      setUploading(false);
+    }
+  };
+
+  // Upload image to Firebase Storage
+  const uploadImageToStorage = async (uri) => {
+    try {
+      const user = auth.currentUser;
+      if (!user) throw new Error('User not authenticated');
+
+      // Convert URI to blob
+      const response = await fetch(uri);
+      const blob = await response.blob();
+
+      // Create storage reference
+      const storageRef = ref(storage, `profile-pictures/${user.uid}/${Date.now()}.jpg`);
+
+      // Upload file
+      const snapshot = await uploadBytes(storageRef, blob);
+      
+      // Get download URL
+      const downloadURL = await getDownloadURL(snapshot.ref);
+      
+      return downloadURL;
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      Alert.alert('Error', 'Failed to upload image. Please try again.');
+      return null;
+    }
+  };
+
   // Handle form input changes
   const handleInputChange = (field, value) => {
     setFormData(prev => ({
@@ -62,16 +135,7 @@ const EditProfileScreen = ({ navigation, route }) => {
     }));
   };
 
-  // Handle profile image change (placeholder - you can implement image picker later)
-  const handleImageChange = () => {
-    Alert.alert(
-      'Change Profile Picture',
-      'This feature will be available in the next update.',
-      [{ text: 'OK' }]
-    );
-  };
-
-  // Save profile changes
+  // Save profile changes - UPDATED TO INCLUDE PROFILE PICTURE
   const handleSaveProfile = async () => {
     if (!formData.displayName.trim()) {
       Alert.alert('Error', 'Please enter your name');
@@ -86,15 +150,8 @@ const EditProfileScreen = ({ navigation, route }) => {
         return;
       }
 
-      // Update Firebase Auth profile
-      await updateProfile(user, {
-        displayName: formData.displayName.trim(),
-        // photoURL: profileImage // Uncomment when you implement image upload
-      });
-
-      // Update Firestore user document
-      const userRef = doc(firestore, 'users', user.uid);
-      await updateDoc(userRef, {
+      // Prepare update data
+      const updateData = {
         displayName: formData.displayName.trim(),
         title: formData.title.trim(),
         location: formData.location.trim(),
@@ -102,7 +159,28 @@ const EditProfileScreen = ({ navigation, route }) => {
         experience: formData.experience.trim(),
         specialization: formData.specialization.trim(),
         updatedAt: new Date(),
-      });
+      };
+
+      // Update profile picture if changed
+      if (profileImage && profileImage !== userData?.photoURL) {
+        // Update Firebase Auth profile with new image
+        await updateProfile(user, {
+          displayName: formData.displayName.trim(),
+          photoURL: profileImage
+        });
+        
+        // Add photoURL to Firestore update
+        updateData.photoURL = profileImage;
+      } else {
+        // Only update display name in Auth
+        await updateProfile(user, {
+          displayName: formData.displayName.trim(),
+        });
+      }
+
+      // Update Firestore user document
+      const userRef = doc(firestore, 'users', user.uid);
+      await updateDoc(userRef, updateData);
 
       Alert.alert('Success', 'Profile updated successfully!');
       navigation.goBack();
@@ -175,21 +253,28 @@ const EditProfileScreen = ({ navigation, route }) => {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Profile Picture Section */}
+        {/* Profile Picture Section - UPDATED */}
         <View style={styles.profileImageSection}>
           <View style={styles.avatarContainer}>
             <Image
-              source={profileImage ? { uri: profileImage } : require('../../assets/Images/divin.jpeg')}
+              source={profileImage ? { uri: profileImage } : null}
               style={styles.avatar}
             />
             <TouchableOpacity 
-              style={styles.editImageButton}
+              style={[styles.editImageButton, uploading && styles.buttonDisabled]}
               onPress={handleImageChange}
+              disabled={uploading}
             >
-              <Ionicons name="camera" size={20} color="white" />
+              {uploading ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <Ionicons name="camera" size={20} color="white" />
+              )}
             </TouchableOpacity>
           </View>
-          <Text style={styles.imageHint}>Tap to change profile picture</Text>
+          <Text style={styles.imageHint}>
+            {uploading ? 'Uploading...' : 'Tap to change profile picture'}
+          </Text>
         </View>
 
         {/* Form Section */}
@@ -307,9 +392,9 @@ const EditProfileScreen = ({ navigation, route }) => {
 
           {/* Save Button */}
           <TouchableOpacity 
-            style={[styles.saveLargeButton, saving && styles.buttonDisabled]} 
+            style={[styles.saveLargeButton, (saving || uploading) && styles.buttonDisabled]} 
             onPress={handleSaveProfile}
-            disabled={saving}
+            disabled={saving || uploading}
           >
             {saving ? (
               <ActivityIndicator size="small" color="white" />
@@ -325,7 +410,7 @@ const EditProfileScreen = ({ navigation, route }) => {
           <TouchableOpacity 
             style={styles.cancelButton}
             onPress={() => navigation.goBack()}
-            disabled={saving}
+            disabled={saving || uploading}
           >
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
