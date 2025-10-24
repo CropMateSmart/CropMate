@@ -397,7 +397,7 @@ const ProfileScreen = () => {
               icon="chatbubbles"
               title="Contact Support"
               description="Get help from our team"
-              onPress={() => console.log('Contact Support')}
+              onPress={() => navigation.navigate('ContactSupport')}
             />
             <ProfileMenuItem
               icon="document-text"

@@ -22,6 +22,7 @@ import FarmDetailsScreen from './Profile/FarmDetailsScreen';
 import EditProfileScreen from './Profile/EditProfileScreen';
 import SubscriptionScreen from './Profile/SubscriptionScreen';
 import HelpCenterScreen from './Profile/HelpCenterScreen';
+import ContactSupportScreen from './Profile/ContactSupportScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -61,6 +62,8 @@ function ProfileStackScreen() {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+      <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+      
       {/* Add other profile-related screens here */}
     </Stack.Navigator>
   );
