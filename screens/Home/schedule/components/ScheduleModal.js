@@ -9,12 +9,13 @@ import {
   StyleSheet,
   Switch,
   Platform,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
-const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) => {
+const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate, isSaving = false }) => {
   const [formData, setFormData] = useState({
     cropName: '',
     type: 'planting',
@@ -81,6 +82,8 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
   };
 
   const handleSave = () => {
+    if (isSaving) return; // Prevent multiple saves
+    
     if (!validateForm()) {
       return;
     }
@@ -113,6 +116,12 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
     }
   };
 
+  const handleClose = () => {
+    if (!isSaving) {
+      onClose();
+    }
+  };
+
   const scheduleTypes = [
     { id: 'planting', label: 'Planting', icon: 'leaf' },
     { id: 'harvest', label: 'Harvest', icon: 'basket' },
@@ -133,15 +142,20 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View style={styles.modalContainer}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>
             {initialData ? 'Edit Schedule' : 'New Schedule'}
+            {isSaving && ' - Saving...'}
           </Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Ionicons name="close" size={24} color="#6c757d" />
+          <TouchableOpacity 
+            onPress={handleClose} 
+            style={styles.closeButton}
+            disabled={isSaving}
+          >
+            <Ionicons name="close" size={24} color={isSaving ? '#ccc' : '#6c757d'} />
           </TouchableOpacity>
         </View>
 
@@ -150,13 +164,18 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Crop Name *</Text>
             <TextInput
-              style={[styles.textInput, errors.cropName && styles.inputError]}
+              style={[
+                styles.textInput, 
+                errors.cropName && styles.inputError,
+                isSaving && styles.inputDisabled
+              ]}
               placeholder="Enter crop name (e.g., Tomatoes, Maize)"
               value={formData.cropName}
               onChangeText={(text) => {
                 setFormData({ ...formData, cropName: text });
                 setErrors({ ...errors, cropName: null });
               }}
+              editable={!isSaving}
             />
             {errors.cropName && <Text style={styles.errorText}>{errors.cropName}</Text>}
           </View>
@@ -170,18 +189,24 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
                   key={type.id}
                   style={[
                     styles.typeButton,
-                    formData.type === type.id && styles.typeButtonSelected
+                    formData.type === type.id && styles.typeButtonSelected,
+                    isSaving && styles.buttonDisabled
                   ]}
-                  onPress={() => setFormData({ ...formData, type: type.id })}
+                  onPress={() => !isSaving && setFormData({ ...formData, type: type.id })}
+                  disabled={isSaving}
                 >
                   <Ionicons
                     name={type.icon}
                     size={20}
-                    color={formData.type === type.id ? '#ffffff' : '#4CAF50'}
+                    color={
+                      isSaving ? '#ccc' : 
+                      formData.type === type.id ? '#ffffff' : '#4CAF50'
+                    }
                   />
                   <Text style={[
                     styles.typeButtonText,
-                    formData.type === type.id && styles.typeButtonTextSelected
+                    formData.type === type.id && styles.typeButtonTextSelected,
+                    isSaving && styles.textDisabled
                   ]}>
                     {type.label}
                   </Text>
@@ -195,11 +220,19 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
             <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
               <Text style={styles.label}>Date</Text>
               <TouchableOpacity 
-                style={[styles.dateTimeButton, errors.dateTime && styles.inputError]}
-                onPress={() => setShowDatePicker(true)}
+                style={[
+                  styles.dateTimeButton, 
+                  errors.dateTime && styles.inputError,
+                  isSaving && styles.buttonDisabled
+                ]}
+                onPress={() => !isSaving && setShowDatePicker(true)}
+                disabled={isSaving}
               >
-                <Ionicons name="calendar" size={16} color="#6c757d" />
-                <Text style={styles.dateTimeText}>
+                <Ionicons name="calendar" size={16} color={isSaving ? '#ccc' : '#6c757d'} />
+                <Text style={[
+                  styles.dateTimeText,
+                  isSaving && styles.textDisabled
+                ]}>
                   {formData.date.toLocaleDateString()}
                 </Text>
               </TouchableOpacity>
@@ -208,11 +241,19 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
             <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
               <Text style={styles.label}>Time</Text>
               <TouchableOpacity 
-                style={[styles.dateTimeButton, errors.dateTime && styles.inputError]}
-                onPress={() => setShowTimePicker(true)}
+                style={[
+                  styles.dateTimeButton, 
+                  errors.dateTime && styles.inputError,
+                  isSaving && styles.buttonDisabled
+                ]}
+                onPress={() => !isSaving && setShowTimePicker(true)}
+                disabled={isSaving}
               >
-                <Ionicons name="time" size={16} color="#6c757d" />
-                <Text style={styles.dateTimeText}>
+                <Ionicons name="time" size={16} color={isSaving ? '#ccc' : '#6c757d'} />
+                <Text style={[
+                  styles.dateTimeText,
+                  isSaving && styles.textDisabled
+                ]}>
                   {formData.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </Text>
               </TouchableOpacity>
@@ -247,31 +288,35 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
           {/* Reminder Settings */}
           <View style={styles.inputGroup}>
             <View style={styles.switchRow}>
-              <Text style={styles.label}>Set Reminder</Text>
+              <Text style={[styles.label, isSaving && styles.textDisabled]}>Set Reminder</Text>
               <Switch
                 value={formData.reminder}
-                onValueChange={(value) => setFormData({ ...formData, reminder: value })}
+                onValueChange={(value) => !isSaving && setFormData({ ...formData, reminder: value })}
                 trackColor={{ false: '#767577', true: '#81b0ff' }}
                 thumbColor={formData.reminder ? '#4CAF50' : '#f4f3f4'}
+                disabled={isSaving}
               />
             </View>
 
             {formData.reminder && (
               <View style={styles.reminderOptions}>
-                <Text style={styles.subLabel}>Remind me</Text>
+                <Text style={[styles.subLabel, isSaving && styles.textDisabled]}>Remind me</Text>
                 <View style={styles.reminderGrid}>
                   {reminderTimes.map((reminder) => (
                     <TouchableOpacity
                       key={reminder.value}
                       style={[
                         styles.reminderButton,
-                        formData.reminderTime === reminder.value && styles.reminderButtonSelected
+                        formData.reminderTime === reminder.value && styles.reminderButtonSelected,
+                        isSaving && styles.buttonDisabled
                       ]}
-                      onPress={() => setFormData({ ...formData, reminderTime: reminder.value })}
+                      onPress={() => !isSaving && setFormData({ ...formData, reminderTime: reminder.value })}
+                      disabled={isSaving}
                     >
                       <Text style={[
                         styles.reminderButtonText,
-                        formData.reminderTime === reminder.value && styles.reminderButtonTextSelected
+                        formData.reminderTime === reminder.value && styles.reminderButtonTextSelected,
+                        isSaving && styles.textDisabled
                       ]}>
                         {reminder.label}
                       </Text>
@@ -286,25 +331,48 @@ const ScheduleModal = ({ visible, onClose, onSave, initialData, selectedDate }) 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Notes (Optional)</Text>
             <TextInput
-              style={[styles.textInput, styles.textArea]}
+              style={[
+                styles.textInput, 
+                styles.textArea,
+                isSaving && styles.inputDisabled
+              ]}
               placeholder="Add any additional notes..."
               value={formData.notes}
-              onChangeText={(text) => setFormData({ ...formData, notes: text })}
+              onChangeText={(text) => !isSaving && setFormData({ ...formData, notes: text })}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
+              editable={!isSaving}
             />
           </View>
         </ScrollView>
 
         <View style={styles.modalFooter}>
-          <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+          <TouchableOpacity 
+            style={[
+              styles.cancelButton, 
+              isSaving && styles.buttonDisabled
+            ]} 
+            onPress={handleClose}
+            disabled={isSaving}
+          >
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-            <Text style={styles.saveButtonText}>
-              {initialData ? 'Update Schedule' : 'Save Schedule'}
-            </Text>
+          <TouchableOpacity 
+            style={[
+              styles.saveButton, 
+              isSaving && styles.saveButtonDisabled
+            ]} 
+            onPress={handleSave}
+            disabled={isSaving}
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <Text style={styles.saveButtonText}>
+                {initialData ? 'Update Schedule' : 'Save Schedule'}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -329,7 +397,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#4CAF50', // Light Green
+    color: '#4CAF50',
   },
   closeButton: {
     padding: 4,
@@ -370,6 +438,11 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: '#dc3545',
+  },
+  inputDisabled: {
+    backgroundColor: '#f8f9fa',
+    borderColor: '#e9ecef',
+    color: '#6c757d',
   },
   errorText: {
     color: '#dc3545',
@@ -415,14 +488,14 @@ const styles = StyleSheet.create({
     margin: 4,
   },
   typeButtonSelected: {
-    backgroundColor: '#4CAF50', // Light Green
+    backgroundColor: '#4CAF50',
     borderColor: '#4CAF50',
   },
   typeButtonText: {
     marginLeft: 6,
     fontSize: 14,
     fontWeight: '500',
-    color: '#4CAF50', // Light Green
+    color: '#4CAF50',
   },
   typeButtonTextSelected: {
     color: '#ffffff',
@@ -450,7 +523,7 @@ const styles = StyleSheet.create({
     margin: 4,
   },
   reminderButtonSelected: {
-    backgroundColor: '#4CAF50', // Light Green
+    backgroundColor: '#4CAF50',
     borderColor: '#4CAF50',
   },
   reminderButtonText: {
@@ -475,16 +548,28 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     flex: 1,
-    backgroundColor: '#4CAF50', // Light Green
+    backgroundColor: '#4CAF50',
     borderRadius: 8,
     padding: 16,
     marginLeft: 8,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveButtonDisabled: {
+    backgroundColor: '#a5d6a7',
   },
   saveButtonText: {
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  // New styles for disabled state
+  buttonDisabled: {
+    backgroundColor: '#f8f9fa',
+    borderColor: '#e9ecef',
+  },
+  textDisabled: {
+    color: '#6c757d',
   },
 });
 

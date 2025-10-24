@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 
 // Components
 import CalendarView from './components/CalendarView';
@@ -18,9 +20,9 @@ import SchedulesListView from './components/SchedulesListView';
 import ScheduleModal from './components/ScheduleModal';
 
 // Storage
-import { saveSchedule, getSchedules } from './utils/storage';
+import { saveSchedule, getSchedules, setupSchedulesListener } from './utils/storage';
 
-// NOTIFICATIONS - MAKE SURE THIS IMPORT PATH IS CORRECT
+// NOTIFICATIONS
 import { useNotifications } from '../../../context/NotificationsContext';
 
 const ScheduleScreen = () => {
@@ -31,19 +33,77 @@ const ScheduleScreen = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [activeTab, setActiveTab] = useState('calendar');
+  const [isOnline, setIsOnline] = useState(true);
+  const [isSaving, setIsSaving] = useState(false); // Add loading state
+  
+  const unsubscribeRef = useRef(null);
 
   useEffect(() => {
-    loadSchedules();
+    initializeSchedulesData();
+    setupNetworkListener();
+    
     const backHandler = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
-    return () => backHandler.remove();
+    
+    return () => {
+      backHandler.remove();
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+    };
   }, []);
 
-  const loadSchedules = async () => {
+  const setupNetworkListener = () => {
+    const unsubscribeNetInfo = NetInfo.addEventListener(state => {
+      setIsOnline(state.isConnected);
+    });
+    return unsubscribeNetInfo;
+  };
+
+  const initializeSchedulesData = async () => {
+    try {
+      await loadSchedulesFromStorage();
+      setupFirestoreListener();
+    } catch (error) {
+      console.error('Error initializing schedules data:', error);
+    }
+  };
+
+  const loadSchedulesFromStorage = async () => {
     try {
       const storedSchedules = await getSchedules();
       setSchedules(storedSchedules || []);
     } catch (error) {
-      console.error('Error loading schedules:', error);
+      console.error('Error loading schedules from storage:', error);
+    }
+  };
+
+  const setupFirestoreListener = () => {
+    try {
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+
+      const unsubscribe = setupSchedulesListener((firebaseSchedules) => {
+        console.log('Firestore schedules snapshot received:', firebaseSchedules.length, 'schedules');
+        
+        if (firebaseSchedules && firebaseSchedules.length >= 0) {
+          setSchedules(firebaseSchedules);
+          updateLocalStorageSilently(firebaseSchedules);
+        }
+      });
+
+      unsubscribeRef.current = unsubscribe;
+    } catch (error) {
+      console.error('Error setting up Firestore listener:', error);
+    }
+  };
+
+  const updateLocalStorageSilently = async (schedules) => {
+    try {
+      const jsonSchedules = JSON.stringify(schedules);
+      await AsyncStorage.setItem('@cropmate_schedules', jsonSchedules);
+    } catch (error) {
+      console.error('Error updating local storage silently:', error);
     }
   };
 
@@ -66,37 +126,68 @@ const ScheduleScreen = () => {
     setIsModalVisible(true);
   };
 
-const handleSaveSchedule = async (scheduleData) => {
-  try {
-    const isEditing = !!selectedSchedule;
-    const newSchedules = selectedSchedule
-      ? schedules.map(s => s.id === selectedSchedule.id ? { ...scheduleData, id: s.id } : s)
-      : [...schedules, { ...scheduleData, id: Date.now().toString() }];
+  const handleSaveSchedule = async (scheduleData) => {
+    // Prevent multiple saves
+    if (isSaving) return;
     
-    await saveSchedule(newSchedules);
-    setSchedules(newSchedules);
-    setIsModalVisible(false);
-    setSelectedSchedule(null);
+    setIsSaving(true);
     
-    // Get crop name and activity type
-    const cropName = scheduleData.cropType || scheduleData.cropName || scheduleData.title || 'Crop';
-    const activityType = scheduleData.activityType || scheduleData.type || scheduleData.taskType || scheduleData.category || 'planting';
-    
-    // Create notification
-    addCropScheduleNotification(
-      cropName, 
-      scheduleData.date, 
-      isEditing ? 'updated' : 'scheduled',
-      activityType
-    );
-    
-    Alert.alert('Success', isEditing ? 'Schedule updated!' : 'Schedule saved!');
-    
-  } catch (error) {
-    console.error('Save schedule error:', error);
-    Alert.alert('Error', 'Failed to save schedule');
-  }
-};
+    try {
+      const isEditing = !!selectedSchedule;
+      let newSchedules;
+      
+      if (isEditing) {
+        newSchedules = schedules.map(s => 
+          s.id === selectedSchedule.id ? { ...scheduleData, id: selectedSchedule.id } : s
+        );
+      } else {
+        const newId = Date.now().toString();
+        newSchedules = [...schedules, { ...scheduleData, id: newId }];
+      }
+      
+      // Save to both local storage and Firebase
+      await saveSchedule(newSchedules);
+      setSchedules(newSchedules);
+      
+      // Close the modal FIRST
+      setIsModalVisible(false);
+      setSelectedSchedule(null);
+      
+      // Get crop name and activity type
+      const cropName = scheduleData.cropType || scheduleData.cropName || scheduleData.title || 'Crop';
+      const activityType = scheduleData.activityType || scheduleData.type || scheduleData.taskType || scheduleData.category || 'planting';
+      
+      // Create notification
+      addCropScheduleNotification(
+        cropName, 
+        scheduleData.date, 
+        isEditing ? 'updated' : 'scheduled',
+        activityType
+      );
+      
+      // Show appropriate message based on online status
+      if (isOnline) {
+        // Alert.alert(
+        //   'Success', 
+        //   isEditing ? 'Schedule updated successfully!' : 'Schedule saved successfully!',
+        //   [{ text: 'OK' }]
+        // );
+      } else {
+        Alert.alert(
+          'Saved Offline', 
+          `${isEditing ? 'Schedule updated' : 'Schedule saved'} locally. It will sync to the cloud when you're back online.`,
+          [{ text: 'OK' }]
+        );
+      }
+      
+    } catch (error) {
+      console.error('Save schedule error:', error);
+      Alert.alert('Error', 'Failed to save schedule. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleDeleteSchedule = async (scheduleId) => {
     Alert.alert(
       'Delete Schedule',
@@ -107,9 +198,31 @@ const handleSaveSchedule = async (scheduleData) => {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const newSchedules = schedules.filter(s => s.id !== scheduleId);
-            await saveSchedule(newSchedules);
-            setSchedules(newSchedules);
+            try {
+              const newSchedules = schedules.filter(s => s.id !== scheduleId);
+              setSchedules(newSchedules);
+              
+              const success = await saveSchedule(newSchedules);
+              
+              if (!success) {
+                setSchedules(schedules);
+                Alert.alert('Error', 'Failed to delete schedule from cloud');
+              } else {
+                if (isOnline) {
+                  Alert.alert('Success', 'Schedule deleted successfully!');
+                } else {
+                  Alert.alert(
+                    'Deleted Offline', 
+                    'Schedule deleted locally. It will be removed from the cloud when you\'re back online.',
+                    [{ text: 'OK' }]
+                  );
+                }
+              }
+            } catch (error) {
+              console.error('Delete schedule error:', error);
+              setSchedules(schedules);
+              Alert.alert('Error', 'Failed to delete schedule');
+            }
           }
         }
       ]
@@ -117,12 +230,29 @@ const handleSaveSchedule = async (scheduleData) => {
   };
 
   const getAllSchedulesSorted = () => {
-    return schedules.sort((a, b) => new Date(a.date) - new Date(b.date));
+    return schedules.sort((a, b) => {
+      try {
+        const dateA = a.date ? new Date(a.date) : new Date(0);
+        const dateB = b.date ? new Date(b.date) : new Date(0);
+        return dateA - dateB;
+      } catch (error) {
+        return 0;
+      }
+    });
   };
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      {/* StatusBar with transparent background */}
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      
+      {/* Offline Banner - positioned below StatusBar */}
+      {!isOnline && (
+        <View style={styles.offlineBanner}>
+          <Ionicons name="cloud-offline" size={16} color="#fff" />
+          <Text style={styles.offlineText}>You are offline - working with local data</Text>
+        </View>
+      )}
       
       <ScheduleHeader onBackPress={handleBackPress} />
       
@@ -177,7 +307,7 @@ const handleSaveSchedule = async (scheduleData) => {
         )}
       </View>
 
-      {/* Floating Action Button - Position unchanged */}
+      {/* Floating Action Button */}
       <TouchableOpacity 
         style={styles.fab}
         onPress={handleAddSchedule}
@@ -186,15 +316,19 @@ const handleSaveSchedule = async (scheduleData) => {
         <Ionicons name="add" size={28} color="#ffffff" />
       </TouchableOpacity>
 
+      {/* Schedule Modal - pass the isSaving state to disable form while saving */}
       <ScheduleModal
         visible={isModalVisible}
         onClose={() => {
-          setIsModalVisible(false);
-          setSelectedSchedule(null);
+          if (!isSaving) {
+            setIsModalVisible(false);
+            setSelectedSchedule(null);
+          }
         }}
         onSave={handleSaveSchedule}
         initialData={selectedSchedule}
         selectedDate={selectedDate}
+        isSaving={isSaving} // Pass loading state to modal
       />
     </View>
   );
@@ -204,6 +338,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  offlineBanner: {
+    backgroundColor: '#FF9800',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    marginTop: StatusBar.currentHeight || 0, // Account for translucent status bar
+  },
+  offlineText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500',
+    marginLeft: 8,
   },
   tabContainer: {
     flexDirection: 'row',
@@ -249,7 +397,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 24,
-    bottom: 100, // FAB position unchanged
+    bottom: 100,
     width: 60,
     height: 60,
     borderRadius: 30,
