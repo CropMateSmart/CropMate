@@ -13,19 +13,25 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Keyboard
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { auth, firestore, storage } from '../../firebase'; // Import storage
+import { auth, firestore, storage } from '../../firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'; // Storage functions
-import * as ImagePicker from 'expo-image-picker'; // Image picker
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import * as ImagePicker from 'expo-image-picker';
+import CONFIG from '../../config';
 
 const EditProfileScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const { userData } = route.params || {};
+
+  // Google Places API configuration
+  const GOOGLE_PLACES_API_KEY = CONFIG.GOOGLE_MAPS_API_KEY;
+  const GOOGLE_PLACES_API_URL = 'https://maps.googleapis.com/maps/api/place/autocomplete/json';
 
   // Form state
   const [formData, setFormData] = useState({
@@ -42,6 +48,12 @@ const EditProfileScreen = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Location suggestion states
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [isFetchingLocations, setIsFetchingLocations] = useState(false);
+  const [suggestionsModalVisible, setSuggestionsModalVisible] = useState(false);
+
   // Initialize form with user data
   useEffect(() => {
     if (userData) {
@@ -54,6 +66,7 @@ const EditProfileScreen = ({ navigation, route }) => {
         specialization: userData.specialization || '',
       });
       setProfileImage(userData.photoURL || null);
+      setLocationQuery(userData.location || '');
     }
   }, [userData]);
 
@@ -67,10 +80,88 @@ const EditProfileScreen = ({ navigation, route }) => {
     })();
   }, []);
 
-  // Handle profile image change - UPDATED FUNCTION
+    // Fetch location suggestions
+    useEffect(() => {
+    const timeoutId = setTimeout(() => {
+        if (locationQuery && locationQuery.length >= 3) {
+        fetchLocationSuggestions(locationQuery);
+        } else {
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+        }
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+    }, [locationQuery]);
+
+    // Fetch location suggestions from Google Places API
+    const fetchLocationSuggestions = async (query) => {
+    if (!query || query.length < 3) {
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+        return;
+    }
+
+    if (!GOOGLE_PLACES_API_KEY || GOOGLE_PLACES_API_KEY === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+        console.warn('Google Maps API key not configured');
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+        return;
+    }
+
+    setIsFetchingLocations(true);
+    try {
+        const response = await fetch(
+        `${GOOGLE_PLACES_API_URL}?input=${encodeURIComponent(query)}&key=${GOOGLE_PLACES_API_KEY}&types=geocode`
+        );
+        
+        const data = await response.json();
+        
+        if (data.status === 'OK' && data.predictions.length > 0) {
+        setLocationSuggestions(data.predictions);
+        setSuggestionsModalVisible(true);
+        } else {
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+        }
+    } catch (error) {
+        console.error('Error fetching location suggestions:', error);
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+    }
+    setIsFetchingLocations(false);
+    };
+
+    // Handle location selection
+    const handleLocationSelect = (location) => {
+    setFormData(prev => ({ ...prev, location: location.description }));
+    setLocationQuery(location.description);
+    
+    // Clear suggestions and hide modal immediately
+    setLocationSuggestions([]);
+    setSuggestionsModalVisible(false);
+    
+    // Use setTimeout to ensure state updates are processed
+    setTimeout(() => {
+        Keyboard.dismiss();
+    }, 100);
+    };
+
+    // Handle location input change
+    const handleLocationChange = (text) => {
+    setLocationQuery(text);
+    setFormData(prev => ({ ...prev, location: text }));
+    
+    // Only show suggestions if we have a query
+    if (!text || text.length < 3) {
+        setLocationSuggestions([]);
+        setSuggestionsModalVisible(false);
+    }
+    };
+
+  // Handle profile image change
   const handleImageChange = async () => {
     try {
-      // Open image picker
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
@@ -82,8 +173,6 @@ const EditProfileScreen = ({ navigation, route }) => {
         setUploading(true);
         
         const imageUri = result.assets[0].uri;
-        
-        // Upload image to Firebase Storage
         const downloadURL = await uploadImageToStorage(imageUri);
         
         if (downloadURL) {
@@ -106,17 +195,11 @@ const EditProfileScreen = ({ navigation, route }) => {
       const user = auth.currentUser;
       if (!user) throw new Error('User not authenticated');
 
-      // Convert URI to blob
       const response = await fetch(uri);
       const blob = await response.blob();
 
-      // Create storage reference
       const storageRef = ref(storage, `profile-pictures/${user.uid}/${Date.now()}.jpg`);
-
-      // Upload file
       const snapshot = await uploadBytes(storageRef, blob);
-      
-      // Get download URL
       const downloadURL = await getDownloadURL(snapshot.ref);
       
       return downloadURL;
@@ -135,7 +218,7 @@ const EditProfileScreen = ({ navigation, route }) => {
     }));
   };
 
-  // Save profile changes - UPDATED TO INCLUDE PROFILE PICTURE
+  // Save profile changes
   const handleSaveProfile = async () => {
     if (!formData.displayName.trim()) {
       Alert.alert('Error', 'Please enter your name');
@@ -150,7 +233,6 @@ const EditProfileScreen = ({ navigation, route }) => {
         return;
       }
 
-      // Prepare update data
       const updateData = {
         displayName: formData.displayName.trim(),
         title: formData.title.trim(),
@@ -161,24 +243,18 @@ const EditProfileScreen = ({ navigation, route }) => {
         updatedAt: new Date(),
       };
 
-      // Update profile picture if changed
       if (profileImage && profileImage !== userData?.photoURL) {
-        // Update Firebase Auth profile with new image
         await updateProfile(user, {
           displayName: formData.displayName.trim(),
           photoURL: profileImage
         });
-        
-        // Add photoURL to Firestore update
         updateData.photoURL = profileImage;
       } else {
-        // Only update display name in Auth
         await updateProfile(user, {
           displayName: formData.displayName.trim(),
         });
       }
 
-      // Update Firestore user document
       const userRef = doc(firestore, 'users', user.uid);
       await updateDoc(userRef, updateData);
 
@@ -253,7 +329,7 @@ const EditProfileScreen = ({ navigation, route }) => {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Profile Picture Section - UPDATED */}
+        {/* Profile Picture Section */}
         <View style={styles.profileImageSection}>
           <View style={styles.avatarContainer}>
             <Image
@@ -307,13 +383,20 @@ const EditProfileScreen = ({ navigation, route }) => {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Location</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.location}
-                onChangeText={(text) => handleInputChange('location', text)}
-                placeholder="e.g., Benoni, Gauteng"
-                placeholderTextColor="#9B9B9B"
-              />
+              <View style={styles.locationInputContainer}>
+                <TextInput
+                  style={styles.input}
+                  value={locationQuery}
+                  onChangeText={handleLocationChange}
+                  placeholder="Start typing your location..."
+                  placeholderTextColor="#9B9B9B"
+                />
+                {isFetchingLocations && (
+                  <View style={styles.loadingIndicator}>
+                    <Ionicons name="search" size={20} color="#999" />
+                  </View>
+                )}
+              </View>
             </View>
           </View>
 
@@ -416,6 +499,47 @@ const EditProfileScreen = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Location Suggestions Modal */}
+        {suggestionsModalVisible && locationSuggestions.length > 0 && (
+        <View style={styles.modalOverlay}>
+            <TouchableOpacity 
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => {
+                setSuggestionsModalVisible(false);
+                setLocationSuggestions([]);
+            }}
+            >
+            <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Select Location</Text>
+                <TouchableOpacity 
+                    onPress={() => {
+                    setSuggestionsModalVisible(false);
+                    setLocationSuggestions([]);
+                    }}
+                    style={styles.closeButton}
+                >
+                    <Ionicons name="close" size={24} color="#666" />
+                </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.modalList}>
+                {locationSuggestions.map((item) => (
+                    <TouchableOpacity
+                    key={item.place_id}
+                    style={styles.suggestionItem}
+                    onPress={() => handleLocationSelect(item)}
+                    >
+                    <Ionicons name="location-outline" size={20} color="#666" />
+                    <Text style={styles.suggestionText}>{item.description}</Text>
+                    </TouchableOpacity>
+                ))}
+                </ScrollView>
+            </View>
+            </TouchableOpacity>
+        </View>
+        )}
     </KeyboardAvoidingView>
   );
 };
@@ -549,6 +673,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
     color: '#1A1A1A',
   },
+  locationInputContainer: {
+    position: 'relative',
+  },
+  loadingIndicator: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+  },
   textArea: {
     minHeight: 100,
     textAlignVertical: 'top',
@@ -616,6 +748,66 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.6,
+  },
+  // Modal Styles
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 9999,
+    elevation: 10,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    marginHorizontal: 20,
+    borderRadius: 12,
+    maxHeight: 400,
+    width: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  closeButton: {
+    padding: 4,
+  },
+  modalList: {
+    maxHeight: 350,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  suggestionText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#333',
+    flex: 1,
   },
 });
 
