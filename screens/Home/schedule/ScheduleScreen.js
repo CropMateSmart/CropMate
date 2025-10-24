@@ -243,8 +243,7 @@ const ScheduleScreen = () => {
 
   return (
     <View style={styles.container}>
-      {/* StatusBar with transparent background */}
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
       
       {/* Offline Banner - positioned below StatusBar */}
       {!isOnline && (
