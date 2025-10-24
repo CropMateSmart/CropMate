@@ -391,7 +391,7 @@ const ProfileScreen = () => {
               icon="help-circle"
               title="Help Center"
               description="Find answers to common questions"
-              onPress={() => console.log('Help Center')}
+              onPress={() => navigation.navigate('HelpCenter')}
             />
             <ProfileMenuItem
               icon="chatbubbles"

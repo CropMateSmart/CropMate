@@ -21,6 +21,7 @@ import MyCropsScreen from './Home/MyCrops/MyCropsScreen';
 import FarmDetailsScreen from './Profile/FarmDetailsScreen';
 import EditProfileScreen from './Profile/EditProfileScreen';
 import SubscriptionScreen from './Profile/SubscriptionScreen';
+import HelpCenterScreen from './Profile/HelpCenterScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -59,6 +60,7 @@ function ProfileStackScreen() {
       <Stack.Screen name="FarmDetails" component={FarmDetailsScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+      <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
       {/* Add other profile-related screens here */}
     </Stack.Navigator>
   );
