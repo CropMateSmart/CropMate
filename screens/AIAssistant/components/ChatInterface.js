@@ -10,7 +10,8 @@ import {
   FlatList,
   Animated,
   StatusBar,
-  Easing
+  Easing,
+  Alert
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -30,11 +31,11 @@ const ChatInterface = ({
   navigation
 }) => {
   const [messages, setMessages] = useState(conversation?.messages || []);
+  const [conversationTitle, setConversationTitle] = useState(conversation?.title || 'New Conversation');
   const [isTyping, setIsTyping] = useState(false);
   const flatListRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   
-  // Improved AI Loading animations
   const spinAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
@@ -42,7 +43,6 @@ const ChatInterface = ({
   const dotAnim2 = useRef(new Animated.Value(0)).current;
   const dotAnim3 = useRef(new Animated.Value(0)).current;
 
-  // Save conversation to AsyncStorage in real-time
   const saveConversationToStorage = async (updatedConversation) => {
     try {
       const allConversations = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
@@ -56,8 +56,9 @@ const ChatInterface = ({
       }
       
       await AsyncStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(conversations));
+      console.log('Conversation saved to storage');
     } catch (error) {
-      // Silent fail for storage - don't disrupt user experience
+      console.error('Storage save error:', error);
     }
   };
 
@@ -92,7 +93,6 @@ const ChatInterface = ({
 
   useEffect(() => {
     if (isTyping) {
-      // Faster spinning animation (1.5s instead of 2s)
       Animated.loop(
         Animated.timing(spinAnim, {
           toValue: 1,
@@ -102,7 +102,6 @@ const ChatInterface = ({
         })
       ).start();
 
-      // Pulse animation
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -120,7 +119,6 @@ const ChatInterface = ({
         ])
       ).start();
 
-      // Animated dots
       const animateDot = (anim, delay) => {
         Animated.loop(
           Animated.sequence([
@@ -164,35 +162,19 @@ const ChatInterface = ({
     const updatedMessages = [...messages, newMessage];
     setMessages(updatedMessages);
     
-    // Update conversation title if first message
-    let updatedTitle = conversation.title;
-    if (messages.length === 0) {
-      if (content.type === 'text' && content.text) {
-        updatedTitle = content.text.slice(0, 50) + (content.text.length > 50 ? '...' : '');
-      } else if (content.type === 'image') {
-        updatedTitle = '📷 Image conversation';
-      } else if (content.type === 'audio') {
-        updatedTitle = '🎤 Audio conversation';
-      } else if (content.type === 'multimodal') {
-        updatedTitle = '🎭 Multimodal conversation';
-      }
-    }
-
-    // Save with user message immediately
-    const updatedConversation = {
+    // Save user message immediately
+    const tempConversation = {
       ...conversation,
-      title: updatedTitle,
+      title: conversationTitle,
       messages: updatedMessages,
       lastModified: new Date().toISOString()
     };
     
-    await onUpdateConversation(updatedConversation);
-    await saveConversationToStorage(updatedConversation);
+    await onUpdateConversation(tempConversation);
+    await saveConversationToStorage(tempConversation);
 
-    // Get AI response
     await getAIResponse(content, updatedMessages);
     
-    // Scroll to bottom
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 100);
@@ -202,11 +184,9 @@ const ChatInterface = ({
     setIsTyping(true);
     
     try {
-      // Send to Flask backend - response comes immediately when ready
       const response = await sendMessageToAI(userMessage, conversation.id);
 
       if (response.success && response.data) {
-        // Reset bounce animation
         bounceAnim.setValue(0);
         
         const aiResponse = {
@@ -222,7 +202,6 @@ const ChatInterface = ({
         setMessages(updatedMessages);
         setIsTyping(false);
 
-        // Bounce animation for new message
         Animated.spring(bounceAnim, {
           toValue: 1,
           useNativeDriver: true,
@@ -230,22 +209,29 @@ const ChatInterface = ({
           friction: 6,
         }).start();
 
-        // Save immediately with AI response
-        const updatedConversation = {
+        // Update title if backend provided one
+        let finalTitle = conversationTitle;
+        if (response.data.conversation_title) {
+          finalTitle = response.data.conversation_title;
+          setConversationTitle(finalTitle);
+          console.log('Title updated:', finalTitle);
+        }
+
+        // Save with AI response and updated title
+        const finalConversation = {
           ...conversation,
+          title: finalTitle,
           messages: updatedMessages,
           lastModified: new Date().toISOString()
         };
         
-        await onUpdateConversation(updatedConversation);
-        await saveConversationToStorage(updatedConversation);
+        await onUpdateConversation(finalConversation);
+        await saveConversationToStorage(finalConversation);
 
-        // Scroll to bottom immediately
         setTimeout(() => {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 50);
       } else {
-        // Handle error with user-friendly message from backend
         const errorMessage = {
           id: generateUniqueId(),
           type: 'text',
@@ -261,6 +247,7 @@ const ChatInterface = ({
 
         const updatedConversation = {
           ...conversation,
+          title: conversationTitle,
           messages: updatedMessages,
           lastModified: new Date().toISOString()
         };
@@ -273,7 +260,6 @@ const ChatInterface = ({
         }, 50);
       }
     } catch (error) {
-      // This should rarely happen as apiService handles errors
       const errorMessage = {
         id: generateUniqueId(),
         type: 'text',
@@ -289,6 +275,7 @@ const ChatInterface = ({
 
       const updatedConversation = {
         ...conversation,
+        title: conversationTitle,
         messages: updatedMessages,
         lastModified: new Date().toISOString()
       };
@@ -332,7 +319,6 @@ const ChatInterface = ({
     return (
       <View style={styles.typingContainer}>
         <View style={styles.typingContent}>
-          {/* Spinning loader */}
           <Animated.View style={[
             styles.spinnerOuter,
             { transform: [{ rotate: spin }] }
@@ -342,7 +328,6 @@ const ChatInterface = ({
             <View style={styles.spinnerSegment3} />
           </Animated.View>
           
-          {/* Pulsing center icon */}
           <Animated.View style={[
             styles.centerIcon,
             { transform: [{ scale: pulseAnim }] }
@@ -355,7 +340,6 @@ const ChatInterface = ({
           </Animated.View>
         </View>
 
-        {/* Horizontal typing text with animated dots */}
         <View style={styles.typingTextContainer}>
           <Text style={styles.typingText}>AI is typing</Text>
           <Animated.Text style={[styles.dot, { opacity: dotAnim1 }]}>.</Animated.Text>
@@ -407,7 +391,6 @@ const ChatInterface = ({
         <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
          <StatusBar barStyle="dark-content" backgroundColor="#F7F4EE" />
          
-         {/* Header */}
          <View style={[styles.header, { paddingTop: insets.top }]}>
            <TouchableOpacity
              style={styles.backButton}
@@ -419,7 +402,7 @@ const ChatInterface = ({
            
            <View style={styles.headerCenter}>
              <Text style={styles.headerTitle} numberOfLines={1}>
-               {conversation?.title || 'New Conversation'}
+               {conversationTitle}
              </Text>
              <View style={styles.statusContainer}>
                <View style={[styles.statusDot, isTyping && styles.statusDotActive]} />
@@ -434,7 +417,6 @@ const ChatInterface = ({
            </TouchableOpacity>
          </View>
 
-         {/* Chat Messages */}
          <KeyboardAvoidingView
            style={styles.chatContainer}
            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -459,7 +441,6 @@ const ChatInterface = ({
              }}
            />
 
-           {/* Input Area */}
            <ChatInput
              onSendMessage={sendMessage}
              disabled={isTyping}

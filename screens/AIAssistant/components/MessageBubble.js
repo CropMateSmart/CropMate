@@ -117,12 +117,62 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
     </View>
   );
 
+  const renderMultimodalMessage = () => (
+    <View style={[
+      styles.multimodalBubble,
+      isUser ? styles.userMultimodalBubble : styles.aiMultimodalBubble,
+    ]}>
+      {message.images && message.images.length > 0 && (
+        <View style={styles.imageGrid}>
+          {message.images.map((image, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => openImageModal(image)}
+              activeOpacity={0.9}
+            >
+              <Image
+                source={{ uri: image.uri }}
+                style={[
+                  styles.messageImage,
+                  message.images.length === 1 && styles.singleImage,
+                  message.images.length === 2 && styles.doubleImage,
+                ]}
+              />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      
+      {message.audioUri && (
+        <View style={styles.audioSection}>
+          <AudioPlayer
+            uri={message.audioUri}
+            duration={message.duration || '0:00'}
+            isUser={isUser}
+          />
+        </View>
+      )}
+      
+      {message.text && message.text.trim() && (
+        <Text style={[styles.multimodalText, isUser ? styles.userText : styles.aiText]}>
+          {message.text}
+        </Text>
+      )}
+      
+      <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
+        {formatMessageTime(message.timestamp)}
+      </Text>
+    </View>
+  );
+
   const renderMessage = () => {
     switch (message.type) {
       case 'image':
         return renderImageMessage();
       case 'audio':
         return renderAudioMessage();
+      case 'multimodal':
+        return renderMultimodalMessage();
       default:
         return renderTextMessage();
     }
@@ -155,7 +205,6 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
         {renderMessage()}
       </Animated.View>
 
-      {/* Image Modal */}
       <Modal
         visible={imageModalVisible}
         transparent
@@ -328,6 +377,30 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E8E8E8',
+  },
+  multimodalBubble: {
+    maxWidth: screenWidth * 0.75,
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingBottom: 8,
+  },
+  userMultimodalBubble: {
+    backgroundColor: '#47C14B',
+  },
+  aiMultimodalBubble: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  audioSection: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  multimodalText: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 4,
+    fontSize: 15,
   },
   imageModal: {
     flex: 1,

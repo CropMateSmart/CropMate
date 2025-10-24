@@ -1,18 +1,16 @@
 // screens/AIAssistant/services/apiService.js
 import axios from 'axios';
 
-// Configure your Flask backend URL
-const API_BASE_URL = 'http://192.168.68.112:5000';
+const API_BASE_URL = 'http://192.168.68.102:5000';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 90000, // 90 seconds for large files and processing
+  timeout: 90000,
   headers: {
     'Accept': 'application/json',
   },
 });
 
-// Error types for better handling
 const ErrorTypes = {
   NETWORK: 'NETWORK_ERROR',
   TIMEOUT: 'TIMEOUT_ERROR',
@@ -21,11 +19,7 @@ const ErrorTypes = {
   UNKNOWN: 'UNKNOWN_ERROR',
 };
 
-/**
- * Parse error and return user-friendly message
- */
 const parseError = (error) => {
-  // Network error (no response from server)
   if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
     return {
       type: ErrorTypes.TIMEOUT,
@@ -37,16 +31,14 @@ const parseError = (error) => {
   if (error.code === 'ERR_NETWORK' || !error.response) {
     return {
       type: ErrorTypes.NETWORK,
-      message: 'Unable to connect to the AI service. Please check your internet connection and ensure the server is running.',
+      message: 'Unable to connect to the AI service. Please check your internet connection and ensure you are on the same network as the server.',
       technicalError: error.message,
     };
   }
 
-  // Server responded with error
   if (error.response) {
     const { status, data } = error.response;
 
-    // Use backend's error message if available
     if (data && data.response) {
       return {
         type: ErrorTypes.SERVER,
@@ -56,7 +48,6 @@ const parseError = (error) => {
       };
     }
 
-    // Handle specific status codes
     switch (status) {
       case 400:
         return {
@@ -120,7 +111,6 @@ const parseError = (error) => {
     }
   }
 
-  // Unknown error
   return {
     type: ErrorTypes.UNKNOWN,
     message: 'An unexpected error occurred. Please try again.',
@@ -128,9 +118,6 @@ const parseError = (error) => {
   };
 };
 
-/**
- * Validate message data before sending
- */
 const validateMessageData = (messageData) => {
   if (!messageData) {
     throw new Error('Message data is required');
@@ -138,7 +125,6 @@ const validateMessageData = (messageData) => {
 
   const { type, text, images, audioUri } = messageData;
 
-  // Check if there's any content
   const hasText = text && text.trim().length > 0;
   const hasImages = images && images.length > 0;
   const hasAudio = audioUri && audioUri.length > 0;
@@ -147,7 +133,6 @@ const validateMessageData = (messageData) => {
     throw new Error('Message must contain text, image, or audio');
   }
 
-  // Validate image URIs
   if (hasImages) {
     for (const image of images) {
       if (!image.uri) {
@@ -159,30 +144,21 @@ const validateMessageData = (messageData) => {
   return true;
 };
 
-/**
- * Create FormData from message data
- */
 const createFormData = (messageData, conversationId) => {
   const formData = new FormData();
 
-  // Add conversation ID
   if (conversationId) {
     formData.append('conversation_id', conversationId);
   }
 
-  // Add text message if exists
   if (messageData.text && messageData.text.trim()) {
     formData.append('message', messageData.text.trim());
   }
 
-  // Add Google Search flag if needed (for future enhancement)
-  // formData.append('use_search', 'false');
-
-  // Handle different message types
   switch (messageData.type) {
     case 'image':
       if (messageData.images && messageData.images.length > 0) {
-        const image = messageData.images[0]; // Backend handles one image
+        const image = messageData.images[0];
         const imageFile = {
           uri: image.uri,
           type: image.type || 'image/jpeg',
@@ -204,7 +180,6 @@ const createFormData = (messageData, conversationId) => {
       break;
 
     case 'multimodal':
-      // Add image
       if (messageData.images && messageData.images.length > 0) {
         const image = messageData.images[0];
         const imageFile = {
@@ -215,7 +190,6 @@ const createFormData = (messageData, conversationId) => {
         formData.append('image', imageFile);
       }
 
-      // Add audio
       if (messageData.audioUri) {
         const audioFile = {
           uri: messageData.audioUri,
@@ -228,49 +202,28 @@ const createFormData = (messageData, conversationId) => {
 
     case 'text':
     default:
-      // Text is already added above
       break;
   }
 
   return formData;
 };
 
-/**
- * Send message to Gemini AI through Flask backend
- * @param {Object} messageData - Message data including text, images, audio
- * @param {string} conversationId - Unique conversation ID
- * @returns {Promise<Object>} - Response object with success status and data/error
- */
 export const sendMessageToAI = async (messageData, conversationId) => {
   try {
-    // Validate input
     validateMessageData(messageData);
 
-    // Create form data
     const formData = createFormData(messageData, conversationId);
 
-    // Log request info (for debugging)
-    const logInfo = {
-      type: messageData.type,
-      hasText: !!(messageData.text && messageData.text.trim()),
-      hasImages: messageData.images?.length || 0,
-      hasAudio: !!messageData.audioUri,
-      conversationId: conversationId || 'new',
-    };
-
-    // Send request
     const response = await apiClient.post('/api/chatbot', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
 
-    // Validate response
     if (!response.data) {
       throw new Error('Empty response from server');
     }
 
-    // Check response status
     if (response.data.status === 'error') {
       return {
         success: false,
@@ -280,12 +233,12 @@ export const sendMessageToAI = async (messageData, conversationId) => {
       };
     }
 
-    // Success response
     return {
       success: true,
       data: {
         response: response.data.response,
         conversation_id: response.data.conversation_id,
+        conversation_title: response.data.conversation_title,
         processing_time: response.data.processing_time,
         grounding_metadata: response.data.grounding_metadata,
       },
@@ -294,7 +247,6 @@ export const sendMessageToAI = async (messageData, conversationId) => {
     };
 
   } catch (error) {
-    // Parse error and return structured response
     const parsedError = parseError(error);
 
     return {
@@ -308,14 +260,10 @@ export const sendMessageToAI = async (messageData, conversationId) => {
   }
 };
 
-/**
- * Test backend connection
- * @returns {Promise<boolean>} - True if connected, false otherwise
- */
 export const testConnection = async () => {
   try {
     const response = await apiClient.get('/health', {
-      timeout: 5000, // Short timeout for health check
+      timeout: 5000,
     });
     return response.status === 200;
   } catch (error) {
@@ -323,11 +271,6 @@ export const testConnection = async () => {
   }
 };
 
-/**
- * Clear a specific chat session on the backend
- * @param {string} conversationId - Conversation ID to clear
- * @returns {Promise<Object>} - Response object
- */
 export const clearChatSession = async (conversationId) => {
   try {
     if (!conversationId) {
@@ -357,7 +300,6 @@ export const clearChatSession = async (conversationId) => {
   }
 };
 
-// Export error types for use in components
 export { ErrorTypes };
 
 export default {

@@ -70,14 +70,12 @@ const ChatInput = ({ onSendMessage, disabled }) => {
 
     setIsSending(true);
     
-    // Build message content before clearing
     const messageContent = buildMessagePayload();
     
     // Clear input IMMEDIATELY
     resetInputState();
     
     try {
-      // Animate send button
       Animated.sequence([
         Animated.timing(sendButtonScale, {
           toValue: 0.8,
@@ -106,6 +104,15 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     setRecordingUri(null);
     setInputHeight(minInputHeight);
     setShowMediaOptions(false);
+    
+    // Reset media button rotation to "+" icon
+    Animated.spring(mediaButtonRotate, {
+      toValue: 0,
+      useNativeDriver: true,
+      tension: 50,
+      friction: 5,
+    }).start();
+    
     Keyboard.dismiss();
   };
 
@@ -113,7 +120,7 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     setRecordingUri(uri);
     setIsRecording(false);
     
-    // Auto-send audio if no other content
+    // Auto-send audio ONLY if no other content
     if (!inputText.trim() && selectedImages.length === 0) {
       const audioMessage = {
         type: 'audio',
@@ -121,7 +128,6 @@ const ChatInput = ({ onSendMessage, disabled }) => {
         text: '',
       };
       
-      // Clear and send immediately
       setRecordingUri(null);
       onSendMessage(audioMessage);
     }
@@ -157,7 +163,15 @@ const ChatInput = ({ onSendMessage, disabled }) => {
 
     if (!result.canceled) {
       setSelectedImages([...selectedImages, ...result.assets]);
+      
+      // Close media options and reset icon to "+"
       setShowMediaOptions(false);
+      Animated.spring(mediaButtonRotate, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 5,
+      }).start();
     }
   };
 
@@ -175,13 +189,32 @@ const ChatInput = ({ onSendMessage, disabled }) => {
 
     if (!result.canceled) {
       setSelectedImages([...selectedImages, ...result.assets]);
+      
+      // Close media options and reset icon to "+"
       setShowMediaOptions(false);
+      Animated.spring(mediaButtonRotate, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 5,
+      }).start();
     }
   };
 
   const removeImage = (index) => {
     const updated = selectedImages.filter((_, i) => i !== index);
     setSelectedImages(updated);
+    
+    // If no images left and media options are open, close them
+    if (updated.length === 0 && showMediaOptions) {
+      setShowMediaOptions(false);
+      Animated.spring(mediaButtonRotate, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 5,
+      }).start();
+    }
   };
 
   const handleContentSizeChange = (event) => {
@@ -203,6 +236,9 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     ],
   };
 
+  // Allow audio recording even with images present
+  // Disable audio only when text is being typed
+  const showAudioButton = !isRecording && !inputText.trim() && !recordingUri;
   const isSendDisabled = isSending || disabled || (!inputText.trim() && selectedImages.length === 0 && !recordingUri);
 
   return (
@@ -226,6 +262,20 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             </View>
           ))}
         </ScrollView>
+      )}
+
+      {/* Audio Recording Indicator */}
+      {recordingUri && !isRecording && (
+        <View style={styles.audioRecordedStrip}>
+          <Ionicons name="mic-circle" size={20} color="#47C14B" />
+          <Text style={styles.audioRecordedText}>Audio recorded</Text>
+          <TouchableOpacity
+            onPress={() => setRecordingUri(null)}
+            style={styles.removeAudioButton}
+          >
+            <Ionicons name="close-circle" size={18} color="#FF4444" />
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Audio Recording UI */}
@@ -271,8 +321,8 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             accessibilityLabel="Message input"
           />
 
-          {/* Send Button */}
-          {!isRecording && (
+          {/* Send Button - Show when there's content to send */}
+          {!isRecording && (inputText.trim() || selectedImages.length > 0 || recordingUri) && (
             <Animated.View style={{ transform: [{ scale: sendButtonScale }] }}>
               <TouchableOpacity
                 style={[
@@ -293,8 +343,8 @@ const ChatInput = ({ onSendMessage, disabled }) => {
             </Animated.View>
           )}
 
-          {/* Audio Button */}
-          {!isRecording && !inputText.trim() && selectedImages.length === 0 && !recordingUri && (
+          {/* Audio Button - Allow with images, but not with text */}
+          {showAudioButton && (
             <TouchableOpacity
               style={styles.audioButton}
               onPress={() => setIsRecording(true)}
@@ -448,6 +498,25 @@ const styles = StyleSheet.create({
     right: -8,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
+  },
+  audioRecordedStrip: {
+    backgroundColor: '#F0FFF0',
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  audioRecordedText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#47C14B',
+    fontWeight: '500',
+  },
+  removeAudioButton: {
+    padding: 4,
   },
 });
 
