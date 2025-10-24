@@ -23,12 +23,7 @@ const CropStats = ({ stats }) => {
       icon: 'alert-circle',
       color: '#FF9800'
     },
-    {
-      label: 'Ready to Harvest',
-      value: stats?.readyToHarvest || 0,
-      icon: 'calendar-check',
-      color: '#2196F3'
-    }
+
   ];
 
   return (

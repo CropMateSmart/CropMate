@@ -17,7 +17,6 @@ const FilterSortBar = ({
   const filterOptions = [
     { key: FILTER_OPTIONS.ALL, label: 'All Crops', icon: 'leaf' },
     { key: FILTER_OPTIONS.NEEDS_CARE, label: 'Needs Care', icon: 'alert-circle' },
-    { key: FILTER_OPTIONS.READY_HARVEST, label: 'Ready to Harvest', icon: 'checkmark-circle' },
     { key: 'vegetable', label: 'Vegetables', icon: 'nutrition' },
     { key: 'fruit', label: 'Fruits', icon: 'apple' },
   ];
@@ -25,7 +24,6 @@ const FilterSortBar = ({
   const sortOptions = [
     { key: SORT_OPTIONS.NAME, label: 'Name', icon: 'text' },
     { key: SORT_OPTIONS.PLANT_DATE, label: 'Plant Date', icon: 'calendar' },
-    { key: SORT_OPTIONS.HARVEST_DATE, label: 'Harvest Date', icon: 'time' },
     { key: SORT_OPTIONS.HEALTH, label: 'Health Status', icon: 'pulse' },
   ];
 

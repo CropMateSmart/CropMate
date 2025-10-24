@@ -23,7 +23,7 @@ import ViewToggle from './components/ViewToggle';
 import CropCard from './components/CropCard';
 import AddCropModal from './components/AddCropModal';
 import CropStats from './components/CropStats';
-import CropSummaryModal from './components/CropSummaryModal'; // Add this import
+import CropSummaryModal from './components/CropSummaryModal';
 
 // Hooks & Utils
 import { useCrops } from './hooks/useCrops';
@@ -42,8 +42,8 @@ const MyCropsScreen = ({ navigation }) => {
   const [viewMode, setViewMode] = useState('list');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCrop, setEditingCrop] = useState(null);
-  const [selectedCrop, setSelectedCrop] = useState(null); // Add this state
-  const [showSummaryModal, setShowSummaryModal] = useState(false); // Add this state
+  const [selectedCrop, setSelectedCrop] = useState(null);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Hooks
   const { crops, loading, addCrop, updateCrop, deleteCrop, getCropStats, refreshCrops } = useCrops();
@@ -62,15 +62,12 @@ const MyCropsScreen = ({ navigation }) => {
     .filter(crop => {
       // Search filter
       const matchesSearch = crop.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                           crop.variety.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            crop.location.toLowerCase().includes(searchQuery.toLowerCase());
       
       // Type filter
       const matchesFilter = activeFilter === FILTER_OPTIONS.ALL ? true :
                            activeFilter === FILTER_OPTIONS.NEEDS_CARE ? 
                            (crop.health === HEALTH_STATUS.FAIR.label || crop.health === HEALTH_STATUS.POOR.label) :
-                           activeFilter === FILTER_OPTIONS.READY_HARVEST ?
-                           crop.growthStage === 'Harvesting' :
                            crop.type === activeFilter;
 
       return matchesSearch && matchesFilter;
@@ -81,8 +78,6 @@ const MyCropsScreen = ({ navigation }) => {
           return a.name.localeCompare(b.name);
         case SORT_OPTIONS.PLANT_DATE:
           return new Date(b.plantedDate) - new Date(a.plantedDate);
-        case SORT_OPTIONS.HARVEST_DATE:
-          return new Date(a.expectedHarvestDate) - new Date(b.expectedHarvestDate);
         case SORT_OPTIONS.HEALTH:
           const healthOrder = { 
             [HEALTH_STATUS.EXCELLENT.label]: 0, 
@@ -143,7 +138,6 @@ const MyCropsScreen = ({ navigation }) => {
     setShowAddModal(true);
   };
 
-  // Add this new handler for crop summary
   const handleCropPress = (crop) => {
     setSelectedCrop(crop);
     setShowSummaryModal(true);
@@ -173,14 +167,14 @@ const MyCropsScreen = ({ navigation }) => {
             viewMode="grid"
             onEdit={handleEditPress}
             onDelete={handleDeleteCrop}
-            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+            onPress={() => handleCropPress(item)}
           />
         )}
         keyExtractor={item => item.id}
         numColumns={2}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
-        key="grid" // Add key to force re-render when view mode changes
+        key="grid"
       />
     </View>
   );
@@ -195,13 +189,13 @@ const MyCropsScreen = ({ navigation }) => {
             viewMode="list"
             onEdit={handleEditPress}
             onDelete={handleDeleteCrop}
-            onPress={() => handleCropPress(item)} // Updated to use handleCropPress
+            onPress={() => handleCropPress(item)}
           />
         )}
         keyExtractor={item => item.id}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
-        key="list" // Add key to force re-render when view mode changes
+        key="list"
       />
     </View>
   );
@@ -291,7 +285,7 @@ const MyCropsScreen = ({ navigation }) => {
           <SearchBar
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search crops by name, variety, or location..."
+            placeholder="Search crops by name or location..."
           />
 
           {/* Crop Statistics */}
@@ -390,20 +384,20 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8, // Reduced from 12 to 8
+    gap: 8,
   },
   addButton: {
-    width: 40, // Reduced from 44
-    height: 40, // Reduced from 44
+    width: 40,
+    height: 40,
     borderRadius: 20,
     backgroundColor: '#4CAF50',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 2 }, // Reduced from 4
-    shadowOpacity: 0.2, // Reduced from 0.3
-    shadowRadius: 4, // Reduced from 8
-    elevation: 2, // Reduced from 4
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   scrollView: {
     flex: 1,

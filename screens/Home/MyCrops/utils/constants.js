@@ -3,15 +3,10 @@ export const CROP_TYPES = {
   VEGETABLE: 'Vegetable',
   FRUIT: 'Fruit', 
   GRAIN: 'Grain',
-  LEGUME: 'Legume',
-  ROOT: 'Root Vegetable',
-  LEAFY_GREEN: 'Leafy Green',
   HERB: 'Herb'
 };
 
 export const GROWTH_STAGES = {
-  PLANNING: 'Planning',
-  SEEDLING: 'Seedling', 
   VEGETATIVE: 'Vegetative',
   FLOWERING: 'Flowering',
   FRUITING: 'Fruiting',
@@ -36,14 +31,12 @@ export const SOIL_TYPES = {
 export const FILTER_OPTIONS = {
   ALL: 'all',
   NEEDS_CARE: 'needs_care',
-  READY_HARVEST: 'ready_harvest',
   BY_TYPE: 'type'
 };
 
 export const SORT_OPTIONS = {
   NAME: 'name',
   PLANT_DATE: 'plant_date', 
-  HARVEST_DATE: 'harvest_date',
   HEALTH: 'health'
 };
 

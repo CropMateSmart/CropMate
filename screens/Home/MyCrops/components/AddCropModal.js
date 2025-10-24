@@ -45,7 +45,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   const [formData, setFormData] = useState({
     name: editCrop?.name || '',
     type: editCrop?.type || CROP_TYPES.VEGETABLE,
-    variety: editCrop?.variety || '',
     plantedDate: editCrop?.plantedDate || new Date().toISOString().split('T')[0],
     expectedHarvestDate: editCrop?.expectedHarvestDate || '',
     growthStage: editCrop?.growthStage || GROWTH_STAGES.SEEDLING,
@@ -81,7 +80,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     setFormData({
       name: '',
       type: CROP_TYPES.VEGETABLE,
-      variety: '',
       plantedDate: new Date().toISOString().split('T')[0],
       expectedHarvestDate: '',
       growthStage: GROWTH_STAGES.SEEDLING,
@@ -147,7 +145,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   };
 
   const CropEmojiPicker = () => {
-    const emojis = ['🌱', '🌽', '🍅', '🥬', '🥕', '🍓', '🫑', '🥦', '🍆', '🌶️'];
+    const emojis = ['🌱', '🌽', '🍅', '🥕', '🍓', '🥦'];
     
     return (
       <View style={styles.emojiSection}>
@@ -395,16 +393,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
               />
               {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
             </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Variety</Text>
-              <TextInput
-                style={styles.input}
-                value={formData.variety}
-                onChangeText={(text) => updateField('variety', text)}
-                placeholder="e.g., Cherry, Sweet Corn, Romaine"
-              />
-            </View>
           </View>
 
           {/* Emoji Picker */}
@@ -476,25 +464,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
             />
           </View>
 
-          {/* Dates */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Dates</Text>
-            
-            <DatePickerField
-              label="Planted Date"
-              value={formData.plantedDate}
-              onPress={() => setShowPlantedDatePicker(true)}
-              placeholder="Select planted date"
-            />
-
-            <DatePickerField
-              label="Expected Harvest Date"
-              value={formData.expectedHarvestDate}
-              onPress={() => setShowHarvestDatePicker(true)}
-              placeholder="Select expected harvest date"
-            />
-          </View>
-
           {/* Notes */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Additional Notes</Text>
@@ -533,22 +502,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           onClose={() => setShowAreaDropdown(false)}
         />
 
-        {/* Custom Date Pickers */}
-        <DatePickerModal
-          visible={showPlantedDatePicker}
-          value={formData.plantedDate}
-          onChange={handlePlantedDateChange}
-          onClose={() => setShowPlantedDatePicker(false)}
-          title="Select Planted Date"
-        />
-
-        <DatePickerModal
-          visible={showHarvestDatePicker}
-          value={formData.expectedHarvestDate}
-          onChange={handleHarvestDateChange}
-          onClose={() => setShowHarvestDatePicker(false)}
-          title="Select Harvest Date"
-        />
       </View>
     </Modal>
   );

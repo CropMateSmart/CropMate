@@ -157,7 +157,7 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
                   <Text style={styles.cropEmoji}>{crop.image}</Text>
                   <View style={styles.titleContainer}>
                     <Text style={styles.cropName}>{crop.name}</Text>
-                    <Text style={styles.cropVariety}>{crop.variety}</Text>
+                   
                   </View>
                   <View style={[styles.healthBadge, { backgroundColor: healthConfig.color }]}>
                     <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
@@ -344,12 +344,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: '#2E2E2E',
-    textAlign: 'center',
-  },
-  cropVariety: {
-    fontSize: 18,
-    color: '#7B7B7B',
-    marginTop: 4,
     textAlign: 'center',
   },
   healthBadge: {

@@ -66,7 +66,6 @@ const CropCard = ({
           <Text style={styles.emoji}>{crop.image}</Text>
           <View style={styles.titleSection}>
             <Text style={styles.name}>{crop.name}</Text>
-            <Text style={styles.variety}>{crop.variety}</Text>
           </View>
           <View style={[styles.healthIndicator, { backgroundColor: healthConfig.color }]}>
             <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
@@ -151,11 +150,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#2E2E2E',
   },
-  variety: {
-    fontSize: 14,
-    color: '#7B7B7B',
-    marginTop: 2,
-  },
+
   healthIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
