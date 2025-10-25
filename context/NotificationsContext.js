@@ -1,6 +1,6 @@
 // context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { Alert } from 'react-native';
+import Toast from 'react-native-toast-message';
 
 const NotificationsContext = createContext();
 
@@ -18,7 +18,7 @@ export const NotificationsProvider = ({ children }) => {
       id: '1',
       title: 'Irrigation Alert',
       message: 'Field A soil moisture is below optimal level (15%)',
-      timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
+      timestamp: new Date(Date.now() - 1000 * 60 * 30),
       type: 'alert',
       read: false,
     },
@@ -26,7 +26,7 @@ export const NotificationsProvider = ({ children }) => {
       id: '2',
       title: 'Weather Update',
       message: 'Rain expected in your area tomorrow. Consider adjusting irrigation schedule.',
-      timestamp: new Date(Date.now() - 1000 * 60 * 120), // 2 hours ago
+      timestamp: new Date(Date.now() - 1000 * 60 * 120),
       type: 'info',
       read: false,
     }
@@ -40,7 +40,7 @@ export const NotificationsProvider = ({ children }) => {
     setUnreadCount(count);
   }, [notifications]);
 
-  // SIMPLE NOTIFICATION WITH POP-UP
+  // ENHANCED NOTIFICATION WITH TOAST
   const addNotification = (title, message, type = 'info', showPopup = true) => {
     const newNotification = {
       id: Date.now().toString(),
@@ -53,44 +53,51 @@ export const NotificationsProvider = ({ children }) => {
 
     setNotifications(prev => [newNotification, ...prev]);
 
-    // SHOW POP-UP ALERT
+    // SHOW TOAST NOTIFICATION (top of screen)
     if (showPopup) {
-      Alert.alert(
-        `🔔 ${title}`,
-        message,
-        [{ text: 'OK' }]
-      );
+      const toastType = type === 'alert' ? 'error' : 'success';
+      
+      Toast.show({
+        type: toastType,
+        position: 'top',
+        text1: title,
+        text2: message,
+        visibilityTime: 4000,
+        autoHide: true,
+        topOffset: 60, // Below status bar
+        onPress: () => Toast.hide(),
+      });
     }
 
     console.log('REAL-TIME NOTIFICATION:', { title, message, type });
   };
 
   // SPECIAL FUNCTION FOR CROP SCHEDULING
-const addCropScheduleNotification = (cropName, date, action = 'scheduled', activityType = 'planting') => {
-  const actions = {
-    'scheduled': 'scheduled for',
-    'updated': 'updated for', 
-    'deleted': 'deleted for'
-  };
-   // Map activity types to display names
-  const activityNames = {
-    'planting': 'planting',
-    'irrigation': 'irrigation',
-    'fertilizing': 'fertilizing',
-    'harvesting': 'harvesting',
-    'pruning': 'pruning',
-    'spraying': 'spraying'
-    // Add more as needed
-  };
+  const addCropScheduleNotification = (cropName, date, action = 'scheduled', activityType = 'planting') => {
+    const actions = {
+      'scheduled': 'scheduled for',
+      'updated': 'updated for', 
+      'deleted': 'deleted for'
+    };
+    
+    const activityNames = {
+      'planting': 'planting',
+      'irrigation': 'irrigation',
+      'fertilizing': 'fertilizing',
+      'harvesting': 'harvesting',
+      'pruning': 'pruning',
+      'spraying': 'spraying'
+    };
+
     const displayActivity = activityNames[activityType] || activityType;
 
-     addNotification(
-    '🌱 Farm Activity Scheduled',
-    `${cropName} ${displayActivity} ${actions[action]} ${new Date(date).toLocaleDateString()}`,
-    'info',
-    true
-  );
-};
+    addNotification(
+      '🌱 Farm Activity Scheduled',
+      `${cropName} ${displayActivity} ${actions[action]} ${new Date(date).toLocaleDateString()}`,
+      'info',
+      true
+    );
+  };
 
   // SPECIAL FUNCTION FOR WEATHER ALERTS
   const addWeatherAlert = (message, severity = 'warning') => {
@@ -98,7 +105,7 @@ const addCropScheduleNotification = (cropName, date, action = 'scheduled', activ
       '🌧️ Weather Alert',
       message,
       severity,
-      true // Show pop-up
+      true
     );
   };
 
@@ -131,13 +138,15 @@ const addCropScheduleNotification = (cropName, date, action = 'scheduled', activ
     markAllAsRead,
     deleteNotification,
     addNotification,
-    addCropScheduleNotification, // ADD THIS
-    addWeatherAlert // ADD THIS
+    addCropScheduleNotification,
+    addWeatherAlert
   };
 
   return (
     <NotificationsContext.Provider value={value}>
       {children}
+      {/* Toast Component - Renders at the root level */}
+      <Toast />
     </NotificationsContext.Provider>
   );
 };
