@@ -56,9 +56,8 @@ const ChatInterface = ({
       }
       
       await AsyncStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(conversations));
-      console.log('Conversation saved to storage');
     } catch (error) {
-      console.error('Storage save error:', error);
+      
     }
   };
 
@@ -580,7 +579,7 @@ const ChatInterface = ({
      alignItems: 'center',
      paddingHorizontal: 8,
      paddingVertical: 12,
-     marginLeft: 8,
+     marginLeft: -8,
    },
    typingContent: {
      width: 50,
