@@ -50,3 +50,6 @@ expo install expo-location
 
 # babel.config.js
 npx expo install babel-preset-expo
+
+# Notification
+npm install react-native-toast-message
