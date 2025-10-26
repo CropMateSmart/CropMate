@@ -30,10 +30,14 @@ import { useCrops } from './hooks/useCrops';
 import { FILTER_OPTIONS, SORT_OPTIONS, HEALTH_STATUS } from './utils/constants';
 import { sampleCrops } from './data/sampleData';
 
+import { useNotifications } from '../../../context/NotificationsContext';
+
 const { width: screenWidth } = Dimensions.get('window');
 
 const MyCropsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+
+  const { addNotification } = useNotifications();
   
   // State
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,10 +95,19 @@ const MyCropsScreen = ({ navigation }) => {
       }
     });
 
-  // Handlers
+  // UPDATED HANDLERS WITH NOTIFICATIONS
   const handleAddCrop = async (cropData) => {
     try {
       await addCrop(cropData);
+      
+      // ADD NOTIFICATION FOR CROP ADDED
+      addNotification(
+        '🌱 Crop Added Successfully',
+        `${cropData.name} has been added to your crops`,
+        'success',
+        true
+      );
+      
       Alert.alert('Success', 'Crop added successfully!');
     } catch (error) {
       Alert.alert('Error', 'Failed to add crop');
@@ -104,6 +117,15 @@ const MyCropsScreen = ({ navigation }) => {
   const handleEditCrop = async (cropData) => {
     try {
       await updateCrop(editingCrop.id, cropData);
+      
+      // ADD NOTIFICATION FOR CROP UPDATED
+      addNotification(
+        '✏️ Crop Updated Successfully',
+        `${cropData.name} details have been updated`,
+        'info',
+        true
+      );
+      
       Alert.alert('Success', 'Crop updated successfully!');
       setEditingCrop(null);
     } catch (error) {
@@ -123,6 +145,15 @@ const MyCropsScreen = ({ navigation }) => {
           onPress: async () => {
             try {
               await deleteCrop(crop.id);
+              
+              // ADD NOTIFICATION FOR CROP DELETED
+              addNotification(
+                '🗑️ Crop Deleted',
+                `${crop.name} has been removed from your crops`,
+                'info',
+                true
+              );
+              
               Alert.alert('Success', 'Crop deleted successfully!');
             } catch (error) {
               Alert.alert('Error', 'Failed to delete crop');
@@ -132,6 +163,36 @@ const MyCropsScreen = ({ navigation }) => {
       ]
     );
   };
+
+  // ADD HEALTH CHECK NOTIFICATIONS
+  const checkCropHealthNotifications = () => {
+    crops.forEach(crop => {
+      if (crop.health === HEALTH_STATUS.POOR.label && !crop.healthNotified) {
+        addNotification(
+          '⚠️ Crop Health Alert',
+          `${crop.name} is in poor health and needs immediate attention`,
+          'alert',
+          true
+        );
+        // You might want to mark it as notified in your crop data
+        // to avoid duplicate notifications
+      } else if (crop.health === HEALTH_STATUS.FAIR.label && !crop.healthNotified) {
+        addNotification(
+          '🔍 Crop Needs Care',
+          `${crop.name} needs some care to improve its health`,
+          'info',
+          true
+        );
+      }
+    });
+  };
+
+  // CHECK CROP HEALTH WHEN CROPS CHANGE
+  useEffect(() => {
+    if (crops.length > 0) {
+      checkCropHealthNotifications();
+    }
+  }, [crops]);
 
   const handleEditPress = (crop) => {
     setEditingCrop(crop);

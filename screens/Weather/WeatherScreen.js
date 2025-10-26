@@ -1,5 +1,5 @@
 // screens/Weather/WeatherScreen.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react'; // ADD useRef HERE
 import {
   View,
   Text,
@@ -17,15 +17,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from '../../firebase';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { fetchWeatherData } from '../../services/weatherService';
+import { useNotifications } from '../../context/NotificationsContext';
 
 const WeatherScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { addWeatherAlert } = useNotifications(); 
   const [farms, setFarms] = useState([]);
   const [selectedFarm, setSelectedFarm] = useState(null);
   const [showFarmSelector, setShowFarmSelector] = useState(false);
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const highTempNotifiedRef = useRef(false);
+  const lowTempNotifiedRef = useRef(false);
 
   // Fetch user's farms
   useEffect(() => {
@@ -53,17 +57,45 @@ const WeatherScreen = ({ navigation }) => {
     return unsubscribe;
   }, []);
 
-  // Real weather API call
+  const checkTemperatureAlerts = (temperature) => {
+    if (temperature > 28 && !highTempNotifiedRef.current) {
+      addWeatherAlert(
+        `High temperature warning: ${temperature}°C. Consider shading and extra irrigation for your crops.`,
+        'warning'
+      );
+      highTempNotifiedRef.current = true;
+      lowTempNotifiedRef.current = false; // Reset low temp flag
+    } 
+    else if (temperature < 10 && !lowTempNotifiedRef.current) {
+      addWeatherAlert(
+        `Low temperature alert: ${temperature}°C. Protect sensitive crops from cold damage.`,
+        'warning'
+      );
+      lowTempNotifiedRef.current = true;
+      highTempNotifiedRef.current = false; // Reset high temp flag
+    }
+    // Reset flags when temperature is in normal range
+    else if (temperature >= 10 && temperature <= 28) {
+      highTempNotifiedRef.current = false;
+      lowTempNotifiedRef.current = false;
+    }
+  };
+
+  // Real weather API call - FIXED TO INCLUDE TEMPERATURE CHECK
   const fetchRealWeatherData = async (location) => {
     setLoading(true);
     setError(null);
     try {
       const realWeatherData = await fetchWeatherData(location);
       setWeatherData(realWeatherData);
+      
+      // ADD THIS: CHECK TEMPERATURE AND SEND NOTIFICATIONS
+      if (realWeatherData && realWeatherData.temperature !== undefined) {
+        checkTemperatureAlerts(realWeatherData.temperature);
+      }
+      
     } catch (error) {
-      // console.error('Error fetching real weather data:', error);
       setError('Failed to fetch weather data. Please check your location and try again.');
-      // Alert.alert('Error', 'Failed to fetch weather data. Please check your location and try again.');
     }
     setLoading(false);
   };
@@ -140,6 +172,27 @@ const WeatherScreen = ({ navigation }) => {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
       >
+
+        {/* ADD TEMPERATURE ALERT BANNER WHEN EXTREME TEMPERATURES */}
+        {weatherData && (weatherData.temperature > 28 || weatherData.temperature < 10) && (
+          <View style={[
+            styles.tempAlertBanner,
+            weatherData.temperature > 28 ? styles.highTempAlert : styles.lowTempAlert
+          ]}>
+            <MaterialCommunityIcons 
+              name={weatherData.temperature > 28 ? "thermometer-high" : "thermometer-low"} 
+              size={20} 
+              color="#fff" 
+            />
+            <Text style={styles.tempAlertText}>
+              {weatherData.temperature > 28 
+                ? `High Temperature: ${weatherData.temperature}°C` 
+                : `Low Temperature: ${weatherData.temperature}°C`
+              }
+            </Text>
+          </View>
+        )}
+
         {error && (
           <View style={styles.errorCard}>
             <MaterialCommunityIcons name="alert-circle" size={24} color="#FF6B6B" />
@@ -166,7 +219,13 @@ const WeatherScreen = ({ navigation }) => {
             >
               <View style={styles.currentWeatherHeader}>
                 <View style={styles.weatherLeft}>
-                  <Text style={styles.temperature}>{weatherData.temperature}°C</Text>
+                  <Text style={[
+                    styles.temperature,
+                    weatherData.temperature > 28 && styles.highTemperature,
+                    weatherData.temperature < 10 && styles.lowTemperature
+                  ]}>
+                    {weatherData.temperature}°C
+                  </Text>
                   <Text style={styles.weatherCondition}>{weatherData.condition}</Text>
                   <Text style={styles.farmName}>{selectedFarm?.name}</Text>
                   <Text style={styles.locationName}>{weatherData.locationName}</Text>
@@ -336,6 +395,35 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAF8',
+  },
+
+  // ADD NEW STYLES FOR TEMPERATURE ALERTS
+  tempAlertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginHorizontal: 20,
+    marginBottom: 16,
+  },
+  highTempAlert: {
+    backgroundColor: 'rgba(255, 152, 0, 0.9)',
+  },
+  lowTempAlert: {
+    backgroundColor: 'rgba(33, 150, 243, 0.9)',
+  },
+  tempAlertText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  highTemperature: {
+    color: '#FF5722',
+  },
+  lowTemperature: {
+    color: '#2196F3',
   },
   header: {
     flexDirection: 'row',
