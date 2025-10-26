@@ -44,3 +44,6 @@ app.py
 .env
 s.py
 system_instruction.txt
+.env
+system_instruction.txt
+config.js
