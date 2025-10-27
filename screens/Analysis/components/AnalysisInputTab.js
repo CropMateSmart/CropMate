@@ -9,7 +9,6 @@ import {
   Image,
   Alert,
   Animated,
-  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -19,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDevice } from '../../../context/DeviceContext';
 import ScannerAnimation from './ScannerAnimation';
 import AnalysisResult from './AnalysisResult';
+import AnalysisLoadingScreen from './AnalysisLoadingScreen';
 
 const AnalysisInputTab = ({ toolConfig }) => {
   const [selectedImage, setSelectedImage] = useState(null);
@@ -28,30 +28,28 @@ const AnalysisInputTab = ({ toolConfig }) => {
   const [showScanner, setShowScanner] = useState(false);
   const { realTimeData, connectedDevice } = useDevice();
 
-  const progressAnim = useRef(new Animated.Value(0)).current;
-
-    const requestCameraPermission = async () => {
+  const requestCameraPermission = async () => {
     try {
-        const { status } = await Camera.requestCameraPermissionsAsync();
-        if (status !== 'granted') {
+      const { status } = await Camera.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
         Alert.alert(
-            'Permission Required',
-            'Camera permission is needed to scan plants.',
-            [{ text: 'OK' }]
+          'Permission Required',
+          'Camera permission is needed to scan plants.',
+          [{ text: 'OK' }]
         );
         return false;
-        }
-        return true;
+      }
+      return true;
     } catch (error) {
-        console.error('Camera permission error:', error);
-        Alert.alert(
+      console.error('Camera permission error:', error);
+      Alert.alert(
         'Camera Error',
         'Unable to access camera. Please check permissions.',
         [{ text: 'OK' }]
-        );
-        return false;
+      );
+      return false;
     }
-    };
+  };
 
   const handleTakePhoto = async () => {
     const hasPermission = await requestCameraPermission();
@@ -62,6 +60,7 @@ const AnalysisInputTab = ({ toolConfig }) => {
 
   const handleCapture = async (photo) => {
     setShowScanner(false);
+    // Use the full captured image without any cropping
     setSelectedImage({ uri: photo.uri });
   };
 
@@ -78,12 +77,12 @@ const AnalysisInputTab = ({ toolConfig }) => {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
+      allowsEditing: false, // Changed to false to keep original image
+      quality: 1, // Maximum quality
     });
 
     if (!result.canceled) {
+      // Use the full original image without any modifications
       setSelectedImage({ uri: result.assets[0].uri });
     }
   };
@@ -171,6 +170,24 @@ const AnalysisInputTab = ({ toolConfig }) => {
     }
   };
 
+  const handleCancelAnalysis = () => {
+    Alert.alert(
+      'Cancel Analysis',
+      'Are you sure you want to cancel the analysis?',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes',
+          style: 'destructive',
+          onPress: () => {
+            setIsAnalyzing(false);
+            setAnalysisProgress(0);
+          },
+        },
+      ]
+    );
+  };
+
   const saveToHistory = async (result) => {
     try {
       const historyKey = `@analysis_history_${toolConfig.id}`;
@@ -231,192 +248,164 @@ const AnalysisInputTab = ({ toolConfig }) => {
   }
 
   return (
-    <ScrollView 
-      style={styles.container}
-      contentContainerStyle={styles.contentContainer}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* IoT Device Status Card */}
-      {connectedDevice && realTimeData && (
-        <View style={styles.iotCard}>
-          <LinearGradient
-            colors={['rgba(71, 193, 75, 0.08)', 'rgba(71, 193, 75, 0.02)']}
-            style={styles.iotGradient}
-          >
-            <View style={styles.iotHeader}>
-              <Ionicons name="hardware-chip" size={20} color="#47C14B" />
-              <Text style={styles.iotTitle}>IoT Data Active</Text>
-              <View style={styles.liveBadge}>
-                <View style={styles.liveDot} />
-                <Text style={styles.liveText}>LIVE</Text>
-              </View>
-            </View>
-            <View style={styles.iotDataRow}>
-              <View style={styles.iotDataItem}>
-                <Text style={styles.iotValue}>{realTimeData.temperature?.toFixed(1) || '--'}°C</Text>
-                <Text style={styles.iotLabel}>Temp</Text>
-              </View>
-              <View style={styles.iotDataItem}>
-                <Text style={styles.iotValue}>{realTimeData.humidity?.toFixed(0) || '--'}%</Text>
-                <Text style={styles.iotLabel}>Humidity</Text>
-              </View>
-              <View style={styles.iotDataItem}>
-                <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
-                <Text style={styles.iotLabel}>Soil</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-      )}
-
-      {/* Image Selection Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Select Image Source</Text>
-        
-        <View style={styles.optionsContainer}>
-          <TouchableOpacity 
-            style={styles.optionCard}
-            onPress={handleTakePhoto}
-            activeOpacity={0.7}
-          >
+    <>
+      <ScrollView 
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* IoT Device Status Card */}
+        {connectedDevice && realTimeData && (
+          <View style={styles.iotCard}>
             <LinearGradient
-              colors={[`${toolConfig.color}15`, `${toolConfig.color}05`]}
-              style={styles.optionGradient}
+              colors={['rgba(71, 193, 75, 0.08)', 'rgba(71, 193, 75, 0.02)']}
+              style={styles.iotGradient}
             >
-              <View style={[styles.optionIcon, { backgroundColor: `${toolConfig.color}20` }]}>
-                <MaterialCommunityIcons 
-                  name="camera" 
-                  size={32} 
-                  color={toolConfig.color} 
-                />
+              <View style={styles.iotHeader}>
+                <Ionicons name="hardware-chip" size={20} color="#47C14B" />
+                <Text style={styles.iotTitle}>IoT Data Active</Text>
+                <View style={styles.liveBadge}>
+                  <View style={styles.liveDot} />
+                  <Text style={styles.liveText}>LIVE</Text>
+                </View>
               </View>
-              <Text style={styles.optionTitle}>Scan with Camera</Text>
-              <Text style={styles.optionDescription}>
-                AI-powered real-time scanning
-              </Text>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={styles.optionCard}
-            onPress={handleUploadPhoto}
-            activeOpacity={0.7}
-          >
-            <LinearGradient
-              colors={['rgba(91, 159, 255, 0.15)', 'rgba(91, 159, 255, 0.05)']}
-              style={styles.optionGradient}
-            >
-              <View style={[styles.optionIcon, { backgroundColor: 'rgba(91, 159, 255, 0.2)' }]}>
-                <MaterialCommunityIcons 
-                  name="image-plus" 
-                  size={32} 
-                  color="#5B9FFF" 
-                />
+              <View style={styles.iotDataRow}>
+                <View style={styles.iotDataItem}>
+                  <Text style={styles.iotValue}>{realTimeData.temperature?.toFixed(1) || '--'}°C</Text>
+                  <Text style={styles.iotLabel}>Temp</Text>
+                </View>
+                <View style={styles.iotDataItem}>
+                  <Text style={styles.iotValue}>{realTimeData.humidity?.toFixed(0) || '--'}%</Text>
+                  <Text style={styles.iotLabel}>Humidity</Text>
+                </View>
+                <View style={styles.iotDataItem}>
+                  <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
+                  <Text style={styles.iotLabel}>Soil</Text>
+                </View>
               </View>
-              <Text style={styles.optionTitle}>Upload Photo</Text>
-              <Text style={styles.optionDescription}>
-                Select from gallery
-              </Text>
             </LinearGradient>
-          </TouchableOpacity>
-        </View>
-      </View>
+          </View>
+        )}
 
-      {/* Image Preview Section */}
-      {selectedImage && (
+        {/* Image Selection Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Image Preview</Text>
-          <View style={styles.previewCard}>
-            <Image 
-              source={{ uri: selectedImage.uri }} 
-              style={styles.previewImage}
-              resizeMode="cover"
-            />
+          <Text style={styles.sectionTitle}>Select Image Source</Text>
+          
+          <View style={styles.optionsContainer}>
             <TouchableOpacity 
-              style={styles.removeButton}
-              onPress={() => setSelectedImage(null)}
+              style={styles.optionCard}
+              onPress={handleTakePhoto}
+              activeOpacity={0.7}
             >
-              <Ionicons name="close-circle" size={32} color="#F44336" />
+              <LinearGradient
+                colors={[`${toolConfig.color}15`, `${toolConfig.color}05`]}
+                style={styles.optionGradient}
+              >
+                <View style={[styles.optionIcon, { backgroundColor: `${toolConfig.color}20` }]}>
+                  <MaterialCommunityIcons 
+                    name="camera" 
+                    size={32} 
+                    color={toolConfig.color} 
+                  />
+                </View>
+                <Text style={styles.optionTitle}>Scan with Camera</Text>
+                <Text style={styles.optionDescription}>
+                  AI-powered real-time scanning
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={styles.optionCard}
+              onPress={handleUploadPhoto}
+              activeOpacity={0.7}
+            >
+              <LinearGradient
+                colors={['rgba(91, 159, 255, 0.15)', 'rgba(91, 159, 255, 0.05)']}
+                style={styles.optionGradient}
+              >
+                <View style={[styles.optionIcon, { backgroundColor: 'rgba(91, 159, 255, 0.2)' }]}>
+                  <MaterialCommunityIcons 
+                    name="image-plus" 
+                    size={32} 
+                    color="#5B9FFF" 
+                  />
+                </View>
+                <Text style={styles.optionTitle}>Upload Photo</Text>
+                <Text style={styles.optionDescription}>
+                  Select from gallery
+                </Text>
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
-      )}
 
-      {/* Analysis Progress */}
-      {isAnalyzing && (
-        <View style={styles.progressCard}>
-          <LinearGradient
-            colors={[`${toolConfig.color}10`, `${toolConfig.color}05`]}
-            style={styles.progressGradient}
-          >
-            <View style={styles.progressHeader}>
-              <MaterialCommunityIcons 
-                name="brain" 
-                size={24} 
-                color={toolConfig.color} 
+        {/* Image Preview Section */}
+        {selectedImage && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Image Preview</Text>
+            <View style={styles.previewCard}>
+              <Image 
+                source={{ uri: selectedImage.uri }} 
+                style={styles.previewImage}
+                resizeMode="cover"
               />
-              <Text style={styles.progressTitle}>Analyzing...</Text>
+              <TouchableOpacity 
+                style={styles.removeButton}
+                onPress={() => setSelectedImage(null)}
+              >
+                <Ionicons name="close-circle" size={32} color="#F44336" />
+              </TouchableOpacity>
             </View>
-            
-            <View style={styles.progressBarContainer}>
-              <View style={styles.progressBarBackground}>
-                <Animated.View
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${analysisProgress}%`,
-                      backgroundColor: toolConfig.color,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={styles.progressText}>{analysisProgress}%</Text>
-            </View>
+          </View>
+        )}
 
-            <Text style={styles.progressDescription}>
-              Analyzing image with AI and IoT data...
-            </Text>
-          </LinearGradient>
-        </View>
-      )}
-
-      {/* Analyze Button */}
-      {selectedImage && !isAnalyzing && !analysisResult && (
-        <TouchableOpacity 
-          style={styles.analyzeButton}
-          onPress={handleAnalyze}
-          activeOpacity={0.8}
-        >
-          <LinearGradient
-            colors={toolConfig.gradient}
-            style={styles.analyzeGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+        {/* Analyze Button */}
+        {selectedImage && !isAnalyzing && !analysisResult && (
+          <TouchableOpacity 
+            style={styles.analyzeButton}
+            onPress={handleAnalyze}
+            activeOpacity={0.8}
           >
-            <MaterialCommunityIcons name="microscope" size={24} color="white" />
-            <Text style={styles.analyzeButtonText}>Start Analysis</Text>
-            <Ionicons name="arrow-forward" size={20} color="white" />
-          </LinearGradient>
-        </TouchableOpacity>
-      )}
+            <LinearGradient
+              colors={toolConfig.gradient}
+              style={styles.analyzeGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            >
+              <MaterialCommunityIcons name="microscope" size={24} color="white" />
+              <Text style={styles.analyzeButtonText}>Start Analysis</Text>
+              <Ionicons name="arrow-forward" size={20} color="white" />
+            </LinearGradient>
+          </TouchableOpacity>
+        )}
 
-      {/* Info Card */}
-      <View style={styles.infoCard}>
-        <View style={styles.infoIcon}>
-          <Ionicons name="information-circle" size={20} color="#47C14B" />
+        {/* Info Card */}
+        <View style={styles.infoCard}>
+          <View style={styles.infoIcon}>
+            <Ionicons name="information-circle" size={20} color="#47C14B" />
+          </View>
+          <View style={styles.infoTextContainer}>
+            <Text style={styles.infoTitle}>Analysis Tips</Text>
+            <Text style={styles.infoText}>
+              • Ensure good lighting on the plant{'\n'}
+              • Capture clear images of affected areas{'\n'}
+              • Include IoT data for better accuracy
+            </Text>
+          </View>
         </View>
-        <View style={styles.infoTextContainer}>
-          <Text style={styles.infoTitle}>Analysis Tips</Text>
-          <Text style={styles.infoText}>
-            • Ensure good lighting on the plant{'\n'}
-            • Capture clear images of affected areas{'\n'}
-            • Include IoT data for better accuracy
-          </Text>
-        </View>
-      </View>
 
-      <View style={{ height: 100 }} />
-    </ScrollView>
+        <View style={{ height: 100 }} />
+      </ScrollView>
+
+      {/* Full Screen Loading Modal */}
+      <AnalysisLoadingScreen
+        visible={isAnalyzing}
+        progress={analysisProgress}
+        toolConfig={toolConfig}
+        onCancel={handleCancelAnalysis}
+      />
+    </>
   );
 };
 
@@ -561,55 +550,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 16,
     elevation: 4,
-  },
-  progressCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginBottom: 24,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  progressGradient: {
-    padding: 20,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  progressTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginLeft: 12,
-  },
-  progressBarContainer: {
-    marginBottom: 12,
-  },
-  progressBarBackground: {
-    height: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.08)',
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  progressText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
-    textAlign: 'center',
-  },
-  progressDescription: {
-    fontSize: 13,
-    color: '#666',
-    textAlign: 'center',
   },
   analyzeButton: {
     borderRadius: 16,
