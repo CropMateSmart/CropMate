@@ -91,10 +91,25 @@ const AnalysisScreen = ({ navigation }) => {
       setRefreshing(false);
     }, 2000);
   }, []);
-
+  
   const handleToolPress = (tool) => {
-    // Navigation will be implemented based on tool
-    console.log('Navigate to:', tool.id);
+    // Map tool IDs to screen names
+    const screenMapping = {
+      'disease': 'DiseaseDetection',
+      'yield': 'YieldPrediction',
+      'soil': 'SoilHealth',
+      'irrigation': 'IrrigationOptimization',
+    };
+
+    const screenName = screenMapping[tool.id];
+    
+    if (screenName) {
+      navigation.navigate(screenName, { tool });
+    } else {
+      console.log('Screen not yet implemented for:', tool.id);
+      // You can show an alert here if you want
+      // Alert.alert('Coming Soon', `${tool.title} will be available soon!`);
+    }
   };
 
   return (
