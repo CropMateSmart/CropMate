@@ -177,6 +177,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 20,
+    paddingTop: 20,
+
   },
   scheduleItem: {
     flexDirection: 'row',
