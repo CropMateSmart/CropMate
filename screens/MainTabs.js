@@ -25,11 +25,11 @@ import HelpCenterScreen from './Profile/HelpCenterScreen';
 import ContactSupportScreen from './Profile/ContactSupportScreen';
 import TermsPrivacyScreen from './Profile/TermsPrivacyScreen';
 import LanguageScreen from './Profile/LanguageScreen';
+import NotificationDetailScreen from './Home/notifications/components/NotificationDetailScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
-// Create a stack navigator for the Home tab (including notifications)
 function HomeStackScreen() {
   return (
     <Stack.Navigator 
@@ -40,6 +40,7 @@ function HomeStackScreen() {
     >
       <Stack.Screen name="HomeMain" component={HomeScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="NotificationDetail" component={NotificationDetailScreen} />
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
       <Stack.Screen name="Weather" component={WeatherScreen} />
       <Stack.Screen name="Alerts" component={AlertsScreen} />
