@@ -26,6 +26,7 @@ import ContactSupportScreen from './Profile/ContactSupportScreen';
 import TermsPrivacyScreen from './Profile/TermsPrivacyScreen';
 import LanguageScreen from './Profile/LanguageScreen';
 import NotificationDetailScreen from './Home/notifications/components/NotificationDetailScreen';
+import DiseaseDetectionScreen from './Analysis/DiseaseDetection/DiseaseDetectionScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -88,7 +89,6 @@ function AssistantStackScreen() {
   );
 }
 
-// Create a stack navigator for the Analysis tab
 function AnalysisStackScreen() {
   return (
     <Stack.Navigator 
@@ -98,6 +98,12 @@ function AnalysisStackScreen() {
       }}
     >
       <Stack.Screen name="AnalysisMain" component={AnalysisScreen} />
+      <Stack.Screen name="DiseaseDetection" component={DiseaseDetectionScreen} />
+      {/* Add other analysis screens here as you create them:
+      <Stack.Screen name="YieldPrediction" component={YieldPredictionScreen} />
+      <Stack.Screen name="SoilHealth" component={SoilHealthScreen} />
+      <Stack.Screen name="IrrigationOptimization" component={IrrigationOptimizationScreen} />
+      */}
     </Stack.Navigator>
   );
 }
