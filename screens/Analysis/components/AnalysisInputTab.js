@@ -240,7 +240,7 @@ const AnalysisInputTab = ({ toolConfig, onHistoryUpdate }) => {
           {/* Info Card */}
           <View style={styles.infoCard}>
             <View style={styles.infoIcon}>
-                <Ionicons name="information-circle" size={20} color="#47C14B" />
+                <Ionicons name="information-circle" size={20} color="#FFA500" />
             </View>
             <View style={styles.infoTextContainer}>
                 <Text style={styles.infoTitle}>Analysis Tips</Text>
@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(71, 193, 75, 0.08)',
+    backgroundColor: 'rgba(255, 140, 0, 0.08)',
     borderRadius: 12,
     padding: 16,
     marginBottom: 24,
