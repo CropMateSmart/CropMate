@@ -1,7 +1,7 @@
 // screens/AIAssistant/services/apiService.js
 import axios from 'axios';
 
-const API_BASE_URL = 'http://192.168.68.102:5000';
+const API_BASE_URL = 'http://192.168.68.108:5000';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

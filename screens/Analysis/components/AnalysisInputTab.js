@@ -139,7 +139,7 @@ const AnalysisInputTab = ({ toolConfig }) => {
       formData.append('analysis_type', toolConfig.id);
 
       // Make API call
-      const response = await fetch('http://192.168.68.102:5000/api/analyze', {
+      const response = await fetch('http://192.168.68.108:5000/api/analyze', {
         method: 'POST',
         body: formData,
         headers: {
