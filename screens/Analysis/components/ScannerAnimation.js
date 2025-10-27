@@ -8,6 +8,7 @@ import {
   Animated,
   Dimensions,
   StatusBar,
+  Modal,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -15,30 +16,41 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 const { width, height } = Dimensions.get('window');
 
-const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
+const ScannerAnimation = ({ visible, onCapture, onClose, toolColor = '#4CAF50' }) => {
   const [camera, setCamera] = useState(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [flashMode, setFlashMode] = useState('off');
   const [permission, requestPermission] = useCameraPermissions();
   const scanLinePosition = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Animated scanning line
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(scanLinePosition, {
-          toValue: 1,
-          duration: 2000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scanLinePosition, {
-          toValue: 0,
-          duration: 2000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
+    if (visible) {
+      // Entrance animation
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }).start();
+
+      // Animated scanning line
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(scanLinePosition, {
+            toValue: 1,
+            duration: 2000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scanLinePosition, {
+            toValue: 0,
+            duration: 2000,
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    }
+  }, [visible]);
 
   const handleCapture = async () => {
     if (camera && !isCapturing) {
@@ -48,7 +60,6 @@ const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
           quality: 1,
           base64: false,
           skipProcessing: false,
-          // No aspect ratio - capture full image
         });
         onCapture(photo);
       } catch (error) {
@@ -86,147 +97,171 @@ const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
 
   // Check permissions
   if (!permission) {
-    return <View style={styles.container} />;
+    return null;
   }
 
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#000" translucent />
-        <View style={styles.permissionContainer}>
-          <MaterialCommunityIcons name="camera-off" size={64} color="#9B9B9B" />
-          <Text style={styles.permissionText}>Camera permission required</Text>
-          <Text style={styles.permissionSubtext}>
-            We need access to your camera to scan plants and analyze their health
-          </Text>
-          <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
-            <LinearGradient
-              colors={[toolColor, `${toolColor}CC`]}
-              style={styles.permissionButtonGradient}
-            >
-              <Text style={styles.permissionButtonText}>Grant Permission</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.closeButtonAlt} onPress={onClose}>
-            <Text style={styles.closeButtonAltText}>Cancel</Text>
-          </TouchableOpacity>
+      <Modal
+        visible={visible}
+        animationType="fade"
+        statusBarTranslucent
+      >
+        <View style={styles.container}>
+          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+          <LinearGradient
+            colors={['rgba(0, 0, 0, 0.95)', 'rgba(0, 0, 0, 0.98)']}
+            style={styles.permissionOverlay}
+          >
+            <Animated.View style={[styles.permissionContainer, { transform: [{ scale: scaleAnim }] }]}>
+              <View style={styles.permissionCard}>
+                <LinearGradient
+                  colors={[`${toolColor}10`, `${toolColor}05`]}
+                  style={styles.permissionGradient}
+                >
+                  <MaterialCommunityIcons name="camera-off" size={64} color="#9B9B9B" />
+                  <Text style={styles.permissionText}>Camera Permission Required</Text>
+                  <Text style={styles.permissionSubtext}>
+                    We need access to your camera to scan plants and analyze their health
+                  </Text>
+                  <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
+                    <LinearGradient
+                      colors={[toolColor, `${toolColor}CC`]}
+                      style={styles.permissionButtonGradient}
+                    >
+                      <Text style={styles.permissionButtonText}>Grant Permission</Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                </LinearGradient>
+              </View>
+            </Animated.View>
+          </LinearGradient>
         </View>
-      </View>
+      </Modal>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <CameraView 
-        style={styles.camera} 
-        ref={(ref) => setCamera(ref)}
-        facing="back"
-        enableTorch={flashMode === 'on'}
-      >
-        {/* Dark overlay for better UI visibility */}
-        <View style={styles.darkOverlay} />
+    <Modal
+      visible={visible}
+      animationType="fade"
+      statusBarTranslucent
+    >
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <CameraView 
+          style={styles.camera} 
+          ref={(ref) => setCamera(ref)}
+          facing="back"
+          enableTorch={flashMode === 'on'}
+        >
+          {/* Dark overlay for better UI visibility */}
+          <View style={styles.darkOverlay} />
 
-        {/* Top Controls Bar */}
-        <View style={styles.topControlsBar}>
-          <TouchableOpacity 
-            style={styles.topButton}
-            onPress={onClose}
-            activeOpacity={0.8}
-          >
-            <View style={styles.topButtonInner}>
-              <Ionicons name="close" size={26} color="white" />
-            </View>
-          </TouchableOpacity>
+          {/* Top Controls Bar */}
+          <View style={styles.topControlsBar}>
+            <TouchableOpacity 
+              style={styles.topButton}
+              onPress={onClose}
+              activeOpacity={0.8}
+            >
+              <View style={styles.topButtonInner}>
+                <Ionicons name="close" size={26} color="white" />
+              </View>
+            </TouchableOpacity>
 
-          <View style={styles.topCenterInfo}>
-            <View style={styles.scanningBadge}>
-              <View style={styles.scanningDot} />
-              <Text style={styles.scanningText}>AI SCANNING</Text>
+            <View style={styles.topCenterInfo}>
+              <View style={styles.scanningBadge}>
+                <View style={styles.scanningDot} />
+                <Text style={styles.scanningText}>AI SCANNING</Text>
+              </View>
             </View>
+
+            <TouchableOpacity 
+              style={styles.topButton}
+              onPress={toggleFlash}
+              activeOpacity={0.8}
+            >
+              <View style={styles.topButtonInner}>
+                <Ionicons name={getFlashIcon()} size={24} color={getFlashColor()} />
+              </View>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity 
-            style={styles.topButton}
-            onPress={toggleFlash}
-            activeOpacity={0.8}
-          >
-            <View style={styles.topButtonInner}>
-              <Ionicons name={getFlashIcon()} size={24} color={getFlashColor()} />
-            </View>
-          </TouchableOpacity>
-        </View>
+          {/* Scanning Frame Overlay */}
+          <View style={styles.scanningFrame}>
+            {/* Corner decorations */}
+            <View style={[styles.corner, styles.topLeft, { borderTopColor: toolColor, borderLeftColor: toolColor }]} />
+            <View style={[styles.corner, styles.topRight, { borderTopColor: toolColor, borderRightColor: toolColor }]} />
+            <View style={[styles.corner, styles.bottomLeft, { borderBottomColor: toolColor, borderLeftColor: toolColor }]} />
+            <View style={[styles.corner, styles.bottomRight, { borderBottomColor: toolColor, borderRightColor: toolColor }]} />
+            
+            {/* Animated Scan Line */}
+            <Animated.View
+              style={[
+                styles.scanLine,
+                {
+                  transform: [{ translateY }],
+                  backgroundColor: toolColor,
+                  shadowColor: toolColor,
+                },
+              ]}
+            />
+          </View>
 
-        {/* Scanning Frame Overlay */}
-        <View style={styles.scanningFrame}>
-          {/* Corner decorations */}
-          <View style={[styles.corner, styles.topLeft, { borderTopColor: toolColor, borderLeftColor: toolColor }]} />
-          <View style={[styles.corner, styles.topRight, { borderTopColor: toolColor, borderRightColor: toolColor }]} />
-          <View style={[styles.corner, styles.bottomLeft, { borderBottomColor: toolColor, borderLeftColor: toolColor }]} />
-          <View style={[styles.corner, styles.bottomRight, { borderBottomColor: toolColor, borderRightColor: toolColor }]} />
-          
-          {/* Animated Scan Line */}
-          <Animated.View
-            style={[
-              styles.scanLine,
-              {
-                transform: [{ translateY }],
-                backgroundColor: toolColor,
-                shadowColor: toolColor,
-              },
-            ]}
-          />
-        </View>
-
-        {/* Instructions */}
-        <View style={styles.instructionsContainer}>
-          <LinearGradient
-            colors={['rgba(0, 0, 0, 0.7)', 'rgba(0, 0, 0, 0.5)']}
-            style={styles.instructionsGradient}
-          >
-            <MaterialCommunityIcons name="scan-helper" size={32} color={toolColor} />
-            <Text style={styles.instructionsTitle}>AI Scanning Active</Text>
-            <Text style={styles.instructionsText}>
-              Position the plant within the frame for best results
-            </Text>
-          </LinearGradient>
-        </View>
-
-        {/* Capture Button */}
-        <View style={styles.captureContainer}>
-          <TouchableOpacity 
-            style={styles.captureButton}
-            onPress={handleCapture}
-            disabled={isCapturing}
-            activeOpacity={0.8}
-          >
+          {/* Instructions */}
+          <View style={styles.instructionsContainer}>
             <LinearGradient
-              colors={[toolColor, `${toolColor}CC`]}
-              style={styles.captureButtonGradient}
+              colors={['rgba(0, 0, 0, 0.7)', 'rgba(0, 0, 0, 0.5)']}
+              style={styles.instructionsGradient}
             >
-              <View style={styles.captureButtonInner}>
-                {isCapturing ? (
-                  <MaterialCommunityIcons 
-                    name="loading" 
-                    size={32} 
-                    color="white" 
-                  />
-                ) : (
-                  <MaterialCommunityIcons 
-                    name="camera" 
-                    size={32} 
-                    color="white" 
-                  />
-                )}
-              </View>
+              <MaterialCommunityIcons name="scan-helper" size={32} color={toolColor} />
+              <Text style={styles.instructionsTitle}>AI Scanning Active</Text>
+              <Text style={styles.instructionsText}>
+                Position the plant within the frame for best results
+              </Text>
             </LinearGradient>
-          </TouchableOpacity>
-          <Text style={styles.captureText}>
-            {isCapturing ? 'Capturing...' : 'Tap to Capture'}
-          </Text>
-        </View>
-      </CameraView>
-    </View>
+          </View>
+
+          {/* Capture Button */}
+          <View style={styles.captureContainer}>
+            <TouchableOpacity 
+              style={styles.captureButton}
+              onPress={handleCapture}
+              disabled={isCapturing}
+              activeOpacity={0.8}
+            >
+              <LinearGradient
+                colors={[toolColor, `${toolColor}CC`]}
+                style={styles.captureButtonGradient}
+              >
+                <View style={styles.captureButtonInner}>
+                  {isCapturing ? (
+                    <MaterialCommunityIcons 
+                      name="loading" 
+                      size={32} 
+                      color="white" 
+                    />
+                  ) : (
+                    <MaterialCommunityIcons 
+                      name="camera" 
+                      size={32} 
+                      color="white" 
+                    />
+                  )}
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+            <Text style={styles.captureText}>
+              {isCapturing ? 'Capturing...' : 'Tap to Capture'}
+            </Text>
+          </View>
+        </CameraView>
+      </View>
+    </Modal>
   );
 };
 
@@ -244,16 +279,32 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
-  permissionContainer: {
+  permissionOverlay: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
     padding: 20,
   },
+  permissionContainer: {
+    width: '100%',
+    maxWidth: 400,
+  },
+  permissionCard: {
+    borderRadius: 24,
+    overflow: 'hidden',
+    elevation: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+  },
+  permissionGradient: {
+    padding: 32,
+    alignItems: 'center',
+  },
   permissionText: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 20,
+    fontWeight: '700',
     color: 'white',
     marginTop: 16,
     marginBottom: 8,
@@ -264,12 +315,10 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.7)',
     marginBottom: 32,
     textAlign: 'center',
-    paddingHorizontal: 20,
     lineHeight: 20,
   },
   permissionButton: {
-    width: '80%',
-    maxWidth: 300,
+    width: '100%',
     borderRadius: 16,
     overflow: 'hidden',
     marginBottom: 16,
@@ -284,10 +333,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'white',
   },
-  closeButtonAlt: {
+  cancelButton: {
     paddingVertical: 12,
   },
-  closeButtonAltText: {
+  cancelButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.6)',

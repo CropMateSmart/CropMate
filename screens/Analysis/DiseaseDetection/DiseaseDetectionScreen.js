@@ -1,11 +1,10 @@
 // screens/Analysis/DiseaseDetection/DiseaseDetectionScreen.js
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Animated,
   StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +18,7 @@ const Tab = createMaterialTopTabNavigator();
 
 const DiseaseDetectionScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState('input');
+  const [newHistoryEntry, setNewHistoryEntry] = useState(null);
   
   // Get tool config from route params
   const toolConfig = route.params?.tool || {
@@ -33,6 +32,12 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
 
   const handleBack = () => {
     navigation.goBack();
+  };
+
+  const handleHistoryUpdate = (entry) => {
+    setNewHistoryEntry(entry);
+    // Reset after a short delay to allow the history tab to process
+    setTimeout(() => setNewHistoryEntry(null), 100);
   };
 
   return (
@@ -92,6 +97,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
             <AnalysisInputTab 
               {...props} 
               toolConfig={toolConfig}
+              onHistoryUpdate={handleHistoryUpdate}
             />
           )}
         </Tab.Screen>
@@ -109,6 +115,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
             <AnalysisHistoryTab 
               {...props} 
               toolConfig={toolConfig}
+              newEntry={newHistoryEntry}
             />
           )}
         </Tab.Screen>

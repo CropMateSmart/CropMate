@@ -1,67 +1,40 @@
 // screens/Analysis/components/AnalysisInputTab.js
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   Alert,
-  Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera } from 'expo-camera';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDevice } from '../../../context/DeviceContext';
 import ScannerAnimation from './ScannerAnimation';
-import AnalysisResult from './AnalysisResult';
+import ImagePreviewScreen from './ImagePreviewScreen';
+import AnalysisResultScreen from './AnalysisResultScreen';
 import AnalysisLoadingScreen from './AnalysisLoadingScreen';
 
-const AnalysisInputTab = ({ toolConfig }) => {
+const AnalysisInputTab = ({ toolConfig, onHistoryUpdate }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showResult, setShowResult] = useState(false);
   const { realTimeData, connectedDevice } = useDevice();
 
-  const requestCameraPermission = async () => {
-    try {
-      const { status } = await Camera.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Permission Required',
-          'Camera permission is needed to scan plants.',
-          [{ text: 'OK' }]
-        );
-        return false;
-      }
-      return true;
-    } catch (error) {
-      console.error('Camera permission error:', error);
-      Alert.alert(
-        'Camera Error',
-        'Unable to access camera. Please check permissions.',
-        [{ text: 'OK' }]
-      );
-      return false;
-    }
-  };
-
-  const handleTakePhoto = async () => {
-    const hasPermission = await requestCameraPermission();
-    if (!hasPermission) return;
-
+  const handleTakePhoto = () => {
     setShowScanner(true);
   };
 
   const handleCapture = async (photo) => {
     setShowScanner(false);
-    // Use the full captured image without any cropping
     setSelectedImage({ uri: photo.uri });
+    setShowPreview(true);
   };
 
   const handleUploadPhoto = async () => {
@@ -77,13 +50,13 @@ const AnalysisInputTab = ({ toolConfig }) => {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: false, // Changed to false to keep original image
-      quality: 1, // Maximum quality
+      allowsEditing: false,
+      quality: 1,
     });
 
     if (!result.canceled) {
-      // Use the full original image without any modifications
       setSelectedImage({ uri: result.assets[0].uri });
+      setShowPreview(true);
     }
   };
 
@@ -109,15 +82,14 @@ const AnalysisInputTab = ({ toolConfig }) => {
       return;
     }
 
+    setShowPreview(false);
     setIsAnalyzing(true);
     setAnalysisProgress(0);
     setAnalysisResult(null);
 
     try {
-      // Start progress animation
       await simulateProgress();
 
-      // Prepare form data
       const formData = new FormData();
       formData.append('image', {
         uri: selectedImage.uri,
@@ -125,7 +97,6 @@ const AnalysisInputTab = ({ toolConfig }) => {
         name: 'plant_image.jpg',
       });
 
-      // Add IoT data if available
       if (realTimeData && connectedDevice) {
         formData.append('iot_data', JSON.stringify({
           device_id: connectedDevice.id,
@@ -138,7 +109,6 @@ const AnalysisInputTab = ({ toolConfig }) => {
 
       formData.append('analysis_type', toolConfig.id);
 
-      // Make API call
       const response = await fetch('http://192.168.68.108:5000/api/analyze', {
         method: 'POST',
         body: formData,
@@ -148,25 +118,29 @@ const AnalysisInputTab = ({ toolConfig }) => {
       });
 
       const result = await response.json();
+      console.log('API Response:', result); // Debug log
 
-      if (result.status === 'success') {
+      if (result.status === 'success' && result.data) {
+        console.log('Analysis Result Data:', result.data); // Debug log
         setAnalysisProgress(100);
         setAnalysisResult(result.data);
         
-        // Save to history
-        await saveToHistory(result.data);
+        // Small delay to show 100% completion
+        setTimeout(() => {
+          setIsAnalyzing(false);
+          setShowResult(true);
+        }, 500);
       } else {
         throw new Error(result.error || 'Analysis failed');
       }
     } catch (error) {
       console.error('Analysis error:', error);
+      setIsAnalyzing(false);
       Alert.alert(
         'Analysis Failed',
         error.message || 'Unable to complete analysis. Please try again.',
         [{ text: 'OK' }]
       );
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -188,64 +162,35 @@ const AnalysisInputTab = ({ toolConfig }) => {
     );
   };
 
-  const saveToHistory = async (result) => {
-    try {
-      const historyKey = `@analysis_history_${toolConfig.id}`;
-      const existingHistory = await AsyncStorage.getItem(historyKey);
-      const history = existingHistory ? JSON.parse(existingHistory) : [];
-
-      const newEntry = {
-        id: `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        timestamp: Date.now(),
-        image: selectedImage.uri,
-        result: result,
-        iot_data: realTimeData && connectedDevice ? {
-          device_id: connectedDevice.id,
-          temperature: realTimeData.temperature,
-          humidity: realTimeData.humidity,
-          soil_moisture: realTimeData.soil,
-        } : null,
-      };
-
-      history.unshift(newEntry);
-      
-      // Keep only last 50 entries
-      if (history.length > 50) {
-        history.splice(50);
-      }
-
-      await AsyncStorage.setItem(historyKey, JSON.stringify(history));
-    } catch (error) {
-      console.error('Error saving to history:', error);
-    }
-  };
-
   const handleReset = () => {
     setSelectedImage(null);
     setAnalysisResult(null);
     setAnalysisProgress(0);
+    setShowResult(false);
   };
 
-  if (showScanner) {
-    return (
-      <ScannerAnimation 
-        onCapture={handleCapture}
-        onClose={() => setShowScanner(false)}
-        toolColor={toolConfig.color}
-      />
-    );
-  }
+  const handleRetakePhoto = () => {
+    setShowPreview(false);
+    setSelectedImage(null);
+    setShowScanner(true);
+  };
 
-  if (analysisResult) {
-    return (
-      <AnalysisResult
-        result={analysisResult}
-        image={selectedImage.uri}
-        toolConfig={toolConfig}
-        onReset={handleReset}
-      />
-    );
-  }
+  const handleClosePreview = () => {
+    setShowPreview(false);
+    setSelectedImage(null);
+  };
+
+  const handleCloseResult = () => {
+    setShowResult(false);
+    handleReset();
+  };
+
+  const handleSaveComplete = (newEntry) => {
+    // Notify parent component (History tab) about new entry
+    if (onHistoryUpdate) {
+      onHistoryUpdate(newEntry);
+    }
+  };
 
   return (
     <>
@@ -340,46 +285,6 @@ const AnalysisInputTab = ({ toolConfig }) => {
           </View>
         </View>
 
-        {/* Image Preview Section */}
-        {selectedImage && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Image Preview</Text>
-            <View style={styles.previewCard}>
-              <Image 
-                source={{ uri: selectedImage.uri }} 
-                style={styles.previewImage}
-                resizeMode="cover"
-              />
-              <TouchableOpacity 
-                style={styles.removeButton}
-                onPress={() => setSelectedImage(null)}
-              >
-                <Ionicons name="close-circle" size={32} color="#F44336" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Analyze Button */}
-        {selectedImage && !isAnalyzing && !analysisResult && (
-          <TouchableOpacity 
-            style={styles.analyzeButton}
-            onPress={handleAnalyze}
-            activeOpacity={0.8}
-          >
-            <LinearGradient
-              colors={toolConfig.gradient}
-              style={styles.analyzeGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-            >
-              <MaterialCommunityIcons name="microscope" size={24} color="white" />
-              <Text style={styles.analyzeButtonText}>Start Analysis</Text>
-              <Ionicons name="arrow-forward" size={20} color="white" />
-            </LinearGradient>
-          </TouchableOpacity>
-        )}
-
         {/* Info Card */}
         <View style={styles.infoCard}>
           <View style={styles.infoIcon}>
@@ -395,15 +300,63 @@ const AnalysisInputTab = ({ toolConfig }) => {
           </View>
         </View>
 
+        {/* Recent Analyses Quick View */}
+        <View style={styles.recentCard}>
+          <LinearGradient
+            colors={['rgba(91, 159, 255, 0.08)', 'rgba(91, 159, 255, 0.02)']}
+            style={styles.recentGradient}
+          >
+            <View style={styles.recentHeader}>
+              <MaterialCommunityIcons name="history" size={20} color="#5B9FFF" />
+              <Text style={styles.recentTitle}>Quick Tip</Text>
+            </View>
+            <Text style={styles.recentText}>
+              Your analysis history is saved automatically and can be accessed from the History tab. 
+              Each analysis includes AI confidence scores and treatment recommendations.
+            </Text>
+          </LinearGradient>
+        </View>
+
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Full Screen Loading Modal */}
+      {/* Full Screen Scanner Modal */}
+      <ScannerAnimation
+        visible={showScanner}
+        onCapture={handleCapture}
+        onClose={() => setShowScanner(false)}
+        toolColor={toolConfig.color}
+      />
+
+      {/* Full Screen Image Preview Modal */}
+      <ImagePreviewScreen
+        visible={showPreview}
+        image={selectedImage?.uri}
+        toolConfig={toolConfig}
+        onConfirm={handleAnalyze}
+        onRetake={handleRetakePhoto}
+        onClose={handleClosePreview}
+      />
+
+      {/* Loading Modal */}
       <AnalysisLoadingScreen
         visible={isAnalyzing}
         progress={analysisProgress}
         toolConfig={toolConfig}
         onCancel={handleCancelAnalysis}
+      />
+
+      {/* Full Screen Result Modal */}
+      <AnalysisResultScreen
+        visible={showResult && analysisResult !== null}
+        result={analysisResult}
+        image={selectedImage?.uri}
+        toolConfig={toolConfig}
+        iotData={realTimeData}
+        connectedDevice={connectedDevice}
+        onClose={handleCloseResult}
+        onNewAnalysis={handleReset}
+        onSaveComplete={handleSaveComplete}
       />
     </>
   );
@@ -528,56 +481,12 @@ const styles = StyleSheet.create({
     color: '#666',
     textAlign: 'center',
   },
-  previewCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: 'white',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    position: 'relative',
-  },
-  previewImage: {
-    width: '100%',
-    height: 300,
-  },
-  removeButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    backgroundColor: 'white',
-    borderRadius: 16,
-    elevation: 4,
-  },
-  analyzeButton: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginBottom: 24,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-  },
-  analyzeGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    gap: 12,
-  },
-  analyzeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: 'white',
-  },
   infoCard: {
     flexDirection: 'row',
     backgroundColor: 'rgba(71, 193, 75, 0.08)',
     borderRadius: 12,
     padding: 16,
+    marginBottom: 24,
   },
   infoIcon: {
     marginRight: 12,
@@ -593,6 +502,34 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 12,
+    color: '#666',
+    lineHeight: 18,
+  },
+  recentCard: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  recentGradient: {
+    padding: 16,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  recentTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  recentText: {
+    fontSize: 13,
     color: '#666',
     lineHeight: 18,
   },

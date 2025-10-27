@@ -1,5 +1,5 @@
 // screens/Analysis/components/AnalysisHistoryTab.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,18 +13,36 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
 import { formatDate } from '../../AIAssistant/utils/helpers';
 
-const AnalysisHistoryTab = ({ toolConfig }) => {
+const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
   const [history, setHistory] = useState([]);
   const [filteredHistory, setFilteredHistory] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortOption, setSortOption] = useState('recent'); // recent, oldest, alphabetical
+  const [sortOption, setSortOption] = useState('recent');
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
+  // Load history on mount and when tab is focused
+  useFocusEffect(
+    useCallback(() => {
+      loadHistory();
+    }, [refreshKey])
+  );
+
+  // Watch for new entries from Analysis tab
   useEffect(() => {
-    loadHistory();
-  }, []);
+    if (newEntry) {
+      setHistory(prevHistory => {
+        const exists = prevHistory.some(item => item.id === newEntry.id);
+        if (!exists) {
+          return [newEntry, ...prevHistory];
+        }
+        return prevHistory;
+      });
+    }
+  }, [newEntry]);
 
   useEffect(() => {
     filterAndSortHistory();
@@ -35,10 +53,14 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
       const historyKey = `@analysis_history_${toolConfig.id}`;
       const savedHistory = await AsyncStorage.getItem(historyKey);
       if (savedHistory) {
-        setHistory(JSON.parse(savedHistory));
+        const parsed = JSON.parse(savedHistory);
+        setHistory(parsed);
+      } else {
+        setHistory([]);
       }
     } catch (error) {
       console.error('Error loading history:', error);
+      setHistory([]);
     } finally {
       setLoading(false);
     }
@@ -47,7 +69,6 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
   const filterAndSortHistory = () => {
     let filtered = [...history];
 
-    // Apply search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(item => 
@@ -56,7 +77,6 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
       );
     }
 
-    // Apply sorting
     switch (sortOption) {
       case 'recent':
         filtered.sort((a, b) => b.timestamp - a.timestamp);
@@ -94,6 +114,7 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
               await AsyncStorage.setItem(historyKey, JSON.stringify(updatedHistory));
             } catch (error) {
               console.error('Error deleting item:', error);
+              Alert.alert('Error', 'Failed to delete item. Please try again.');
             }
           },
         },
@@ -115,8 +136,10 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
               setHistory([]);
               const historyKey = `@analysis_history_${toolConfig.id}`;
               await AsyncStorage.removeItem(historyKey);
+              Alert.alert('Success', 'All history cleared successfully.');
             } catch (error) {
               console.error('Error clearing history:', error);
+              Alert.alert('Error', 'Failed to clear history. Please try again.');
             }
           },
         },
@@ -124,13 +147,24 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
     );
   };
 
+  const getHealthColor = (percentage) => {
+    if (percentage >= 80) return '#4CAF50';
+    if (percentage >= 60) return '#8BC34A';
+    if (percentage >= 40) return '#FF9800';
+    if (percentage >= 20) return '#FF5722';
+    return '#F44336';
+  };
+
+  const getSeverityColor = (severity) => {
+    const severityLower = severity?.toLowerCase() || '';
+    if (severityLower.includes('severe') || severityLower.includes('high')) return '#F44336';
+    if (severityLower.includes('moderate') || severityLower.includes('medium')) return '#FF9800';
+    return '#4CAF50';
+  };
+
   const renderHistoryItem = ({ item }) => {
-    const getSeverityColor = (severity) => {
-      const severityLower = severity?.toLowerCase() || '';
-      if (severityLower.includes('severe') || severityLower.includes('high')) return '#F44336';
-      if (severityLower.includes('moderate') || severityLower.includes('medium')) return '#FF9800';
-      return '#4CAF50';
-    };
+    const healthPercentage = item.result?.health_percentage || item.result?.confidence || 75;
+    const healthColor = getHealthColor(healthPercentage);
 
     return (
       <TouchableOpacity 
@@ -138,11 +172,16 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
         activeOpacity={0.7}
       >
         <View style={styles.historyCard}>
-          <Image 
-            source={{ uri: item.image }} 
-            style={styles.historyImage}
-            resizeMode="cover"
-          />
+          <View style={styles.imageContainer}>
+            <Image 
+              source={{ uri: item.image }} 
+              style={styles.historyImage}
+              resizeMode="cover"
+            />
+            <View style={[styles.healthBadge, { backgroundColor: healthColor }]}>
+              <Text style={styles.healthBadgeText}>{Math.round(healthPercentage)}%</Text>
+            </View>
+          </View>
           
           <View style={styles.historyContent}>
             <View style={styles.historyHeader}>
@@ -173,7 +212,7 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
               {item.iot_data && (
                 <View style={styles.iotBadge}>
                   <Ionicons name="hardware-chip" size={14} color="#47C14B" />
-                  <Text style={styles.iotBadgeText}>IoT Data</Text>
+                  <Text style={styles.iotBadgeText}>IoT</Text>
                 </View>
               )}
             </View>
@@ -199,8 +238,14 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
       <Text style={styles.emptyDescription}>
         {searchQuery 
           ? 'No results found for your search'
-          : 'Your analysis history will appear here'}
+          : 'Your analysis history will appear here after you complete your first scan'}
       </Text>
+      {!searchQuery && (
+        <View style={styles.emptyHint}>
+          <Ionicons name="arrow-back" size={20} color="#9B9B9B" />
+          <Text style={styles.emptyHintText}>Go to Analysis tab to get started</Text>
+        </View>
+      )}
     </View>
   );
 
@@ -278,6 +323,8 @@ const AnalysisHistoryTab = ({ toolConfig }) => {
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={renderEmptyState}
+        refreshing={loading}
+        onRefresh={loadHistory}
       />
     </View>
   );
@@ -385,9 +432,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
   },
-  historyImage: {
+  imageContainer: {
     width: 100,
     height: 120,
+    position: 'relative',
+  },
+  historyImage: {
+    width: '100%',
+    height: '100%',
+  },
+  healthBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    elevation: 2,
+  },
+  healthBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'white',
   },
   historyContent: {
     flex: 1,
@@ -457,6 +523,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
+    paddingHorizontal: 20,
   },
   emptyIcon: {
     marginBottom: 16,
@@ -472,7 +539,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#9B9B9B',
     textAlign: 'center',
-    paddingHorizontal: 40,
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  emptyHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(71, 193, 75, 0.08)',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    gap: 8,
+  },
+  emptyHintText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#47C14B',
   },
 });
 
