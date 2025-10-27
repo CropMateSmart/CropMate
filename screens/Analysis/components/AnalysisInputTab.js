@@ -236,6 +236,22 @@ const AnalysisInputTab = ({ toolConfig, onHistoryUpdate }) => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Select Image Source</Text>
           
+
+          {/* Info Card */}
+          <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+                <Ionicons name="information-circle" size={20} color="#47C14B" />
+            </View>
+            <View style={styles.infoTextContainer}>
+                <Text style={styles.infoTitle}>Analysis Tips</Text>
+                <Text style={styles.infoText}>
+                • Ensure good lighting on the plant{'\n'}
+                • Capture clear images of affected areas{'\n'}
+                • Include IoT data for better accuracy
+                </Text>
+            </View>
+          </View>
+        
           <View style={styles.optionsContainer}>
             <TouchableOpacity 
               style={styles.optionCard}
@@ -282,21 +298,6 @@ const AnalysisInputTab = ({ toolConfig, onHistoryUpdate }) => {
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Info Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoIcon}>
-            <Ionicons name="information-circle" size={20} color="#47C14B" />
-          </View>
-          <View style={styles.infoTextContainer}>
-            <Text style={styles.infoTitle}>Analysis Tips</Text>
-            <Text style={styles.infoText}>
-              • Ensure good lighting on the plant{'\n'}
-              • Capture clear images of affected areas{'\n'}
-              • Include IoT data for better accuracy
-            </Text>
           </View>
         </View>
 
