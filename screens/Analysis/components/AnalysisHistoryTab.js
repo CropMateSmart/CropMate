@@ -9,20 +9,25 @@ import {
   Image,
   TextInput,
   Alert,
+  Animated,
+  Switch,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatDate } from '../../AIAssistant/utils/helpers';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
   const [history, setHistory] = useState([]);
+  const [archivedHistory, setArchivedHistory] = useState([]);
   const [filteredHistory, setFilteredHistory] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState('recent');
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [showArchived, setShowArchived] = useState(false);
 
   // Load history on mount and when tab is focused
   useFocusEffect(
@@ -46,34 +51,47 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
 
   useEffect(() => {
     filterAndSortHistory();
-  }, [history, searchQuery, sortOption]);
+  }, [history, archivedHistory, searchQuery, sortOption, showArchived]);
 
   const loadHistory = async () => {
     try {
       const historyKey = `@analysis_history_${toolConfig.id}`;
+      const archiveKey = `@analysis_archive_${toolConfig.id}`;
+      
       const savedHistory = await AsyncStorage.getItem(historyKey);
+      const savedArchive = await AsyncStorage.getItem(archiveKey);
+      
       if (savedHistory) {
         const parsed = JSON.parse(savedHistory);
         setHistory(parsed);
       } else {
         setHistory([]);
       }
+      
+      if (savedArchive) {
+        const parsed = JSON.parse(savedArchive);
+        setArchivedHistory(parsed);
+      } else {
+        setArchivedHistory([]);
+      }
     } catch (error) {
       console.error('Error loading history:', error);
       setHistory([]);
+      setArchivedHistory([]);
     } finally {
       setLoading(false);
     }
   };
 
   const filterAndSortHistory = () => {
-    let filtered = [...history];
+    let filtered = [...(showArchived ? archivedHistory : history)];
 
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(item => 
         item.result?.disease_name?.toLowerCase().includes(query) ||
-        item.result?.description?.toLowerCase().includes(query)
+        item.result?.description?.toLowerCase().includes(query) ||
+        formatDate(item.timestamp).toLowerCase().includes(query)
       );
     }
 
@@ -86,8 +104,8 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
         break;
       case 'alphabetical':
         filtered.sort((a, b) => {
-          const nameA = a.result?.disease_name || '';
-          const nameB = b.result?.disease_name || '';
+          const nameA = a.result?.disease_name || 'Analysis Result';
+          const nameB = b.result?.disease_name || 'Analysis Result';
           return nameA.localeCompare(nameB);
         });
         break;
@@ -96,10 +114,10 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
     setFilteredHistory(filtered);
   };
 
-  const handleDeleteItem = async (itemId) => {
+  const handleDeleteItem = async (itemId, isArchived = false) => {
     Alert.alert(
       'Delete Analysis',
-      'Are you sure you want to delete this analysis result?',
+      'Are you sure you want to delete this analysis result? This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -107,11 +125,18 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
           style: 'destructive',
           onPress: async () => {
             try {
-              const updatedHistory = history.filter(item => item.id !== itemId);
-              setHistory(updatedHistory);
-              
-              const historyKey = `@analysis_history_${toolConfig.id}`;
-              await AsyncStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+              if (isArchived) {
+                const updatedArchive = archivedHistory.filter(item => item.id !== itemId);
+                setArchivedHistory(updatedArchive);
+                const archiveKey = `@analysis_archive_${toolConfig.id}`;
+                await AsyncStorage.setItem(archiveKey, JSON.stringify(updatedArchive));
+              } else {
+                const updatedHistory = history.filter(item => item.id !== itemId);
+                setHistory(updatedHistory);
+                const historyKey = `@analysis_history_${toolConfig.id}`;
+                await AsyncStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+              }
+              setRefreshKey(prev => prev + 1);
             } catch (error) {
               console.error('Error deleting item:', error);
               Alert.alert('Error', 'Failed to delete item. Please try again.');
@@ -122,10 +147,64 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
     );
   };
 
+  const handleArchiveItem = async (itemId) => {
+    try {
+      const itemToArchive = history.find(item => item.id === itemId);
+      if (!itemToArchive) return;
+
+      // Remove from history
+      const updatedHistory = history.filter(item => item.id !== itemId);
+      setHistory(updatedHistory);
+
+      // Add to archive
+      const updatedArchive = [itemToArchive, ...archivedHistory];
+      setArchivedHistory(updatedArchive);
+
+      // Save both
+      const historyKey = `@analysis_history_${toolConfig.id}`;
+      const archiveKey = `@analysis_archive_${toolConfig.id}`;
+      
+      await AsyncStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+      await AsyncStorage.setItem(archiveKey, JSON.stringify(updatedArchive));
+
+      Alert.alert('Success', 'Analysis moved to archive.');
+    } catch (error) {
+      console.error('Error archiving item:', error);
+      Alert.alert('Error', 'Failed to archive item. Please try again.');
+    }
+  };
+
+  const handleUnarchiveItem = async (itemId) => {
+    try {
+      const itemToUnarchive = archivedHistory.find(item => item.id === itemId);
+      if (!itemToUnarchive) return;
+
+      // Remove from archive
+      const updatedArchive = archivedHistory.filter(item => item.id !== itemId);
+      setArchivedHistory(updatedArchive);
+
+      // Add back to history
+      const updatedHistory = [itemToUnarchive, ...history];
+      setHistory(updatedHistory);
+
+      // Save both
+      const historyKey = `@analysis_history_${toolConfig.id}`;
+      const archiveKey = `@analysis_archive_${toolConfig.id}`;
+      
+      await AsyncStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+      await AsyncStorage.setItem(archiveKey, JSON.stringify(updatedArchive));
+
+      Alert.alert('Success', 'Analysis restored from archive.');
+    } catch (error) {
+      console.error('Error unarchiving item:', error);
+      Alert.alert('Error', 'Failed to restore item. Please try again.');
+    }
+  };
+
   const handleClearAll = () => {
     Alert.alert(
       'Clear All History',
-      'Are you sure you want to delete all analysis history? This action cannot be undone.',
+      `Are you sure you want to delete all ${showArchived ? 'archived' : 'analysis'} history? This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -133,10 +212,16 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
           style: 'destructive',
           onPress: async () => {
             try {
-              setHistory([]);
-              const historyKey = `@analysis_history_${toolConfig.id}`;
-              await AsyncStorage.removeItem(historyKey);
-              Alert.alert('Success', 'All history cleared successfully.');
+              if (showArchived) {
+                setArchivedHistory([]);
+                const archiveKey = `@analysis_archive_${toolConfig.id}`;
+                await AsyncStorage.removeItem(archiveKey);
+              } else {
+                setHistory([]);
+                const historyKey = `@analysis_history_${toolConfig.id}`;
+                await AsyncStorage.removeItem(historyKey);
+              }
+              Alert.alert('Success', `All ${showArchived ? 'archived' : 'analysis'} history cleared successfully.`);
             } catch (error) {
               console.error('Error clearing history:', error);
               Alert.alert('Error', 'Failed to clear history. Please try again.');
@@ -162,85 +247,161 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
     return '#4CAF50';
   };
 
+  const renderRightActions = (progress, dragX, item) => {
+    const scale = dragX.interpolate({
+      inputRange: [-100, 0],
+      outputRange: [1, 0],
+      extrapolate: 'clamp',
+    });
+
+    return (
+      <View style={styles.swipeActions}>
+        {showArchived ? (
+          // Archive view: Show Unarchive and Delete
+          <>
+            <TouchableOpacity 
+              style={[styles.swipeAction, styles.unarchiveAction]}
+              onPress={() => handleUnarchiveItem(item.id)}
+            >
+              <Animated.View style={{ transform: [{ scale }] }}>
+                <Ionicons name="arrow-up-circle" size={24} color="white" />
+                <Text style={styles.swipeActionText}>Unarchive</Text>
+              </Animated.View>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.swipeAction, styles.deleteAction]}
+              onPress={() => handleDeleteItem(item.id, true)}
+            >
+              <Animated.View style={{ transform: [{ scale }] }}>
+                <Ionicons name="trash" size={24} color="white" />
+                <Text style={styles.swipeActionText}>Delete</Text>
+              </Animated.View>
+            </TouchableOpacity>
+          </>
+        ) : (
+          // Normal view: Show Archive and Delete
+          <>
+            <TouchableOpacity 
+              style={[styles.swipeAction, styles.archiveAction]}
+              onPress={() => handleArchiveItem(item.id)}
+            >
+              <Animated.View style={{ transform: [{ scale }] }}>
+                <Ionicons name="archive" size={24} color="white" />
+                <Text style={styles.swipeActionText}>Archive</Text>
+              </Animated.View>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.swipeAction, styles.deleteAction]}
+              onPress={() => handleDeleteItem(item.id)}
+            >
+              <Animated.View style={{ transform: [{ scale }] }}>
+                <Ionicons name="trash" size={24} color="white" />
+                <Text style={styles.swipeActionText}>Delete</Text>
+              </Animated.View>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    );
+  };
+
   const renderHistoryItem = ({ item }) => {
     const healthPercentage = item.result?.health_percentage || item.result?.confidence || 75;
     const healthColor = getHealthColor(healthPercentage);
 
     return (
-      <TouchableOpacity 
-        style={styles.historyItem}
-        activeOpacity={0.7}
+      <Swipeable
+        renderRightActions={(progress, dragX) => renderRightActions(progress, dragX, item)}
+        friction={2}
+        rightThreshold={40}
       >
-        <View style={styles.historyCard}>
-          <View style={styles.imageContainer}>
-            <Image 
-              source={{ uri: item.image }} 
-              style={styles.historyImage}
-              resizeMode="cover"
-            />
-            <View style={[styles.healthBadge, { backgroundColor: healthColor }]}>
-              <Text style={styles.healthBadgeText}>{Math.round(healthPercentage)}%</Text>
+        <TouchableOpacity 
+          style={styles.historyItem}
+          activeOpacity={0.7}
+          onPress={() => {
+            // Navigate to detailed view - you'll need to implement this screen
+            // navigation.navigate('AnalysisDetail', { analysis: item, toolConfig });
+          }}
+        >
+          <View style={styles.historyCard}>
+            <View style={styles.imageContainer}>
+              <Image 
+                source={{ uri: item.image }} 
+                style={styles.historyImage}
+                resizeMode="cover"
+              />
+              <View style={[styles.healthBadge, { backgroundColor: healthColor }]}>
+                <Text style={styles.healthBadgeText}>{Math.round(healthPercentage)}%</Text>
+              </View>
             </View>
-          </View>
-          
-          <View style={styles.historyContent}>
-            <View style={styles.historyHeader}>
-              <Text style={styles.historyTitle} numberOfLines={1}>
-                {item.result?.disease_name || 'Analysis Result'}
-              </Text>
-              {item.result?.severity && (
-                <View style={[styles.severityBadge, { backgroundColor: getSeverityColor(item.result.severity) + '20' }]}>
-                  <Text style={[styles.severityText, { color: getSeverityColor(item.result.severity) }]}>
-                    {item.result.severity}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {item.result?.description && (
-              <Text style={styles.historyDescription} numberOfLines={2}>
-                {item.result.description}
-              </Text>
-            )}
-
-            <View style={styles.historyFooter}>
-              <View style={styles.historyMeta}>
-                <Ionicons name="time-outline" size={14} color="#9B9B9B" />
-                <Text style={styles.historyDate}>{formatDate(item.timestamp)}</Text>
+            
+            <View style={styles.historyContent}>
+              <View style={styles.historyHeader}>
+                <Text style={styles.historyTitle} numberOfLines={1}>
+                  {item.result?.disease_name || 'Analysis Result'}
+                </Text>
+                {item.result?.severity && (
+                  <View style={[styles.severityBadge, { backgroundColor: getSeverityColor(item.result.severity) + '20' }]}>
+                    <Text style={[styles.severityText, { color: getSeverityColor(item.result.severity) }]}>
+                      {item.result.severity}
+                    </Text>
+                  </View>
+                )}
               </View>
 
-              {item.iot_data && (
-                <View style={styles.iotBadge}>
-                  <Ionicons name="hardware-chip" size={14} color="#47C14B" />
-                  <Text style={styles.iotBadgeText}>IoT</Text>
-                </View>
+              {item.result?.description && (
+                <Text style={styles.historyDescription} numberOfLines={2}>
+                  {item.result.description}
+                </Text>
               )}
-            </View>
-          </View>
 
-          <TouchableOpacity 
-            style={styles.deleteButton}
-            onPress={() => handleDeleteItem(item.id)}
-          >
-            <Ionicons name="trash-outline" size={20} color="#F44336" />
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
+              <View style={styles.historyFooter}>
+                <View style={styles.historyMeta}>
+                  <Ionicons name="time-outline" size={14} color="#9B9B9B" />
+                  <Text style={styles.historyDate}>{formatDate(item.timestamp)}</Text>
+                </View>
+
+                {item.iot_data && (
+                  <View style={styles.iotBadge}>
+                    <Ionicons name="hardware-chip" size={14} color="#47C14B" />
+                    <Text style={styles.iotBadgeText}>IoT</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            {showArchived && (
+              <View style={styles.archiveIndicator}>
+                <Ionicons name="archive" size={16} color="#FFA500" />
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Swipeable>
     );
   };
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
       <View style={styles.emptyIcon}>
-        <MaterialCommunityIcons name="history" size={64} color="#E0E0E0" />
+        <MaterialCommunityIcons 
+          name={showArchived ? "archive" : "history"} 
+          size={64} 
+          color="#E0E0E0" 
+        />
       </View>
-      <Text style={styles.emptyTitle}>No Analysis History</Text>
+      <Text style={styles.emptyTitle}>
+        {showArchived ? 'No Archived Analysis' : 'No Analysis History'}
+      </Text>
       <Text style={styles.emptyDescription}>
         {searchQuery 
           ? 'No results found for your search'
-          : 'Your analysis history will appear here after you complete your first scan'}
+          : showArchived 
+            ? 'Archived analysis results will appear here'
+            : 'Your analysis history will appear here after you complete your first scan'
+        }
       </Text>
-      {!searchQuery && (
+      {!searchQuery && !showArchived && (
         <View style={styles.emptyHint}>
           <Ionicons name="arrow-back" size={20} color="#9B9B9B" />
           <Text style={styles.emptyHintText}>Go to Analysis tab to get started</Text>
@@ -257,7 +418,7 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
           <Ionicons name="search" size={20} color="#9B9B9B" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search analysis results..."
+            placeholder={`Search ${showArchived ? 'archived' : 'analysis'} results...`}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor="#9B9B9B"
@@ -269,33 +430,45 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
           )}
         </View>
 
-        <View style={styles.sortContainer}>
-          <Text style={styles.sortLabel}>Sort by:</Text>
-          <View style={styles.sortButtons}>
+        <View style={styles.filterRow}>
+          <View style={styles.sortContainer}>
+            <Text style={styles.sortLabel}>Sort by:</Text>
             <TouchableOpacity
-              style={[styles.sortButton, sortOption === 'recent' && styles.sortButtonActive]}
-              onPress={() => setSortOption('recent')}
+              style={styles.sortButton}
+              onPress={() => {
+                // Cycle through sort options: recent -> oldest -> alphabetical -> recent
+                setSortOption(current => {
+                  switch (current) {
+                    case 'recent':
+                      return 'oldest';
+                    case 'oldest':
+                      return 'alphabetical';
+                    default:
+                      return 'recent';
+                  }
+                });
+              }}
             >
-              <Text style={[styles.sortButtonText, sortOption === 'recent' && styles.sortButtonTextActive]}>
-                Recent
-              </Text>
+              <View style={styles.sortButtonContent}>
+                <Text style={styles.sortButtonText}>
+                  {sortOption === 'recent' ? 'Recent' : 
+                   sortOption === 'oldest' ? 'Oldest' : 'A-Z'}
+                </Text>
+                <Ionicons name="chevron-down" size={16} color="#666" />
+              </View>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortButton, sortOption === 'oldest' && styles.sortButtonActive]}
-              onPress={() => setSortOption('oldest')}
-            >
-              <Text style={[styles.sortButtonText, sortOption === 'oldest' && styles.sortButtonTextActive]}>
-                Oldest
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortButton, sortOption === 'alphabetical' && styles.sortButtonActive]}
-              onPress={() => setSortOption('alphabetical')}
-            >
-              <Text style={[styles.sortButtonText, sortOption === 'alphabetical' && styles.sortButtonTextActive]}>
-                A-Z
-              </Text>
-            </TouchableOpacity>
+          </View>
+
+          {/* Archive Toggle */}
+          <View style={styles.archiveToggleContainer}>
+            <Text style={styles.archiveLabel}>Archives</Text>
+            <Switch
+              value={showArchived}
+              onValueChange={setShowArchived}
+              trackColor={{ false: '#E0E0E0', true: '#47C14B' }}
+              thumbColor={showArchived ? '#FFFFFF' : '#FFFFFF'}
+              ios_backgroundColor="#E0E0E0"
+            />
           </View>
         </View>
       </View>
@@ -305,6 +478,7 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
         <View style={styles.resultsHeader}>
           <Text style={styles.resultsCount}>
             {filteredHistory.length} {filteredHistory.length === 1 ? 'result' : 'results'}
+            {showArchived && ' (Archived)'}
           </Text>
           <TouchableOpacity 
             style={styles.clearAllButton}
@@ -359,36 +533,47 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#1A1A1A',
   },
+  filterRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
   sortContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   sortLabel: {
     fontSize: 14,
     fontWeight: '600',
     color: '#666',
-    marginRight: 12,
-  },
-  sortButtons: {
-    flexDirection: 'row',
-    gap: 8,
+    marginRight: 8,
   },
   sortButton: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
     backgroundColor: '#F5F5F5',
+    minWidth: 90,
   },
-  sortButtonActive: {
-    backgroundColor: '#47C14B',
+  sortButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   sortButtonText: {
     fontSize: 13,
     fontWeight: '600',
     color: '#666',
   },
-  sortButtonTextActive: {
-    color: 'white',
+  archiveToggleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  archiveLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
   },
   resultsHeader: {
     flexDirection: 'row',
@@ -515,9 +700,33 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#47C14B',
   },
-  deleteButton: {
+  archiveIndicator: {
     padding: 12,
     justifyContent: 'center',
+  },
+  swipeActions: {
+    flexDirection: 'row',
+    width: 160,
+  },
+  swipeAction: {
+    width: 80,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  archiveAction: {
+    backgroundColor: '#FFA500',
+  },
+  unarchiveAction: {
+    backgroundColor: '#47C14B',
+  },
+  deleteAction: {
+    backgroundColor: '#F44336',
+  },
+  swipeActionText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
   },
   emptyState: {
     alignItems: 'center',

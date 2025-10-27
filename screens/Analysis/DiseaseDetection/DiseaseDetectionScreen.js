@@ -25,8 +25,8 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     id: 'disease',
     title: 'Disease Detection',
     description: 'AI-powered plant health analysis',
-    color: '#4CAF50',
-    gradient: ['#4CAF50', '#66BB6A'],
+    color: '#47C14B',
+    gradient: ['#47C14B', '#66BB6A'],
     icon: 'scan-helper',
   };
 
@@ -44,9 +44,9 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       
-      {/* Header with Gradient Background */}
+      {/* Header with Lighter Gradient Background */}
       <LinearGradient
-        colors={[...toolConfig.gradient, 'rgba(76, 175, 80, 0.05)']}
+        colors={['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)']}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -58,7 +58,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
             activeOpacity={0.7}
           >
             <View style={styles.backButtonInner}>
-              <Ionicons name="arrow-back" size={24} color="white" />
+              <Ionicons name="arrow-back" size={24} color="black" />
             </View>
           </TouchableOpacity>
           
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -162,12 +162,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: 'white',
+    color: 'black', // Changed to black for clean design
     letterSpacing: -0.5,
   },
   headerDescription: {
     fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: 'rgba(0, 0, 0, 0.8)', // Changed to black with opacity
     marginTop: 4,
   },
   tabBar: {

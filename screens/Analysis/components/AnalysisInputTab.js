@@ -376,6 +376,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 24,
     elevation: 2,
+    backgroundColor: 'aliceblue',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,

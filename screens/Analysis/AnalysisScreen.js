@@ -21,6 +21,7 @@ import {
 } from '@expo/vector-icons';
 import AnalysisToolCard from './components/AnalysisToolCard';
 import ProTipCard from './components/ProTipCard';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -106,9 +107,8 @@ const AnalysisScreen = ({ navigation }) => {
     if (screenName) {
       navigation.navigate(screenName, { tool });
     } else {
-      console.log('Screen not yet implemented for:', tool.id);
-      // You can show an alert here if you want
-      // Alert.alert('Coming Soon', `${tool.title} will be available soon!`);
+      // console.log('Screen not yet implemented for:', tool.id);
+      Alert.alert('Coming Soon', `${tool.title} will be available soon!`);
     }
   };
 
