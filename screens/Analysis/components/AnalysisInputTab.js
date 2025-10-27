@@ -30,18 +30,28 @@ const AnalysisInputTab = ({ toolConfig }) => {
 
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  const requestCameraPermission = async () => {
-    const { status } = await Camera.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
-        'Permission Required',
-        'Camera permission is needed to scan plants.',
+    const requestCameraPermission = async () => {
+    try {
+        const { status } = await Camera.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+        Alert.alert(
+            'Permission Required',
+            'Camera permission is needed to scan plants.',
+            [{ text: 'OK' }]
+        );
+        return false;
+        }
+        return true;
+    } catch (error) {
+        console.error('Camera permission error:', error);
+        Alert.alert(
+        'Camera Error',
+        'Unable to access camera. Please check permissions.',
         [{ text: 'OK' }]
-      );
-      return false;
+        );
+        return false;
     }
-    return true;
-  };
+    };
 
   const handleTakePhoto = async () => {
     const hasPermission = await requestCameraPermission();

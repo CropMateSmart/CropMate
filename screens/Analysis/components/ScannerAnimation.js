@@ -8,7 +8,7 @@ import {
   Animated,
   Dimensions,
 } from 'react-native';
-import { Camera } from 'expo-camera';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -17,6 +17,7 @@ const { width, height } = Dimensions.get('window');
 const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
   const [camera, setCamera] = useState(null);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
   const scanLinePosition = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -59,12 +60,34 @@ const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
     outputRange: [0, 300],
   });
 
+  // Check permissions
+  if (!permission) {
+    return <View style={styles.container} />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.permissionContainer}>
+          <MaterialCommunityIcons name="camera-off" size={64} color="#9B9B9B" />
+          <Text style={styles.permissionText}>Camera permission required</Text>
+          <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
+            <Text style={styles.permissionButtonText}>Grant Permission</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.closeButtonAlt} onPress={onClose}>
+            <Text style={styles.closeButtonAltText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <Camera 
+      <CameraView 
         style={styles.camera} 
         ref={(ref) => setCamera(ref)}
-        type={Camera.Constants.Type.back}
+        facing="back"
       >
         {/* Close Button */}
         <TouchableOpacity 
@@ -135,7 +158,7 @@ const ScannerAnimation = ({ onCapture, onClose, toolColor = '#4CAF50' }) => {
           </TouchableOpacity>
           <Text style={styles.captureText}>Tap to Capture</Text>
         </View>
-      </Camera>
+      </CameraView>
     </View>
   );
 };
@@ -146,6 +169,40 @@ const styles = StyleSheet.create({
   },
   camera: {
     flex: 1,
+  },
+  permissionContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8FAF8',
+    padding: 20,
+  },
+  permissionText: {
+    fontSize: 16,
+    color: '#666',
+    marginTop: 16,
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  permissionButton: {
+    backgroundColor: '#47C14B',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  permissionButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'white',
+  },
+  closeButtonAlt: {
+    paddingVertical: 12,
+  },
+  closeButtonAltText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
   },
   closeButton: {
     position: 'absolute',
