@@ -10,6 +10,7 @@ import {
   Animated,
   Dimensions,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +22,6 @@ import {
 } from '@expo/vector-icons';
 import AnalysisToolCard from './components/AnalysisToolCard';
 import ProTipCard from './components/ProTipCard';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -52,6 +52,7 @@ const AnalysisScreen = ({ navigation }) => {
       iconFamily: 'MaterialCommunityIcons',
       color: '#4CAF50',
       gradient: ['#4CAF50', '#66BB6A'],
+      lightGradient: ['rgba(76, 175, 80, 0.25)', 'rgba(76, 175, 80, 0.05)'],
       description: 'AI-powered plant health analysis',
     },
     {
@@ -62,6 +63,7 @@ const AnalysisScreen = ({ navigation }) => {
       iconFamily: 'MaterialIcons',
       color: '#5B9FFF',
       gradient: ['#5B9FFF', '#7AB0FF'],
+      lightGradient: ['rgba(91, 159, 255, 0.25)', 'rgba(91, 159, 255, 0.05)'],
       description: 'Forecast your harvest potential',
     },
     {
@@ -72,6 +74,7 @@ const AnalysisScreen = ({ navigation }) => {
       iconFamily: 'MaterialIcons',
       color: '#95A99C',
       gradient: ['#95A99C', '#A8B5AC'],
+      lightGradient: ['rgba(149, 169, 156, 0.25)', 'rgba(149, 169, 156, 0.05)'],
       description: 'Comprehensive soil assessment',
     },
     {
@@ -82,6 +85,7 @@ const AnalysisScreen = ({ navigation }) => {
       iconFamily: 'MaterialIcons',
       color: '#FF9800',
       gradient: ['#FF9800', '#FFA726'],
+      lightGradient: ['rgba(255, 152, 0, 0.25)', 'rgba(255, 152, 0, 0.05)'],
       description: 'Optimize water and nutrient usage',
     },
   ];
@@ -107,7 +111,6 @@ const AnalysisScreen = ({ navigation }) => {
     if (screenName) {
       navigation.navigate(screenName, { tool });
     } else {
-      // console.log('Screen not yet implemented for:', tool.id);
       Alert.alert('Coming Soon', `${tool.title} will be available soon!`);
     }
   };
@@ -171,7 +174,7 @@ const AnalysisScreen = ({ navigation }) => {
         )}
         scrollEventThrottle={16}
       >
-        {/* Pro Tip Card - Moved to top */}
+        {/* Pro Tip Card */}
         <ProTipCard />
 
         {/* AI Analysis Tools */}

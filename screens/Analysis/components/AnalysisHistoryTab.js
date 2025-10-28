@@ -18,6 +18,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatDate } from '../../AIAssistant/utils/helpers';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import AnalysisResultScreen from './AnalysisResultScreen';
 
 const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
   const [history, setHistory] = useState([]);
@@ -28,15 +30,15 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [showResultModal, setShowResultModal] = useState(false);
 
-  // Load history on mount and when tab is focused
   useFocusEffect(
     useCallback(() => {
       loadHistory();
     }, [refreshKey])
   );
 
-  // Watch for new entries from Analysis tab
   useEffect(() => {
     if (newEntry) {
       setHistory(prevHistory => {
@@ -62,15 +64,13 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
       const savedArchive = await AsyncStorage.getItem(archiveKey);
       
       if (savedHistory) {
-        const parsed = JSON.parse(savedHistory);
-        setHistory(parsed);
+        setHistory(JSON.parse(savedHistory));
       } else {
         setHistory([]);
       }
       
       if (savedArchive) {
-        const parsed = JSON.parse(savedArchive);
-        setArchivedHistory(parsed);
+        setArchivedHistory(JSON.parse(savedArchive));
       } else {
         setArchivedHistory([]);
       }
@@ -114,6 +114,11 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
     setFilteredHistory(filtered);
   };
 
+  const handleItemPress = (item) => {
+    setSelectedItem(item);
+    setShowResultModal(true);
+  };
+
   const handleDeleteItem = async (itemId, isArchived = false) => {
     Alert.alert(
       'Delete Analysis',
@@ -152,15 +157,12 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
       const itemToArchive = history.find(item => item.id === itemId);
       if (!itemToArchive) return;
 
-      // Remove from history
       const updatedHistory = history.filter(item => item.id !== itemId);
       setHistory(updatedHistory);
 
-      // Add to archive
       const updatedArchive = [itemToArchive, ...archivedHistory];
       setArchivedHistory(updatedArchive);
 
-      // Save both
       const historyKey = `@analysis_history_${toolConfig.id}`;
       const archiveKey = `@analysis_archive_${toolConfig.id}`;
       
@@ -179,15 +181,12 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
       const itemToUnarchive = archivedHistory.find(item => item.id === itemId);
       if (!itemToUnarchive) return;
 
-      // Remove from archive
       const updatedArchive = archivedHistory.filter(item => item.id !== itemId);
       setArchivedHistory(updatedArchive);
 
-      // Add back to history
       const updatedHistory = [itemToUnarchive, ...history];
       setHistory(updatedHistory);
 
-      // Save both
       const historyKey = `@analysis_history_${toolConfig.id}`;
       const archiveKey = `@analysis_archive_${toolConfig.id}`;
       
@@ -221,7 +220,6 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
                 const historyKey = `@analysis_history_${toolConfig.id}`;
                 await AsyncStorage.removeItem(historyKey);
               }
-              Alert.alert('Success', `All ${showArchived ? 'archived' : 'analysis'} history cleared successfully.`);
             } catch (error) {
               console.error('Error clearing history:', error);
               Alert.alert('Error', 'Failed to clear history. Please try again.');
@@ -249,7 +247,7 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
 
   const renderRightActions = (progress, dragX, item) => {
     const scale = dragX.interpolate({
-      inputRange: [-100, 0],
+      inputRange: [-160, 0],
       outputRange: [1, 0],
       extrapolate: 'clamp',
     });
@@ -257,35 +255,33 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
     return (
       <View style={styles.swipeActions}>
         {showArchived ? (
-          // Archive view: Show Unarchive and Delete
           <>
             <TouchableOpacity 
               style={[styles.swipeAction, styles.unarchiveAction]}
               onPress={() => handleUnarchiveItem(item.id)}
             >
-              <Animated.View style={{ transform: [{ scale }] }}>
-                <Ionicons name="arrow-up-circle" size={24} color="white" />
-                <Text style={styles.swipeActionText}>Unarchive</Text>
+              <Animated.View style={[styles.swipeActionContent, { transform: [{ scale }] }]}>
+                <Ionicons name="arrow-undo" size={24} color="white" />
+                <Text style={styles.swipeActionText}>Restore</Text>
               </Animated.View>
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.swipeAction, styles.deleteAction]}
               onPress={() => handleDeleteItem(item.id, true)}
             >
-              <Animated.View style={{ transform: [{ scale }] }}>
+              <Animated.View style={[styles.swipeActionContent, { transform: [{ scale }] }]}>
                 <Ionicons name="trash" size={24} color="white" />
                 <Text style={styles.swipeActionText}>Delete</Text>
               </Animated.View>
             </TouchableOpacity>
           </>
         ) : (
-          // Normal view: Show Archive and Delete
           <>
             <TouchableOpacity 
               style={[styles.swipeAction, styles.archiveAction]}
               onPress={() => handleArchiveItem(item.id)}
             >
-              <Animated.View style={{ transform: [{ scale }] }}>
+              <Animated.View style={[styles.swipeActionContent, { transform: [{ scale }] }]}>
                 <Ionicons name="archive" size={24} color="white" />
                 <Text style={styles.swipeActionText}>Archive</Text>
               </Animated.View>
@@ -294,7 +290,7 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
               style={[styles.swipeAction, styles.deleteAction]}
               onPress={() => handleDeleteItem(item.id)}
             >
-              <Animated.View style={{ transform: [{ scale }] }}>
+              <Animated.View style={[styles.swipeActionContent, { transform: [{ scale }] }]}>
                 <Ionicons name="trash" size={24} color="white" />
                 <Text style={styles.swipeActionText}>Delete</Text>
               </Animated.View>
@@ -314,14 +310,12 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
         renderRightActions={(progress, dragX) => renderRightActions(progress, dragX, item)}
         friction={2}
         rightThreshold={40}
+        overshootRight={false}
       >
         <TouchableOpacity 
           style={styles.historyItem}
           activeOpacity={0.7}
-          onPress={() => {
-            // Navigate to detailed view - you'll need to implement this screen
-            // navigation.navigate('AnalysisDetail', { analysis: item, toolConfig });
-          }}
+          onPress={() => handleItemPress(item)}
         >
           <View style={styles.historyCard}>
             <View style={styles.imageContainer}>
@@ -411,7 +405,7 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
   );
 
   return (
-    <View style={styles.container}>
+    <GestureHandlerRootView style={styles.container}>
       {/* Search and Filter Bar */}
       <View style={styles.controlsContainer}>
         <View style={styles.searchContainer}>
@@ -432,19 +426,15 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
 
         <View style={styles.filterRow}>
           <View style={styles.sortContainer}>
-            <Text style={styles.sortLabel}>Sort by:</Text>
+            <Text style={styles.sortLabel}>Sort:</Text>
             <TouchableOpacity
               style={styles.sortButton}
               onPress={() => {
-                // Cycle through sort options: recent -> oldest -> alphabetical -> recent
                 setSortOption(current => {
                   switch (current) {
-                    case 'recent':
-                      return 'oldest';
-                    case 'oldest':
-                      return 'alphabetical';
-                    default:
-                      return 'recent';
+                    case 'recent': return 'oldest';
+                    case 'oldest': return 'alphabetical';
+                    default: return 'recent';
                   }
                 });
               }}
@@ -459,14 +449,13 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
             </TouchableOpacity>
           </View>
 
-          {/* Archive Toggle */}
           <View style={styles.archiveToggleContainer}>
             <Text style={styles.archiveLabel}>Archives</Text>
             <Switch
               value={showArchived}
               onValueChange={setShowArchived}
-              trackColor={{ false: '#E0E0E0', true: '#47C14B' }}
-              thumbColor={showArchived ? '#FFFFFF' : '#FFFFFF'}
+              trackColor={{ false: '#E0E0E0', true: toolConfig.color }}
+              thumbColor="#FFFFFF"
               ios_backgroundColor="#E0E0E0"
             />
           </View>
@@ -500,7 +489,29 @@ const AnalysisHistoryTab = ({ toolConfig, newEntry }) => {
         refreshing={loading}
         onRefresh={loadHistory}
       />
-    </View>
+
+      {/* Result Modal */}
+      {selectedItem && (
+        <AnalysisResultScreen
+          visible={showResultModal}
+          result={selectedItem.result}
+          image={selectedItem.image}
+          toolConfig={toolConfig}
+          iotData={selectedItem.iot_data}
+          connectedDevice={selectedItem.iot_data ? { id: selectedItem.iot_data.device_id } : null}
+          onClose={() => {
+            setShowResultModal(false);
+            setSelectedItem(null);
+          }}
+          onNewAnalysis={() => {
+            setShowResultModal(false);
+            setSelectedItem(null);
+          }}
+          onSaveComplete={null}
+          isFromHistory={true}
+        />
+      )}
+    </GestureHandlerRootView>
   );
 };
 
@@ -535,12 +546,12 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   sortContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
   sortLabel: {
     fontSize: 14,
@@ -711,6 +722,9 @@ const styles = StyleSheet.create({
   swipeAction: {
     width: 80,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  swipeActionContent: {
     alignItems: 'center',
   },
   archiveAction: {

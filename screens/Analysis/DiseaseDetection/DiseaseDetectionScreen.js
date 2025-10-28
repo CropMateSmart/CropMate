@@ -27,6 +27,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     description: 'AI-powered plant health analysis',
     color: '#47C14B',
     gradient: ['#47C14B', '#66BB6A'],
+    lightGradient: ['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)'],
     icon: 'scan-helper',
   };
 
@@ -36,17 +37,24 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
 
   const handleHistoryUpdate = (entry) => {
     setNewHistoryEntry(entry);
-    // Reset after a short delay to allow the history tab to process
     setTimeout(() => setNewHistoryEntry(null), 100);
   };
 
+  // Enable swipe back gesture
+  React.useEffect(() => {
+    navigation.setOptions({
+      gestureEnabled: true,
+      gestureDirection: 'horizontal',
+    });
+  }, [navigation]);
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       
       {/* Header with Lighter Gradient Background */}
       <LinearGradient
-        colors={['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)']}
+        colors={toolConfig.lightGradient || ['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)']}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -58,7 +66,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
             activeOpacity={0.7}
           >
             <View style={styles.backButtonInner}>
-              <Ionicons name="arrow-back" size={24} color="black" />
+              <Ionicons name="arrow-back" size={24} color="#1A1A1A" />
             </View>
           </TouchableOpacity>
           
@@ -135,9 +143,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 2,
   },
   headerContent: {
     flexDirection: 'row',
@@ -152,7 +160,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -162,12 +170,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: 'black', // Changed to black for clean design
+    color: '#1A1A1A',
     letterSpacing: -0.5,
   },
   headerDescription: {
     fontSize: 13,
-    color: 'rgba(0, 0, 0, 0.8)', // Changed to black with opacity
+    color: 'rgba(0, 0, 0, 0.6)',
     marginTop: 4,
   },
   tabBar: {
