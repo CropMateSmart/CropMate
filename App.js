@@ -12,6 +12,7 @@ import ForgotPasswordScreen from './screens/Auth/ForgotPasswordScreen';
 import VerificationScreen from './screens/Auth/VerificationScreen';
 import MainTabs from './screens/MainTabs';
 import FarmSetupScreen from './screens/Onboarding/FarmSetupScreen';
+import AdminDashboard from './screens/Admin/AdminDashboard'; 
 import { NotificationsProvider } from './context/NotificationsContext';
 import { useAuth } from './hooks/useAuth';
 import { DeviceProvider } from './context/DeviceContext';
@@ -19,7 +20,7 @@ import { DeviceProvider } from './context/DeviceContext';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
-  const { user, loading, onboardingCompleted } = useAuth();
+  const { user, userRole, loading, onboardingCompleted } = useAuth();
 
   if (loading) {
     return (
@@ -43,20 +44,23 @@ export default function App() {
                 }}
               >
                 {!user ? (
-                  // Auth screens
+                  // Auth screens - unchanged
                   <>
                     <Stack.Screen name="Login" component={Login} />
                     <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
                     <Stack.Screen name="VerificationScreen" component={VerificationScreen} />
                   </>
+                ) : userRole === 'admin' ? (
+                  // Admin flow - skip onboarding, go directly to admin dashboard
+                  <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
                 ) : !onboardingCompleted ? (
-                  // Onboarding flow - ADD MainTabs HERE
+                  // Farmer onboarding flow - unchanged
                   <>
                     <Stack.Screen name="FarmSetup" component={FarmSetupScreen} />
                     <Stack.Screen name="MainTabs" component={MainTabs} />
                   </>
                 ) : (
-                  // Main app
+                  // Main app for farmers - unchanged
                   <Stack.Screen name="MainTabs" component={MainTabs} />
                 )}
               </Stack.Navigator>
