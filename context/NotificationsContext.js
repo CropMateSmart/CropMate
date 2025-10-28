@@ -1,6 +1,8 @@
 // context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import Toast from 'react-native-toast-message';
+import { Platform, Dimensions, StatusBar } from 'react-native'; // ADD StatusBar here
+import { isIOS, isAndroid, fontSizes, spacing } from '../utils/responsive';
 
 const NotificationsContext = createContext();
 
@@ -35,12 +37,47 @@ export const NotificationsProvider = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    // Calculate unread count
     const count = notifications.filter(notification => !notification.read).length;
     setUnreadCount(count);
   }, [notifications]);
 
-  // ENHANCED NOTIFICATION WITH TOAST
+  // PLATFORM-SPECIFIC TOAST CONFIGURATION
+  const getToastConfig = () => {
+    const baseConfig = {
+      position: 'top',
+      visibilityTime: 4000,
+      autoHide: true,
+      onPress: () => Toast.hide(),
+    };
+
+    if (isIOS) {
+      return {
+        ...baseConfig,
+        topOffset: 60,
+        text1Style: {
+          fontSize: fontSizes.large,
+          fontWeight: '600',
+        },
+        text2Style: {
+          fontSize: fontSizes.medium,
+        },
+      };
+    } else {
+      // Android specific styling
+      return {
+        ...baseConfig,
+        topOffset: StatusBar.currentHeight + 10,
+        text1Style: {
+          fontSize: fontSizes.large,
+          fontWeight: '600',
+        },
+        text2Style: {
+          fontSize: fontSizes.medium,
+        },
+      };
+    }
+  };
+
   const addNotification = (title, message, type = 'info', showPopup = true) => {
     const newNotification = {
       id: Date.now().toString(),
@@ -53,19 +90,15 @@ export const NotificationsProvider = ({ children }) => {
 
     setNotifications(prev => [newNotification, ...prev]);
 
-    // SHOW TOAST NOTIFICATION (top of screen)
     if (showPopup) {
       const toastType = type === 'alert' ? 'error' : 'success';
+      const toastConfig = getToastConfig();
       
       Toast.show({
         type: toastType,
-        position: 'top',
         text1: title,
         text2: message,
-        visibilityTime: 4000,
-        autoHide: true,
-        topOffset: 60, // Below status bar
-        onPress: () => Toast.hide(),
+        ...toastConfig,
       });
     }
 
@@ -145,7 +178,6 @@ export const NotificationsProvider = ({ children }) => {
   return (
     <NotificationsContext.Provider value={value}>
       {children}
-      {/* Toast Component - Renders at the root level */}
       <Toast />
     </NotificationsContext.Provider>
   );
