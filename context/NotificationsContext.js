@@ -1,8 +1,9 @@
 // context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import Toast from 'react-native-toast-message';
-import { Platform, Dimensions, StatusBar } from 'react-native';
+import { Platform, Dimensions, StatusBar, View, Text, Image } from 'react-native';
 import { isIOS, isAndroid, fontSizes, spacing, moderateScale, verticalScale } from '../utils/responsive';
+import CropMateLogo from '../assets/Images/Logo_c.png';
 
 const NotificationsContext = createContext();
 
@@ -41,11 +42,113 @@ export const NotificationsProvider = ({ children }) => {
     setUnreadCount(count);
   }, [notifications]);
 
+  // CUSTOM TOAST COMPONENTS
+  const toastConfig = {
+    success: ({ text1, text2, props }) => (
+      <View style={[
+        styles.toastContainer,
+        styles.successToast
+      ]}>
+        <View style={styles.toastHeader}>
+          <Image 
+            source={CropMateLogo} 
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.toastTitle}>{text1}</Text>
+        </View>
+        <Text style={styles.toastMessage}>{text2}</Text>
+      </View>
+    ),
+    
+    error: ({ text1, text2, props }) => (
+      <View style={[
+        styles.toastContainer,
+        styles.errorToast
+      ]}>
+        <View style={styles.toastHeader}>
+          <Image 
+            source={CropMateLogo} 
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.toastTitle}>{text1}</Text>
+        </View>
+        <Text style={styles.toastMessage}>{text2}</Text>
+      </View>
+    ),
+    
+    info: ({ text1, text2, props }) => (
+      <View style={[
+        styles.toastContainer,
+        styles.infoToast
+      ]}>
+        <View style={styles.toastHeader}>
+          <Image 
+            source={CropMateLogo} 
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.toastTitle}>{text1}</Text>
+        </View>
+        <Text style={styles.toastMessage}>{text2}</Text>
+      </View>
+    ),
+  };
+
+  const styles = {
+    toastContainer: {
+      minHeight: verticalScale(100), // Even taller for logo
+      width: '95%',
+      backgroundColor: 'white',
+      borderRadius: moderateScale(16),
+      padding: spacing.medium,
+      marginHorizontal: spacing.small,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.25,
+      shadowRadius: 16,
+      elevation: 12,
+      borderLeftWidth: moderateScale(6),
+    },
+    successToast: {
+      borderLeftColor: '#47C14B',
+    },
+    errorToast: {
+      borderLeftColor: '#FF5252',
+    },
+    infoToast: {
+      borderLeftColor: '#2196F3',
+    },
+    toastHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: spacing.small,
+    },
+    logo: {
+      width: moderateScale(32),
+      height: moderateScale(32),
+      marginRight: spacing.small,
+      borderRadius: moderateScale(6),
+    },
+    toastTitle: {
+      fontSize: fontSizes.xlarge,
+      fontWeight: '700',
+      color: '#2E2E2E',
+      flex: 1,
+    },
+    toastMessage: {
+      fontSize: fontSizes.large,
+      color: '#666',
+      lineHeight: moderateScale(22),
+    },
+  };
+
   // ENHANCED TOAST CONFIGURATION WITH LARGER SIZES
   const getToastConfig = () => {
     const baseConfig = {
       position: 'top',
-      visibilityTime: 5000, // Increased from 4000
+      visibilityTime: 6000, // Increased visibility time
       autoHide: true,
       onPress: () => Toast.hide(),
     };
@@ -53,61 +156,12 @@ export const NotificationsProvider = ({ children }) => {
     if (isIOS) {
       return {
         ...baseConfig,
-        topOffset: verticalScale(70), // Increased and made responsive
-        text1Style: {
-          fontSize: fontSizes.xlarge, // Much larger font for iPhone
-          fontWeight: '700', // Bolder
-          color: '#2E2E2E',
-          lineHeight: moderateScale(24),
-        },
-        text2Style: {
-          fontSize: fontSizes.large, // Larger secondary text
-          fontWeight: '500',
-          color: '#666',
-          lineHeight: moderateScale(20),
-        },
-        style: {
-          minHeight: verticalScale(80), // Taller toast
-          paddingHorizontal: spacing.medium,
-          borderLeftWidth: moderateScale(4),
-          borderLeftColor: '#47C14B',
-          backgroundColor: 'white',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.15,
-          shadowRadius: 12,
-          elevation: 8,
-        },
+        topOffset: verticalScale(80), // Increased offset for iPhone
       };
     } else {
-      // Android specific styling
       return {
         ...baseConfig,
-        topOffset: StatusBar.currentHeight + verticalScale(15),
-        text1Style: {
-          fontSize: fontSizes.xlarge,
-          fontWeight: '700',
-          color: '#2E2E2E',
-          lineHeight: moderateScale(24),
-        },
-        text2Style: {
-          fontSize: fontSizes.large,
-          fontWeight: '500',
-          color: '#666',
-          lineHeight: moderateScale(20),
-        },
-        style: {
-          minHeight: verticalScale(80),
-          paddingHorizontal: spacing.medium,
-          borderLeftWidth: moderateScale(4),
-          borderLeftColor: '#47C14B',
-          backgroundColor: 'white',
-          elevation: 8,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.15,
-          shadowRadius: 12,
-        },
+        topOffset: StatusBar.currentHeight + verticalScale(20), // Increased for Android
       };
     }
   };
@@ -125,31 +179,25 @@ export const NotificationsProvider = ({ children }) => {
     setNotifications(prev => [newNotification, ...prev]);
 
     if (showPopup) {
-      const toastType = type === 'alert' ? 'error' : type === 'warning' ? 'error' : 'success';
-      const toastConfig = getToastConfig();
-      
-      // Set border color based on type
-      let borderColor = '#47C14B'; // default green
+      let toastType = 'info';
       if (type === 'alert' || type === 'warning') {
-        borderColor = '#FF5252'; // red for alerts
+        toastType = 'error';
+      } else if (type === 'success') {
+        toastType = 'success';
       }
+
+      const toastConfig = getToastConfig();
       
       Toast.show({
         type: toastType,
         text1: title,
         text2: message,
         ...toastConfig,
-        style: {
-          ...toastConfig.style,
-          borderLeftColor: borderColor,
-        },
       });
     }
 
     console.log('REAL-TIME NOTIFICATION:', { title, message, type });
   };
-
-  // ... rest of your existing functions (addCropScheduleNotification, addWeatherAlert, etc.)
 
   const markAsRead = (notificationId) => {
     setNotifications(prev =>
@@ -224,7 +272,7 @@ export const NotificationsProvider = ({ children }) => {
   return (
     <NotificationsContext.Provider value={value}>
       {children}
-      <Toast />
+      <Toast config={toastConfig} />
     </NotificationsContext.Provider>
   );
 };
