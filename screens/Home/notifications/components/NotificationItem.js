@@ -1,4 +1,3 @@
-// screens/Home/notifications/components/NotificationItem.js
 import React from 'react';
 import {
   View,
@@ -54,8 +53,13 @@ const NotificationItem = ({ notification, isLast }) => {
       markAsRead(notification.id);
     }
     
-    // Navigate to notification details screen
-    navigation.navigate('NotificationDetail', { notification });
+    // Navigate to notification details screen - FIX SERIALIZATION
+    navigation.navigate('NotificationDetail', { 
+      notification: {
+        ...notification,
+        timestamp: notification.timestamp.toISOString() // Convert to string for serialization
+      }
+    });
   };
 
   const handleDelete = () => {

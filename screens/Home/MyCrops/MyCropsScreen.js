@@ -99,6 +99,8 @@ const MyCropsScreen = ({ navigation }) => {
   const handleAddCrop = async (cropData) => {
     try {
       await addCrop(cropData);
+
+      console.log('DEBUG: Sending crop added notification');
       
       // ADD NOTIFICATION FOR CROP ADDED
       addNotification(
@@ -117,6 +119,8 @@ const MyCropsScreen = ({ navigation }) => {
   const handleEditCrop = async (cropData) => {
     try {
       await updateCrop(editingCrop.id, cropData);
+
+      console.log('DEBUG: Sending crop updated notification');
       
       // ADD NOTIFICATION FOR CROP UPDATED
       addNotification(

@@ -1,4 +1,3 @@
-// screens/Home/notifications/NotificationsScreen.js
 import React from 'react';
 import {
   View,
@@ -7,7 +6,6 @@ import {
   ScrollView,
   StatusBar,
   TouchableOpacity,
-  Image,
   RefreshControl
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotifications } from '../../../context/NotificationsContext';
 import NotificationItem from './components/NotificationItem';
-import CropMateLogo from '../../../assets/Images/Logo_c.png';
 import { 
   isIOS, 
   isAndroid, 
@@ -54,7 +51,7 @@ const NotificationsScreen = ({ navigation }) => {
         end={{ x: 0, y: 1 }}
       />
 
-      {/* Header with Logo */}
+      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.medium }]}>
         <View style={styles.headerLeft}>
           <TouchableOpacity 
@@ -63,19 +60,6 @@ const NotificationsScreen = ({ navigation }) => {
           >
             <Ionicons name="chevron-back" size={moderateScale(24)} color="#2E2E2E" />
           </TouchableOpacity>
-          
-          {/* Logo and App Name */}
-          <View style={styles.logoContainer}>
-            <View style={styles.logoIcon}>
-              <Image source={CropMateLogo} style={styles.logo} />
-            </View>
-            <View style={styles.appNameContainer}>
-              <Text style={styles.appName}>
-                <Text style={styles.cropText}>Crop</Text>
-                <Text style={styles.mateText}>Mate</Text>
-              </Text>
-            </View>
-          </View>
         </View>
 
         <View style={styles.headerCenter}>
@@ -175,45 +159,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 2,
-    marginRight: spacing.small,
-  },
-  logoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoIcon: {
-    width: moderateScale(36),
-    height: moderateScale(36),
-    borderRadius: moderateScale(10),
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.small,
-    shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  logo: {
-    width: '100%',
-    height: '100%',
-    borderRadius: moderateScale(10),
-  },
-  appNameContainer: {
-    flexDirection: 'column',
-  },
-  appName: {
-    fontSize: fontSizes.xxlarge,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  cropText: {
-    color: 'black',
-    fontWeight: '800',
-  },
-  mateText: {
-    color: '#4CAF50',
-    fontWeight: '700',
   },
   headerCenter: {
     alignItems: 'center',

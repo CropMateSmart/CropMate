@@ -78,10 +78,12 @@ export default function Login({ navigation }) {
           createdAt,
           lastLogin: createdAt,
           status: additionalData.status || 'active',
+          role: 'farmer', 
+          onboardingCompleted: false, 
           ...additionalData
         });
       } catch (error) {
-        // console.error('Error creating user document:', error);
+        console.error('Error creating user document:', error);
       }
     } else {
       // Update last login time and verification status
