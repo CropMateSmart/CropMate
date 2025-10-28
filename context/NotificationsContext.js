@@ -143,6 +143,13 @@ export const NotificationsProvider = ({ children }) => {
     setUnreadCount(count);
   }, [notifications]);
 
+  // Clean up toast on unmount
+  useEffect(() => {
+    return () => {
+      Toast.hide();
+    };
+  }, []);
+
   const getToastPosition = () => {
     const baseConfig = {
       position: 'top',
@@ -178,7 +185,7 @@ export const NotificationsProvider = ({ children }) => {
       timestamp: new Date(),
     };
 
-    // Prevent duplicates by checking existing notifications
+    // Prevent duplicates by checking existing notifications FIRST
     setNotifications(prev => {
       // Check if identical notification already exists in the last 5 seconds
       const isDuplicate = prev.some(notif => 
@@ -192,28 +199,32 @@ export const NotificationsProvider = ({ children }) => {
         return prev;
       }
       
-      return [newNotification, ...prev];
-    });
+      // Only show toast if not a duplicate
+      if (showPopup) {
+        console.log('DEBUG: Showing toast notification');
+        
+        let toastType = 'info';
+        if (type === 'alert' || type === 'warning') {
+          toastType = 'error';
+        } else if (type === 'success') {
+          toastType = 'success';
+        }
 
-    if (showPopup) {
-      console.log('DEBUG: Showing toast notification');
-      
-      let toastType = 'info';
-      if (type === 'alert' || type === 'warning') {
-        toastType = 'error';
-      } else if (type === 'success') {
-        toastType = 'success';
+        const toastPosition = getToastPosition();
+        
+        // Use setTimeout to ensure this runs after state update
+        setTimeout(() => {
+          Toast.show({
+            type: toastType,
+            text1: title,
+            text2: message,
+            ...toastPosition,
+          });
+        }, 100);
       }
 
-      const toastPosition = getToastPosition();
-      
-      Toast.show({
-        type: toastType,
-        text1: title,
-        text2: message,
-        ...toastPosition,
-      });
-    }
+      return [newNotification, ...prev];
+    });
 
     console.log('REAL-TIME NOTIFICATION:', { title, message, type, id: uniqueId });
   };
