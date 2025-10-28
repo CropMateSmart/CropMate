@@ -10,6 +10,8 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNotifications } from '../../../../context/NotificationsContext';
 import { useNavigation } from '@react-navigation/native';
+import { 
+  fontSizes,spacing,moderateScale, verticalScale,isIOS,isAndroid } from '../../../../utils/responsive';
 
 const NotificationItem = ({ notification, isLast }) => {
   const { markAsRead, deleteNotification } = useNotifications();
@@ -84,7 +86,11 @@ const NotificationItem = ({ notification, isLast }) => {
 
         {/* Icon */}
         <View style={[styles.iconContainer, { backgroundColor: typeIcon.bgColor }]}>
-          <Ionicons name={typeIcon.name} size={20} color={typeIcon.color} />
+          <Ionicons 
+            name={typeIcon.name} 
+            size={moderateScale(20)} 
+            color={typeIcon.color} 
+          />
         </View>
 
         {/* Content */}
@@ -113,7 +119,11 @@ const NotificationItem = ({ notification, isLast }) => {
             style={styles.deleteButton}
             onPress={handleDelete}
           >
-            <Ionicons name="trash-outline" size={18} color="#FF5252" />
+            <Ionicons 
+              name="trash-outline" 
+              size={moderateScale(18)} 
+              color="#FF5252" 
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -132,10 +142,10 @@ const styles = StyleSheet.create({
   notificationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    paddingLeft: 20,
+    padding: spacing.medium,
+    paddingLeft: spacing.large,
     backgroundColor: 'white',
-    minHeight: 80,
+    minHeight: verticalScale(80),
   },
   unreadCard: {
     backgroundColor: '#F8FDF8',
@@ -145,62 +155,80 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    width: 4,
+    width: moderateScale(4),
     backgroundColor: '#47C14B',
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
+    borderTopRightRadius: moderateScale(2),
+    borderBottomRightRadius: moderateScale(2),
   },
   iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: moderateScale(40),
+    height: moderateScale(40),
+    borderRadius: moderateScale(20),
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing.medium,
   },
   content: {
     flex: 1,
-    marginRight: 12,
+    marginRight: spacing.medium,
   },
   title: {
-    fontSize: 16,
+    fontSize: fontSizes.large,
     fontWeight: '600',
     color: '#2E2E2E',
-    marginBottom: 4,
+    marginBottom: spacing.tiny,
   },
   message: {
-    fontSize: 14,
+    fontSize: fontSizes.medium,
     color: '#666',
-    lineHeight: 18,
-    marginBottom: 4,
+    lineHeight: moderateScale(20),
+    marginBottom: spacing.tiny,
   },
   time: {
-    fontSize: 12,
+    fontSize: fontSizes.small,
     color: '#999',
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.small,
   },
   viewButton: {
     backgroundColor: '#47C14B',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: spacing.small,
+    paddingVertical: spacing.tiny,
+    borderRadius: moderateScale(8),
+    ...(isIOS && {
+      shadowColor: '#47C14B',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.2,
+      shadowRadius: 3,
+    }),
+    ...(isAndroid && {
+      elevation: 2,
+    }),
   },
   viewButtonText: {
     color: 'white',
-    fontSize: 12,
+    fontSize: fontSizes.small,
     fontWeight: '600',
   },
   deleteButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: moderateScale(32),
+    height: moderateScale(32),
+    borderRadius: moderateScale(16),
     backgroundColor: '#FFEBEE',
     alignItems: 'center',
     justifyContent: 'center',
+    ...(isIOS && {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+    }),
+    ...(isAndroid && {
+      elevation: 1,
+    }),
   },
 });
 
