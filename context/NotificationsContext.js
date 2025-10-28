@@ -1,8 +1,8 @@
 // context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import Toast from 'react-native-toast-message';
-import { Platform, Dimensions, StatusBar } from 'react-native'; // ADD StatusBar here
-import { isIOS, isAndroid, fontSizes, spacing } from '../utils/responsive';
+import { Platform, Dimensions, StatusBar } from 'react-native';
+import { isIOS, isAndroid, fontSizes, spacing, moderateScale, verticalScale } from '../utils/responsive';
 
 const NotificationsContext = createContext();
 
@@ -41,11 +41,11 @@ export const NotificationsProvider = ({ children }) => {
     setUnreadCount(count);
   }, [notifications]);
 
-  // PLATFORM-SPECIFIC TOAST CONFIGURATION
+  // ENHANCED TOAST CONFIGURATION WITH LARGER SIZES
   const getToastConfig = () => {
     const baseConfig = {
       position: 'top',
-      visibilityTime: 4000,
+      visibilityTime: 5000, // Increased from 4000
       autoHide: true,
       onPress: () => Toast.hide(),
     };
@@ -53,26 +53,60 @@ export const NotificationsProvider = ({ children }) => {
     if (isIOS) {
       return {
         ...baseConfig,
-        topOffset: 60,
+        topOffset: verticalScale(70), // Increased and made responsive
         text1Style: {
-          fontSize: fontSizes.large,
-          fontWeight: '600',
+          fontSize: fontSizes.xlarge, // Much larger font for iPhone
+          fontWeight: '700', // Bolder
+          color: '#2E2E2E',
+          lineHeight: moderateScale(24),
         },
         text2Style: {
-          fontSize: fontSizes.medium,
+          fontSize: fontSizes.large, // Larger secondary text
+          fontWeight: '500',
+          color: '#666',
+          lineHeight: moderateScale(20),
+        },
+        style: {
+          minHeight: verticalScale(80), // Taller toast
+          paddingHorizontal: spacing.medium,
+          borderLeftWidth: moderateScale(4),
+          borderLeftColor: '#47C14B',
+          backgroundColor: 'white',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.15,
+          shadowRadius: 12,
+          elevation: 8,
         },
       };
     } else {
       // Android specific styling
       return {
         ...baseConfig,
-        topOffset: StatusBar.currentHeight + 10,
+        topOffset: StatusBar.currentHeight + verticalScale(15),
         text1Style: {
-          fontSize: fontSizes.large,
-          fontWeight: '600',
+          fontSize: fontSizes.xlarge,
+          fontWeight: '700',
+          color: '#2E2E2E',
+          lineHeight: moderateScale(24),
         },
         text2Style: {
-          fontSize: fontSizes.medium,
+          fontSize: fontSizes.large,
+          fontWeight: '500',
+          color: '#666',
+          lineHeight: moderateScale(20),
+        },
+        style: {
+          minHeight: verticalScale(80),
+          paddingHorizontal: spacing.medium,
+          borderLeftWidth: moderateScale(4),
+          borderLeftColor: '#47C14B',
+          backgroundColor: 'white',
+          elevation: 8,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.15,
+          shadowRadius: 12,
         },
       };
     }
@@ -91,18 +125,52 @@ export const NotificationsProvider = ({ children }) => {
     setNotifications(prev => [newNotification, ...prev]);
 
     if (showPopup) {
-      const toastType = type === 'alert' ? 'error' : 'success';
+      const toastType = type === 'alert' ? 'error' : type === 'warning' ? 'error' : 'success';
       const toastConfig = getToastConfig();
+      
+      // Set border color based on type
+      let borderColor = '#47C14B'; // default green
+      if (type === 'alert' || type === 'warning') {
+        borderColor = '#FF5252'; // red for alerts
+      }
       
       Toast.show({
         type: toastType,
         text1: title,
         text2: message,
         ...toastConfig,
+        style: {
+          ...toastConfig.style,
+          borderLeftColor: borderColor,
+        },
       });
     }
 
     console.log('REAL-TIME NOTIFICATION:', { title, message, type });
+  };
+
+  // ... rest of your existing functions (addCropScheduleNotification, addWeatherAlert, etc.)
+
+  const markAsRead = (notificationId) => {
+    setNotifications(prev =>
+      prev.map(notification =>
+        notification.id === notificationId
+          ? { ...notification, read: true }
+          : notification
+      )
+    );
+  };
+
+  const markAllAsRead = () => {
+    setNotifications(prev =>
+      prev.map(notification => ({ ...notification, read: true }))
+    );
+  };
+
+  const deleteNotification = (notificationId) => {
+    setNotifications(prev =>
+      prev.filter(notification => notification.id !== notificationId)
+    );
   };
 
   // SPECIAL FUNCTION FOR CROP SCHEDULING
@@ -139,28 +207,6 @@ export const NotificationsProvider = ({ children }) => {
       message,
       severity,
       true
-    );
-  };
-
-  const markAsRead = (notificationId) => {
-    setNotifications(prev =>
-      prev.map(notification =>
-        notification.id === notificationId
-          ? { ...notification, read: true }
-          : notification
-      )
-    );
-  };
-
-  const markAllAsRead = () => {
-    setNotifications(prev =>
-      prev.map(notification => ({ ...notification, read: true }))
-    );
-  };
-
-  const deleteNotification = (notificationId) => {
-    setNotifications(prev =>
-      prev.filter(notification => notification.id !== notificationId)
     );
   };
 
