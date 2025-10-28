@@ -118,7 +118,7 @@ export const NotificationsProvider = ({ children }) => {
       borderLeftColor: '#FF5252',
     },
     infoToast: {
-      borderLeftColor: '#2196F3',
+      borderLeftColor: '#47C14B',
     },
     toastHeader: {
       flexDirection: 'row',

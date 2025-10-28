@@ -7,7 +7,7 @@ import {
   ScrollView,
   StatusBar,
   TouchableOpacity,
-  Image,
+  Animated,
   RefreshControl
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,16 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotifications } from '../../../context/NotificationsContext';
 import NotificationItem from './components/NotificationItem';
-import CropMateLogo from '../../../assets/Images/Logo_c.png';
-import { 
-  isIOS, 
-  isAndroid, 
-  fontSizes, 
-  spacing, 
-  width, 
-  height,
-  moderateScale 
-} from '../../../utils/responsive';
 
 const NotificationsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
@@ -33,6 +23,7 @@ const NotificationsScreen = ({ navigation }) => {
 
   const onRefresh = React.useCallback(() => {
     setRefreshing(true);
+    // Simulate refresh
     setTimeout(() => {
       setRefreshing(false);
     }, 1000);
@@ -54,30 +45,15 @@ const NotificationsScreen = ({ navigation }) => {
         end={{ x: 0, y: 1 }}
       />
 
-      {/* Header with Logo */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.medium }]}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity 
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="chevron-back" size={moderateScale(24)} color="#2E2E2E" />
-          </TouchableOpacity>
-          
-          {/* Logo and App Name */}
-          <View style={styles.logoContainer}>
-            <View style={styles.logoIcon}>
-              <Image source={CropMateLogo} style={styles.logo} />
-            </View>
-            <View style={styles.appNameContainer}>
-              <Text style={styles.appName}>
-                <Text style={styles.cropText}>Crop</Text>
-                <Text style={styles.mateText}>Mate</Text>
-              </Text>
-            </View>
-          </View>
-        </View>
-
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+        <TouchableOpacity 
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="chevron-back" size={24} color="#2E2E2E" />
+        </TouchableOpacity>
+        
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Notifications</Text>
           {unreadCount > 0 && (
@@ -113,7 +89,7 @@ const NotificationsScreen = ({ navigation }) => {
       >
         {notifications.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="notifications-off-outline" size={moderateScale(64)} color="#CCCCCC" />
+            <Ionicons name="notifications-off-outline" size={64} color="#CCCCCC" />
             <Text style={styles.emptyStateTitle}>No notifications</Text>
             <Text style={styles.emptyStateText}>
               You're all caught up! New alerts will appear here.
@@ -132,7 +108,7 @@ const NotificationsScreen = ({ navigation }) => {
         )}
         
         {/* Bottom spacing */}
-        <View style={{ height: spacing.xlarge }} />
+        <View style={{ height: 30 }} />
       </ScrollView>
     </View>
   );
@@ -154,19 +130,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.medium,
-    paddingBottom: spacing.large,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
     zIndex: 1,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
   backButton: {
-    width: moderateScale(40),
-    height: moderateScale(40),
-    borderRadius: moderateScale(20),
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -175,105 +146,64 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 2,
-    marginRight: spacing.small,
-  },
-  logoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoIcon: {
-    width: moderateScale(36),
-    height: moderateScale(36),
-    borderRadius: moderateScale(10),
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.small,
-    shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  logo: {
-    width: '100%',
-    height: '100%',
-    borderRadius: moderateScale(10),
-  },
-  appNameContainer: {
-    flexDirection: 'column',
-  },
-  appName: {
-    fontSize: fontSizes.xxlarge,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  cropText: {
-    color: 'black',
-    fontWeight: '800',
-  },
-  mateText: {
-    color: '#4CAF50',
-    fontWeight: '700',
   },
   headerCenter: {
     alignItems: 'center',
-    flex: 2,
+    flex: 1,
   },
   headerTitle: {
-    fontSize: fontSizes.xxxlarge,
+    fontSize: 24,
     fontWeight: '700',
     color: '#2E2E2E',
-    marginBottom: spacing.small,
+    marginBottom: 4,
   },
   unreadPill: {
     backgroundColor: '#47C14B',
-    paddingHorizontal: spacing.small,
-    paddingVertical: spacing.tiny,
-    borderRadius: moderateScale(12),
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   unreadPillText: {
     color: 'white',
-    fontSize: fontSizes.small,
+    fontSize: 12,
     fontWeight: '600',
   },
   markAllButton: {
-    paddingHorizontal: spacing.small,
-    paddingVertical: spacing.small,
-    flex: 1,
-    alignItems: 'flex-end',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   markAllText: {
     color: '#47C14B',
-    fontSize: fontSizes.medium,
+    fontSize: 14,
     fontWeight: '600',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: spacing.medium,
-    paddingTop: spacing.small,
+    paddingHorizontal: 20,
+    paddingTop: 10,
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xxlarge,
+    paddingVertical: 80,
   },
   emptyStateTitle: {
-    fontSize: fontSizes.xxlarge,
+    fontSize: 18,
     fontWeight: '600',
     color: '#666',
-    marginTop: spacing.large,
-    marginBottom: spacing.small,
+    marginTop: 16,
+    marginBottom: 8,
   },
   emptyStateText: {
-    fontSize: fontSizes.medium,
+    fontSize: 14,
     color: '#999',
     textAlign: 'center',
-    lineHeight: moderateScale(22),
+    lineHeight: 20,
   },
   notificationsList: {
-    borderRadius: moderateScale(20),
+    borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: 'white',
     shadowColor: '#000',
