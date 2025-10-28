@@ -1,4 +1,3 @@
-// screens/Home/notifications/components/NotificationDetailScreen.js
 import React from 'react';
 import {
   View,
@@ -17,7 +16,13 @@ import { useNotifications } from '../../../../context/NotificationsContext';
 const NotificationDetailScreen = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const { deleteNotification } = useNotifications();
-  const { notification } = route.params;
+  
+  // Fix for serialization warning - convert timestamp string back to Date
+  const { notification: notificationParam } = route.params;
+  const notification = {
+    ...notificationParam,
+    timestamp: new Date(notificationParam.timestamp)
+  };
 
   const getTypeIcon = (type) => {
     switch (type) {

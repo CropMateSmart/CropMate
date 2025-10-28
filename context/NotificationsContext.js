@@ -1,4 +1,3 @@
-// context/NotificationsContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import Toast from 'react-native-toast-message';
 import { Platform, Dimensions, StatusBar, View, Text, Image } from 'react-native';
@@ -13,6 +12,108 @@ export const useNotifications = () => {
     throw new Error('useNotifications must be used within a NotificationsProvider');
   }
   return context;
+};
+
+// Custom Toast Config - Define this outside the component
+const toastConfig = {
+  success: ({ text1, text2 }) => (
+    <View style={[
+      styles.toastContainer,
+      styles.successToast
+    ]}>
+      <View style={styles.toastHeader}>
+        <Image 
+          source={CropMateLogo} 
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.toastTitle}>{text1}</Text>
+      </View>
+      <Text style={styles.toastMessage}>{text2}</Text>
+    </View>
+  ),
+  
+  error: ({ text1, text2 }) => (
+    <View style={[
+      styles.toastContainer,
+      styles.errorToast
+    ]}>
+      <View style={styles.toastHeader}>
+        <Image 
+          source={CropMateLogo} 
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.toastTitle}>{text1}</Text>
+      </View>
+      <Text style={styles.toastMessage}>{text2}</Text>
+    </View>
+  ),
+  
+  info: ({ text1, text2 }) => (
+    <View style={[
+      styles.toastContainer,
+      styles.infoToast
+    ]}>
+      <View style={styles.toastHeader}>
+        <Image 
+          source={CropMateLogo} 
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.toastTitle}>{text1}</Text>
+      </View>
+      <Text style={styles.toastMessage}>{text2}</Text>
+    </View>
+  ),
+};
+
+const styles = {
+  toastContainer: {
+    minHeight: verticalScale(100),
+    width: '95%',
+    backgroundColor: 'white',
+    borderRadius: moderateScale(16),
+    padding: spacing.medium,
+    marginHorizontal: spacing.small,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 12,
+    borderLeftWidth: moderateScale(6),
+  },
+  successToast: {
+    borderLeftColor: '#47C14B',
+  },
+  errorToast: {
+    borderLeftColor: '#FF5252',
+  },
+  infoToast: {
+    borderLeftColor: '#2196F3',
+  },
+  toastHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.small,
+  },
+  logo: {
+    width: moderateScale(32),
+    height: moderateScale(32),
+    marginRight: spacing.small,
+    borderRadius: moderateScale(6),
+  },
+  toastTitle: {
+    fontSize: fontSizes.xlarge,
+    fontWeight: '700',
+    color: '#2E2E2E',
+    flex: 1,
+  },
+  toastMessage: {
+    fontSize: fontSizes.large,
+    color: '#666',
+    lineHeight: moderateScale(22),
+  },
 };
 
 export const NotificationsProvider = ({ children }) => {
@@ -42,133 +143,34 @@ export const NotificationsProvider = ({ children }) => {
     setUnreadCount(count);
   }, [notifications]);
 
-  // CUSTOM TOAST COMPONENTS
-  const toastConfig = {
-    success: ({ text1, text2, props }) => (
-      <View style={[
-        styles.toastContainer,
-        styles.successToast
-      ]}>
-        <View style={styles.toastHeader}>
-          <Image 
-            source={CropMateLogo} 
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.toastTitle}>{text1}</Text>
-        </View>
-        <Text style={styles.toastMessage}>{text2}</Text>
-      </View>
-    ),
-    
-    error: ({ text1, text2, props }) => (
-      <View style={[
-        styles.toastContainer,
-        styles.errorToast
-      ]}>
-        <View style={styles.toastHeader}>
-          <Image 
-            source={CropMateLogo} 
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.toastTitle}>{text1}</Text>
-        </View>
-        <Text style={styles.toastMessage}>{text2}</Text>
-      </View>
-    ),
-    
-    info: ({ text1, text2, props }) => (
-      <View style={[
-        styles.toastContainer,
-        styles.infoToast
-      ]}>
-        <View style={styles.toastHeader}>
-          <Image 
-            source={CropMateLogo} 
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.toastTitle}>{text1}</Text>
-        </View>
-        <Text style={styles.toastMessage}>{text2}</Text>
-      </View>
-    ),
-  };
-
-  const styles = {
-    toastContainer: {
-      minHeight: verticalScale(100), // Even taller for logo
-      width: '95%',
-      backgroundColor: 'white',
-      borderRadius: moderateScale(16),
-      padding: spacing.medium,
-      marginHorizontal: spacing.small,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.25,
-      shadowRadius: 16,
-      elevation: 12,
-      borderLeftWidth: moderateScale(6),
-    },
-    successToast: {
-      borderLeftColor: '#47C14B',
-    },
-    errorToast: {
-      borderLeftColor: '#FF5252',
-    },
-    infoToast: {
-      borderLeftColor: '#47C14B',
-    },
-    toastHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: spacing.small,
-    },
-    logo: {
-      width: moderateScale(32),
-      height: moderateScale(32),
-      marginRight: spacing.small,
-      borderRadius: moderateScale(6),
-    },
-    toastTitle: {
-      fontSize: fontSizes.xlarge,
-      fontWeight: '700',
-      color: '#2E2E2E',
-      flex: 1,
-    },
-    toastMessage: {
-      fontSize: fontSizes.large,
-      color: '#666',
-      lineHeight: moderateScale(22),
-    },
-  };
-
-  // ENHANCED TOAST CONFIGURATION WITH LARGER SIZES
-  const getToastConfig = () => {
+  const getToastPosition = () => {
     const baseConfig = {
       position: 'top',
-      visibilityTime: 6000, // Increased visibility time
+      visibilityTime: 6000,
       autoHide: true,
-      onPress: () => Toast.hide(),
     };
 
     if (isIOS) {
       return {
         ...baseConfig,
-        topOffset: verticalScale(80), // Increased offset for iPhone
+        topOffset: verticalScale(80),
       };
     } else {
       return {
         ...baseConfig,
-        topOffset: StatusBar.currentHeight + verticalScale(20), // Increased for Android
+        topOffset: StatusBar.currentHeight + verticalScale(20),
       };
     }
   };
 
   const addNotification = (title, message, type = 'info', showPopup = true) => {
+    console.log('DEBUG: addNotification called with:', { title, message, type, showPopup });
+    
+    // Create a more unique ID to prevent duplicates
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    
     const newNotification = {
-      id: Date.now().toString(),
+      id: uniqueId,
       title,
       message,
       type,
@@ -176,9 +178,26 @@ export const NotificationsProvider = ({ children }) => {
       timestamp: new Date(),
     };
 
-    setNotifications(prev => [newNotification, ...prev]);
+    // Prevent duplicates by checking existing notifications
+    setNotifications(prev => {
+      // Check if identical notification already exists in the last 5 seconds
+      const isDuplicate = prev.some(notif => 
+        notif.title === title && 
+        notif.message === message && 
+        (Date.now() - notif.timestamp.getTime()) < 5000 // 5 second window
+      );
+      
+      if (isDuplicate) {
+        console.log('DEBUG: Duplicate notification prevented');
+        return prev;
+      }
+      
+      return [newNotification, ...prev];
+    });
 
     if (showPopup) {
+      console.log('DEBUG: Showing toast notification');
+      
       let toastType = 'info';
       if (type === 'alert' || type === 'warning') {
         toastType = 'error';
@@ -186,17 +205,17 @@ export const NotificationsProvider = ({ children }) => {
         toastType = 'success';
       }
 
-      const toastConfig = getToastConfig();
+      const toastPosition = getToastPosition();
       
       Toast.show({
         type: toastType,
         text1: title,
         text2: message,
-        ...toastConfig,
+        ...toastPosition,
       });
     }
 
-    console.log('REAL-TIME NOTIFICATION:', { title, message, type });
+    console.log('REAL-TIME NOTIFICATION:', { title, message, type, id: uniqueId });
   };
 
   const markAsRead = (notificationId) => {
@@ -272,6 +291,7 @@ export const NotificationsProvider = ({ children }) => {
   return (
     <NotificationsContext.Provider value={value}>
       {children}
+      {/* Single Toast component with custom config */}
       <Toast config={toastConfig} />
     </NotificationsContext.Provider>
   );
