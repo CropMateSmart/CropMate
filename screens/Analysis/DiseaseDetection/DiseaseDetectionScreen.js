@@ -1,27 +1,44 @@
 // screens/Analysis/DiseaseDetection/DiseaseDetectionScreen.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   StatusBar,
+  ScrollView,
+  Alert,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import AnalysisInputTab from '../components/AnalysisInputTab';
-import AnalysisHistoryTab from '../components/AnalysisHistoryTab';
-
-const Tab = createMaterialTopTabNavigator();
+import * as ImagePicker from 'expo-image-picker';
+import { useDevice } from '../../../context/DeviceContext';
+import ScannerAnimation from '../components/ScannerAnimation';
+import ImagePreviewScreen from '../components/ImagePreviewScreen';
+import AnalysisResultScreen from '../components/AnalysisResultScreen';
+import AnalysisLoadingScreen from '../components/AnalysisLoadingScreen';
+import DiseaseHistoryTab from './DiseaseHistoryTab';
 
 const DiseaseDetectionScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState('analysis'); // 'analysis' or 'history'
   const [newHistoryEntry, setNewHistoryEntry] = useState(null);
   
-  // Get tool config from route params
-  const toolConfig = route.params?.tool || {
+  // Analysis states
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisResult, setAnalysisResult] = useState(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  
+  const { realTimeData, connectedDevice } = useDevice();
+  
+  // Tool config
+  const toolConfig = {
     id: 'disease',
     title: 'Disease Detection',
     description: 'AI-powered plant health analysis',
@@ -35,26 +52,182 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     navigation.goBack();
   };
 
-  const handleHistoryUpdate = (entry) => {
-    setNewHistoryEntry(entry);
-    setTimeout(() => setNewHistoryEntry(null), 100);
+  const handleTakePhoto = () => {
+    setShowScanner(true);
   };
 
-  // Enable swipe back gesture
-  React.useEffect(() => {
-    navigation.setOptions({
-      gestureEnabled: true,
-      gestureDirection: 'horizontal',
+  const handleCapture = async (photo) => {
+    setShowScanner(false);
+    setSelectedImage({ uri: photo.uri });
+    setTimeout(() => {
+      setShowPreview(true);
+    }, 100);
+  };
+
+  const handleUploadPhoto = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'Permission Required',
+        'Gallery permission is needed to upload photos.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: false,
+      quality: 1,
     });
-  }, [navigation]);
+
+    if (!result.canceled) {
+      setSelectedImage({ uri: result.assets[0].uri });
+      setShowPreview(true);
+    }
+  };
+
+  const simulateProgress = () => {
+    return new Promise((resolve) => {
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += Math.random() * 15;
+        if (progress >= 95) {
+          clearInterval(interval);
+          setAnalysisProgress(95);
+          resolve();
+        } else {
+          setAnalysisProgress(Math.floor(progress));
+        }
+      }, 200);
+    });
+  };
+
+  const handleAnalyze = async () => {
+    if (!selectedImage) {
+      Alert.alert('No Image', 'Please capture or upload an image first.');
+      return;
+    }
+
+    setShowPreview(false);
+    setTimeout(() => {
+      setIsAnalyzing(true);
+      setAnalysisProgress(0);
+      setAnalysisResult(null);
+    }, 100);
+
+    try {
+      await simulateProgress();
+
+      const formData = new FormData();
+      formData.append('image', {
+        uri: selectedImage.uri,
+        type: 'image/jpeg',
+        name: 'plant_image.jpg',
+      });
+
+      if (realTimeData && connectedDevice) {
+        formData.append('iot_data', JSON.stringify({
+          device_id: connectedDevice.id,
+          temperature: realTimeData.temperature,
+          humidity: realTimeData.humidity,
+          soil_moisture: realTimeData.soil,
+          timestamp: realTimeData.timestamp || Date.now(),
+        }));
+      }
+
+      formData.append('analysis_type', 'disease');
+
+      const response = await fetch('http://192.168.68.115:5000/api/analyze', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      const result = await response.json();
+
+      if (result.status === 'success' && result.data) {
+        setAnalysisProgress(100);
+        setAnalysisResult(result.data);
+        
+        setTimeout(() => {
+          setIsAnalyzing(false);
+          setTimeout(() => {
+            setShowResult(true);
+          }, 100);
+        }, 500);
+      } else {
+        throw new Error(result.error || 'Analysis failed');
+      }
+    } catch (error) {
+      setIsAnalyzing(false);
+      Alert.alert(
+        'Analysis Failed',
+        error.message || 'Unable to complete analysis. Please try again.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const handleCancelAnalysis = () => {
+    Alert.alert(
+      'Cancel Analysis',
+      'Are you sure you want to cancel the analysis?',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes',
+          style: 'destructive',
+          onPress: () => {
+            setIsAnalyzing(false);
+            setAnalysisProgress(0);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleReset = () => {
+    setSelectedImage(null);
+    setAnalysisResult(null);
+    setAnalysisProgress(0);
+    setShowResult(false);
+  };
+
+  const handleRetakePhoto = () => {
+    setShowPreview(false);
+    setSelectedImage(null);
+    setTimeout(() => {
+      setShowScanner(true);
+    }, 100);
+  };
+
+  const handleClosePreview = () => {
+    setShowPreview(false);
+    setSelectedImage(null);
+  };
+
+  const handleCloseResult = () => {
+    setShowResult(false);
+    setTimeout(() => {
+      handleReset();
+    }, 100);
+  };
+
+  const handleSaveComplete = (newEntry) => {
+    setNewHistoryEntry(newEntry);
+    setTimeout(() => setNewHistoryEntry(null), 100);
+  };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       
-      {/* Header with Lighter Gradient Background */}
+      {/* Header with Gradient Background */}
       <LinearGradient
-        colors={toolConfig.lightGradient || ['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)']}
+        colors={toolConfig.lightGradient}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -77,57 +250,220 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
         </View>
       </LinearGradient>
 
-      {/* Tab Navigator */}
-      <Tab.Navigator
-        screenOptions={{
-          tabBarStyle: styles.tabBar,
-          tabBarIndicatorStyle: [
-            styles.tabIndicator,
-            { backgroundColor: toolConfig.color }
-          ],
-          tabBarActiveTintColor: toolConfig.color,
-          tabBarInactiveTintColor: '#9B9B9B',
-          tabBarLabelStyle: styles.tabLabel,
-          tabBarPressColor: `${toolConfig.color}15`,
-        }}
-        sceneContainerStyle={styles.sceneContainer}
-      >
-        <Tab.Screen 
-          name="AnalysisInput" 
-          options={{
-            tabBarLabel: 'Analysis',
-            tabBarIcon: ({ color }) => (
-              <MaterialCommunityIcons name="microscope" size={20} color={color} />
-            ),
-          }}
+      {/* Tab Selector */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'analysis' && styles.activeTab]}
+          onPress={() => setActiveTab('analysis')}
+          activeOpacity={0.7}
         >
-          {(props) => (
-            <AnalysisInputTab 
-              {...props} 
-              toolConfig={toolConfig}
-              onHistoryUpdate={handleHistoryUpdate}
-            />
+          <MaterialCommunityIcons 
+            name="microscope" 
+            size={20} 
+            color={activeTab === 'analysis' ? toolConfig.color : '#9B9B9B'} 
+          />
+          <Text style={[
+            styles.tabLabel,
+            activeTab === 'analysis' && { color: toolConfig.color }
+          ]}>
+            Analysis
+          </Text>
+          {activeTab === 'analysis' && (
+            <View style={[styles.tabIndicator, { backgroundColor: toolConfig.color }]} />
           )}
-        </Tab.Screen>
-        
-        <Tab.Screen 
-          name="History" 
-          options={{
-            tabBarLabel: 'History',
-            tabBarIcon: ({ color }) => (
-              <Ionicons name="time-outline" size={20} color={color} />
-            ),
-          }}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'history' && styles.activeTab]}
+          onPress={() => setActiveTab('history')}
+          activeOpacity={0.7}
         >
-          {(props) => (
-            <AnalysisHistoryTab 
-              {...props} 
-              toolConfig={toolConfig}
-              newEntry={newHistoryEntry}
-            />
+          <Ionicons 
+            name="time-outline" 
+            size={20} 
+            color={activeTab === 'history' ? toolConfig.color : '#9B9B9B'} 
+          />
+          <Text style={[
+            styles.tabLabel,
+            activeTab === 'history' && { color: toolConfig.color }
+          ]}>
+            History
+          </Text>
+          {activeTab === 'history' && (
+            <View style={[styles.tabIndicator, { backgroundColor: toolConfig.color }]} />
           )}
-        </Tab.Screen>
-      </Tab.Navigator>
+        </TouchableOpacity>
+      </View>
+
+      {/* Content */}
+      {activeTab === 'analysis' ? (
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* IoT Device Status Card */}
+          {connectedDevice && realTimeData && (
+            <View style={styles.iotCard}>
+              <LinearGradient
+                colors={['rgba(71, 193, 75, 0.08)', 'rgba(71, 193, 75, 0.02)']}
+                style={styles.iotGradient}
+              >
+                <View style={styles.iotHeader}>
+                  <Ionicons name="hardware-chip" size={20} color="#47C14B" />
+                  <Text style={styles.iotTitle}>IoT Data Active</Text>
+                  <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveText}>LIVE</Text>
+                  </View>
+                </View>
+                <View style={styles.iotDataRow}>
+                  <View style={styles.iotDataItem}>
+                    <Text style={styles.iotValue}>{realTimeData.temperature?.toFixed(1) || '--'}°C</Text>
+                    <Text style={styles.iotLabel}>Temp</Text>
+                  </View>
+                  <View style={styles.iotDataItem}>
+                    <Text style={styles.iotValue}>{realTimeData.humidity?.toFixed(0) || '--'}%</Text>
+                    <Text style={styles.iotLabel}>Humidity</Text>
+                  </View>
+                  <View style={styles.iotDataItem}>
+                    <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
+                    <Text style={styles.iotLabel}>Soil</Text>
+                  </View>
+                </View>
+              </LinearGradient>
+            </View>
+          )}
+
+          {/* Image Selection Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Select Image Source</Text>
+            
+            {/* Info Card */}
+            <View style={styles.infoCard}>
+              <View style={styles.infoIcon}>
+                <Ionicons name="information-circle" size={20} color="#FFA500" />
+              </View>
+              <View style={styles.infoTextContainer}>
+                <Text style={styles.infoTitle}>Analysis Tips</Text>
+                <Text style={styles.infoText}>
+                  • Ensure good lighting on the plant{'\n'}
+                  • Capture clear images of affected areas{'\n'}
+                  • Include IoT data for better accuracy
+                </Text>
+              </View>
+            </View>
+          
+            <View style={styles.optionsContainer}>
+              <TouchableOpacity 
+                style={styles.optionCard}
+                onPress={handleTakePhoto}
+                activeOpacity={0.7}
+              >
+                <LinearGradient
+                  colors={[`${toolConfig.color}15`, `${toolConfig.color}05`]}
+                  style={styles.optionGradient}
+                >
+                  <View style={[styles.optionIcon, { backgroundColor: `${toolConfig.color}20` }]}>
+                    <MaterialCommunityIcons 
+                      name="camera" 
+                      size={32} 
+                      color={toolConfig.color} 
+                    />
+                  </View>
+                  <Text style={styles.optionTitle}>Scan with Camera</Text>
+                  <Text style={styles.optionDescription}>
+                    AI-powered real-time scanning
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={styles.optionCard}
+                onPress={handleUploadPhoto}
+                activeOpacity={0.7}
+              >
+                <LinearGradient
+                  colors={['rgba(91, 159, 255, 0.15)', 'rgba(91, 159, 255, 0.05)']}
+                  style={styles.optionGradient}
+                >
+                  <View style={[styles.optionIcon, { backgroundColor: 'rgba(91, 159, 255, 0.2)' }]}>
+                    <MaterialCommunityIcons 
+                      name="image-plus" 
+                      size={32} 
+                      color="#5B9FFF" 
+                    />
+                  </View>
+                  <Text style={styles.optionTitle}>Upload Photo</Text>
+                  <Text style={styles.optionDescription}>
+                    Select from gallery
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Quick Tip Card */}
+          <View style={styles.recentCard}>
+            <LinearGradient
+              colors={['rgba(91, 159, 255, 0.08)', 'rgba(91, 159, 255, 0.02)']}
+              style={styles.recentGradient}
+            >
+              <View style={styles.recentHeader}>
+                <MaterialCommunityIcons name="history" size={20} color="#5B9FFF" />
+                <Text style={styles.recentTitle}>Quick Tip</Text>
+              </View>
+              <Text style={styles.recentText}>
+                Your analysis history is saved automatically and can be accessed from the History tab. 
+                Each analysis includes AI confidence scores and treatment recommendations.
+              </Text>
+            </LinearGradient>
+          </View>
+
+          <View style={{ height: 100 }} />
+        </ScrollView>
+      ) : (
+        <DiseaseHistoryTab 
+          toolConfig={toolConfig}
+          newEntry={newHistoryEntry}
+        />
+      )}
+
+      {/* Modals */}
+      <ScannerAnimation
+        visible={showScanner}
+        onCapture={handleCapture}
+        onClose={() => setShowScanner(false)}
+        toolColor={toolConfig.color}
+      />
+
+      <ImagePreviewScreen
+        visible={showPreview}
+        image={selectedImage?.uri}
+        toolConfig={toolConfig}
+        onConfirm={handleAnalyze}
+        onRetake={handleRetakePhoto}
+        onClose={handleClosePreview}
+      />
+
+      <AnalysisLoadingScreen
+        visible={isAnalyzing}
+        progress={analysisProgress}
+        toolConfig={toolConfig}
+        onCancel={handleCancelAnalysis}
+      />
+
+      <AnalysisResultScreen
+        visible={showResult && analysisResult !== null}
+        result={analysisResult}
+        image={selectedImage?.uri}
+        toolConfig={toolConfig}
+        iotData={realTimeData}
+        connectedDevice={connectedDevice}
+        onClose={handleCloseResult}
+        onNewAnalysis={handleReset}
+        onSaveComplete={handleSaveComplete}
+      />
     </View>
   );
 };
@@ -179,24 +515,205 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tabBar: {
+    flexDirection: 'row',
     backgroundColor: 'white',
-    elevation: 0,
-    shadowOpacity: 0,
     borderBottomWidth: 1,
     borderBottomColor: '#F0F0F0',
   },
-  tabIndicator: {
-    height: 3,
-    borderRadius: 2,
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 8,
+    position: 'relative',
+  },
+  activeTab: {
+    // Active tab styling handled by indicator
   },
   tabLabel: {
     fontSize: 13,
     fontWeight: '600',
-    textTransform: 'none',
-    letterSpacing: 0,
+    color: '#9B9B9B',
   },
-  sceneContainer: {
-    backgroundColor: '#F8FAF8',
+  tabIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    borderRadius: 2,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+  },
+  iotCard: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 24,
+    elevation: 2,
+    backgroundColor: 'aliceblue',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  iotGradient: {
+    padding: 16,
+  },
+  iotHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  iotTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginLeft: 8,
+    flex: 1,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#47C14B',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'white',
+    marginRight: 4,
+  },
+  liveText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: 'white',
+    letterSpacing: 0.5,
+  },
+  iotDataRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  iotDataItem: {
+    alignItems: 'center',
+  },
+  iotValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1A1A1A',
+  },
+  iotLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 16,
+    letterSpacing: -0.3,
+  },
+  optionsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  optionCard: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  optionGradient: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  optionIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  optionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  optionDescription: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+  },
+  infoCard: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 140, 0, 0.08)',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 24,
+  },
+  infoIcon: {
+    marginRight: 12,
+  },
+  infoTextContainer: {
+    flex: 1,
+  },
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 6,
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#666',
+    lineHeight: 18,
+  },
+  recentCard: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  recentGradient: {
+    padding: 16,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  recentTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  recentText: {
+    fontSize: 13,
+    color: '#666',
+    lineHeight: 18,
   },
 });
 
