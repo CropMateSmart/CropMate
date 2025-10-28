@@ -90,7 +90,7 @@ const styles = {
     borderLeftColor: '#FF5252',
   },
   infoToast: {
-    borderLeftColor: '#2196F3',
+    borderLeftColor: '#47c14b',
   },
   toastHeader: {
     flexDirection: 'row',
