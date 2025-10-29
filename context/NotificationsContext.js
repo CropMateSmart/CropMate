@@ -14,7 +14,7 @@ export const useNotifications = () => {
   return context;
 };
 
-// Custom Toast Config - Define this outside the component
+// Custom Toast Config
 const toastConfig = {
   success: ({ text1, text2 }) => (
     <View style={[
@@ -127,7 +127,7 @@ export const NotificationsProvider = ({ children }) => {
       read: false,
     },
     {
-      id: '2',
+      id: '2', 
       title: 'Weather Update',
       message: 'Rain expected in your area tomorrow. Consider adjusting irrigation schedule.',
       timestamp: new Date(Date.now() - 1000 * 60 * 120),
@@ -136,12 +136,19 @@ export const NotificationsProvider = ({ children }) => {
     }
   ]);
 
+  // NEW: Separate state for critical alerts
+  const [alerts, setAlerts] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadAlertCount, setUnreadAlertCount] = useState(0); // NEW: Separate alert count
 
+  // Calculate unread counts
   useEffect(() => {
-    const count = notifications.filter(notification => !notification.read).length;
-    setUnreadCount(count);
-  }, [notifications]);
+    const generalUnread = notifications.filter(notification => !notification.read).length;
+    const alertUnread = alerts.filter(alert => !alert.read).length;
+    
+    setUnreadCount(generalUnread);
+    setUnreadAlertCount(alertUnread); // NEW: Separate alert count
+  }, [notifications, alerts]);
 
   // Clean up toast on unmount
   useEffect(() => {
@@ -169,6 +176,8 @@ export const NotificationsProvider = ({ children }) => {
       };
     }
   };
+
+  // ========== GENERAL NOTIFICATION FUNCTIONS ==========
 
   const addNotification = (title, message, type = 'info', showPopup = true) => {
     console.log('DEBUG: addNotification called with:', { title, message, type, showPopup });
@@ -288,7 +297,141 @@ export const NotificationsProvider = ({ children }) => {
     );
   };
 
+  // ========== ALERT-SPECIFIC FUNCTIONS ==========
+
+  // NEW: Separate function for adding critical alerts
+  const addCriticalAlert = (title, message, severity = 'high', source = 'system') => {
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    
+    const newAlert = {
+      id: uniqueId,
+      title,
+      message,
+      severity, // 'critical', 'high', 'medium', 'low'
+      source,   // 'system', 'device', 'weather', 'pest'
+      read: false,
+      timestamp: new Date(),
+      resolved: false,
+    };
+
+    setAlerts(prev => {
+      // Prevent duplicate alerts within 1 minute
+      const isDuplicate = prev.some(alert => 
+        alert.title === title && 
+        alert.message === message && 
+        (Date.now() - alert.timestamp.getTime()) < 60000 // 1 minute window for alerts
+      );
+      
+      if (isDuplicate) {
+        console.log('DEBUG: Duplicate alert prevented');
+        return prev;
+      }
+
+      // Show toast for critical and high severity alerts
+      if (severity === 'critical' || severity === 'high') {
+        const toastPosition = getToastPosition();
+        
+        setTimeout(() => {
+          Toast.show({
+            type: 'error',
+            text1: `🚨 ${title}`,
+            text2: message,
+            ...toastPosition,
+          });
+        }, 100);
+      }
+
+      return [newAlert, ...prev];
+    });
+
+    console.log('CRITICAL ALERT ADDED:', { title, message, severity, id: uniqueId });
+  };
+
+  // NEW: Function to resolve alerts
+  const resolveAlert = (alertId) => {
+    setAlerts(prev =>
+      prev.map(alert =>
+        alert.id === alertId
+          ? { ...alert, resolved: true, read: true }
+          : alert
+      )
+    );
+  };
+
+  // NEW: Function to mark alert as read
+  const markAlertAsRead = (alertId) => {
+    setAlerts(prev =>
+      prev.map(alert =>
+        alert.id === alertId
+          ? { ...alert, read: true }
+          : alert
+      )
+    );
+  };
+
+  // NEW: Function to get active (unresolved) alerts
+  const getActiveAlerts = () => {
+    return alerts.filter(alert => !alert.resolved);
+  };
+
+  // NEW: Function to generate alerts from sensor data
+  const generateAlertsFromSensorData = (sensorData) => {
+    if (!sensorData) return;
+
+    // Soil moisture alerts
+    if (sensorData.soil < 20) {
+      addCriticalAlert(
+        'Critical Soil Moisture',
+        `Soil moisture critically low at ${sensorData.soil}%. Immediate irrigation needed.`,
+        'critical',
+        'sensor'
+      );
+    } else if (sensorData.soil > 80) {
+      addCriticalAlert(
+        'Overwatering Alert', 
+        `Soil moisture too high at ${sensorData.soil}%. Risk of root rot.`,
+        'high',
+        'sensor'
+      );
+    }
+
+    // Temperature alerts
+    if (sensorData.temperature > 35) {
+      addCriticalAlert(
+        'Extreme Temperature',
+        `Temperature critically high at ${sensorData.temperature}°C. Plants at risk of heat stress.`,
+        'critical',
+        'sensor'
+      );
+    } else if (sensorData.temperature > 30) {
+      addCriticalAlert(
+        'High Temperature',
+        `Temperature high at ${sensorData.temperature}°C. Monitor plant stress.`,
+        'high',
+        'sensor'
+      );
+    } else if (sensorData.temperature < 5) {
+      addCriticalAlert(
+        'Freezing Temperature',
+        `Temperature critically low at ${sensorData.temperature}°C. Risk of frost damage.`,
+        'critical',
+        'sensor'
+      );
+    }
+
+    // Humidity alerts
+    if (sensorData.humidity > 85) {
+      addCriticalAlert(
+        'High Humidity',
+        `Humidity very high at ${sensorData.humidity}%. High risk of fungal diseases.`,
+        'high',
+        'sensor'
+      );
+    }
+  };
+
   const value = {
+    // General notifications
     notifications,
     unreadCount,
     markAsRead,
@@ -296,8 +439,124 @@ export const NotificationsProvider = ({ children }) => {
     deleteNotification,
     addNotification,
     addCropScheduleNotification,
-    addWeatherAlert
+    addWeatherAlert,
+    
+    // NEW: Alert-specific functions
+    alerts: getActiveAlerts(), // Only return active alerts
+    unreadAlertCount,         // Separate count for alerts
+    addCriticalAlert,
+    resolveAlert,
+    markAlertAsRead,
+    generateAlertsFromSensorData,
+    getAllAlerts: () => alerts, // Get all alerts including resolved
   };
+
+  const generateWeatherAlertsFromData = (weatherData) => {
+  if (!weatherData) return;
+
+  console.log('🌤️ Analyzing weather data for alerts:', weatherData);
+
+  // Temperature Alerts
+  if (weatherData.temperature > 35) {
+    addCriticalAlert(
+      'Extreme Heat Warning',
+      `Temperature expected to reach ${weatherData.temperature}°C. Protect crops from heat stress.`,
+      'critical',
+      'weather'
+    );
+  } else if (weatherData.temperature > 30) {
+    addCriticalAlert(
+      'High Temperature Alert',
+      `High temperature (${weatherData.temperature}°C) may stress heat-sensitive crops.`,
+      'high',
+      'weather'
+    );
+  } else if (weatherData.temperature < 2) {
+    addCriticalAlert(
+      'Frost Warning',
+      `Temperature dropping to ${weatherData.temperature}°C. Risk of frost damage to crops.`,
+      'critical',
+      'weather'
+    );
+  } else if (weatherData.temperature < 5) {
+    addCriticalAlert(
+      'Low Temperature Alert',
+      `Cold temperature (${weatherData.temperature}°C). Protect sensitive plants.`,
+      'high',
+      'weather'
+    );
+  }
+
+  // Precipitation Alerts
+  if (weatherData.precipitation > 50) {
+    addCriticalAlert(
+      'Heavy Rain Warning',
+      `Heavy rainfall (${weatherData.precipitation}mm) expected. Risk of flooding.`,
+      'critical',
+      'weather'
+    );
+  } else if (weatherData.precipitation > 25) {
+    addCriticalAlert(
+      'Rain Alert',
+      `Significant rainfall (${weatherData.precipitation}mm) expected. Adjust irrigation.`,
+      'medium',
+      'weather'
+    );
+  }
+
+  // Wind Alerts
+  if (weatherData.windSpeed > 50) {
+    addCriticalAlert(
+      'Storm Warning',
+      `Very strong winds (${weatherData.windSpeed} km/h). Secure equipment and structures.`,
+      'critical',
+      'weather'
+    );
+  } else if (weatherData.windSpeed > 30) {
+    addCriticalAlert(
+      'Strong Wind Alert',
+      `Strong winds (${weatherData.windSpeed} km/h) expected. Protect delicate crops.`,
+      'high',
+      'weather'
+    );
+  }
+
+  // Humidity Alerts
+  if (weatherData.humidity > 90) {
+    addCriticalAlert(
+      'High Humidity Alert',
+      `Very high humidity (${weatherData.humidity}%). High risk of fungal diseases.`,
+      'high',
+      'weather'
+    );
+  } else if (weatherData.humidity < 20) {
+    addCriticalAlert(
+      'Low Humidity Alert',
+      `Very dry conditions (${weatherData.humidity}%). Increase irrigation frequency.`,
+      'medium',
+      'weather'
+    );
+  }
+
+  // Special Weather Conditions
+  if (weatherData.condition?.toLowerCase().includes('storm')) {
+    addCriticalAlert(
+      'Thunderstorm Alert',
+      'Thunderstorms expected. Secure equipment and prepare for power outages.',
+      'critical',
+      'weather'
+    );
+  }
+
+  if (weatherData.condition?.toLowerCase().includes('snow')) {
+    addCriticalAlert(
+      'Snow Alert',
+      'Snow expected. Protect crops and clear structures to prevent damage.',
+      'critical',
+      'weather'
+    );
+  }
+};
 
   return (
     <NotificationsContext.Provider value={value}>

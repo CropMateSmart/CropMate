@@ -31,6 +31,10 @@ const HomeScreen = () => {
   
   const [refreshing, setRefreshing] = useState(false);
   const [weatherKey, setWeatherKey] = useState(0); // Key to force WeatherWidget refresh
+  const { unreadAlertCount, generateAlertsFromSensorData, generateWeatherAlertsFromData } = useNotifications();
+
+  // NEW: State to store current weather data for alert re-triggering
+  const [currentWeatherData, setCurrentWeatherData] = useState(null);
 
   // Generate insights based on real device data
   const generateInsights = () => {
@@ -103,6 +107,12 @@ const HomeScreen = () => {
     return insights;
   };
 
+  useEffect(() => {
+    if (realTimeData) {
+      generateAlertsFromSensorData(realTimeData);
+    }
+  }, [realTimeData, generateAlertsFromSensorData]);
+
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     
@@ -114,6 +124,24 @@ const HomeScreen = () => {
       setRefreshing(false);
     }, 2000);
   }, []);
+
+  // NEW: Handle weather data received from WeatherWidget
+  const handleWeatherDataReceived = (weatherData) => {
+    console.log('🌤️ Weather data received for alert analysis:', weatherData);
+    setCurrentWeatherData(weatherData); // Store weather data for re-triggering
+    
+    if (weatherData && generateWeatherAlertsFromData) {
+      generateWeatherAlertsFromData(weatherData);
+    }
+  };
+
+  // NEW: Re-trigger weather alerts when app refreshes or data changes
+  useEffect(() => {
+    if (currentWeatherData && generateWeatherAlertsFromData) {
+      console.log('🚨 Re-checking weather data for alerts on refresh...');
+      generateWeatherAlertsFromData(currentWeatherData);
+    }
+  }, [currentWeatherData, generateWeatherAlertsFromData]);
 
   const insights = generateInsights();
 
@@ -222,11 +250,11 @@ const HomeScreen = () => {
           >
             <View style={styles.actionIconContainer}>
               <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#47C14B" />
-              {/* ADDED BADGE */}
-              {unreadCount > 0 && (
+              {/* UPDATED: Show real ALERT count, not notification count */}
+              {unreadAlertCount > 0 && (
                 <View style={styles.alertBadge}>
                   <Text style={styles.alertBadgeText}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
+                    {unreadAlertCount > 9 ? '9+' : unreadAlertCount}
                   </Text>
                 </View>
               )}
@@ -235,8 +263,11 @@ const HomeScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Weather Widget - with key to force refresh */}
-        <WeatherWidget key={weatherKey} />
+        {/* Weather Widget - with key to force refresh AND weather alert callback */}
+        <WeatherWidget 
+          key={weatherKey} 
+          onWeatherDataReceived={handleWeatherDataReceived}
+        />
 
         {/* Connected Device Card - Now dynamic */}
         <DeviceCard />

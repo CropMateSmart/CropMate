@@ -1,5 +1,5 @@
 // screens/Weather/WeatherScreen.js
-import React, { useState, useEffect, useRef } from 'react'; // ADD useRef HERE
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import { useNotifications } from '../../context/NotificationsContext';
 
 const WeatherScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { addWeatherAlert } = useNotifications(); 
+  const { addWeatherAlert, addCriticalAlert, generateWeatherAlertsFromData } = useNotifications(); // ADDED: addCriticalAlert and generateWeatherAlertsFromData
   const [farms, setFarms] = useState([]);
   const [selectedFarm, setSelectedFarm] = useState(null);
   const [showFarmSelector, setShowFarmSelector] = useState(false);
@@ -57,31 +57,109 @@ const WeatherScreen = ({ navigation }) => {
     return unsubscribe;
   }, []);
 
-  const checkTemperatureAlerts = (temperature) => {
+  // ADDED: Enhanced temperature alert system that works with both systems
+  const checkTemperatureAlerts = (weatherData) => {
+    if (!weatherData) return;
+
+    const { temperature, condition, windSpeed, precipitation, humidity } = weatherData;
+
+    // NEW: Use the advanced weather alert generator for AlertsScreen
+    if (generateWeatherAlertsFromData) {
+      generateWeatherAlertsFromData(weatherData);
+    }
+
+    // KEEP EXISTING: Legacy notification system for NotificationsScreen
     if (temperature > 28 && !highTempNotifiedRef.current) {
+      // EXISTING: Goes to Notifications
       addWeatherAlert(
         `High temperature warning: ${temperature}°C. Consider shading and extra irrigation for your crops.`,
         'warning'
       );
+      
+      // NEW: Also create alert for AlertsScreen
+      if (addCriticalAlert) {
+        addCriticalAlert(
+          'High Temperature Warning',
+          `Temperature at ${temperature}°C. Consider shading and extra irrigation for heat-sensitive crops.`,
+          'high',
+          'weather'
+        );
+      }
+      
       highTempNotifiedRef.current = true;
-      lowTempNotifiedRef.current = false; // Reset low temp flag
+      lowTempNotifiedRef.current = false;
     } 
     else if (temperature < 10 && !lowTempNotifiedRef.current) {
+      // EXISTING: Goes to Notifications
       addWeatherAlert(
         `Low temperature alert: ${temperature}°C. Protect sensitive crops from cold damage.`,
         'warning'
       );
+      
+      // NEW: Also create alert for AlertsScreen
+      if (addCriticalAlert) {
+        addCriticalAlert(
+          'Low Temperature Alert',
+          `Temperature at ${temperature}°C. Protect sensitive crops from cold damage and frost.`,
+          'high',
+          'weather'
+        );
+      }
+      
       lowTempNotifiedRef.current = true;
-      highTempNotifiedRef.current = false; // Reset high temp flag
+      highTempNotifiedRef.current = false;
     }
     // Reset flags when temperature is in normal range
     else if (temperature >= 10 && temperature <= 28) {
       highTempNotifiedRef.current = false;
       lowTempNotifiedRef.current = false;
     }
+
+    // NEW: Additional alert conditions for other extreme weather
+    if (addCriticalAlert) {
+      // Heavy rain alerts
+      if (precipitation > 50) {
+        addCriticalAlert(
+          'Heavy Rain Warning',
+          `Heavy rainfall (${precipitation}mm) expected. Risk of flooding and soil erosion.`,
+          'critical',
+          'weather'
+        );
+      }
+      
+      // Strong wind alerts
+      if (windSpeed > 50) {
+        addCriticalAlert(
+          'Storm Warning',
+          `Very strong winds (${windSpeed} km/h). Secure equipment and structures.`,
+          'critical',
+          'weather'
+        );
+      }
+      
+      // Extreme humidity alerts
+      if (humidity > 90) {
+        addCriticalAlert(
+          'High Humidity Alert',
+          `Very high humidity (${humidity}%). High risk of fungal diseases.`,
+          'high',
+          'weather'
+        );
+      }
+      
+      // Storm condition alerts
+      if (condition?.toLowerCase().includes('storm')) {
+        addCriticalAlert(
+          'Thunderstorm Alert',
+          'Thunderstorms expected. Secure equipment and prepare for power outages.',
+          'critical',
+          'weather'
+        );
+      }
+    }
   };
 
-  // Real weather API call - FIXED TO INCLUDE TEMPERATURE CHECK
+  // Real weather API call - UPDATED TO USE BOTH ALERT SYSTEMS
   const fetchRealWeatherData = async (location) => {
     setLoading(true);
     setError(null);
@@ -89,9 +167,9 @@ const WeatherScreen = ({ navigation }) => {
       const realWeatherData = await fetchWeatherData(location);
       setWeatherData(realWeatherData);
       
-      // ADD THIS: CHECK TEMPERATURE AND SEND NOTIFICATIONS
+      // UPDATED: Use both alert systems
       if (realWeatherData && realWeatherData.temperature !== undefined) {
-        checkTemperatureAlerts(realWeatherData.temperature);
+        checkTemperatureAlerts(realWeatherData);
       }
       
     } catch (error) {
@@ -391,13 +469,12 @@ const WeatherScreen = ({ navigation }) => {
   );
 };
 
+// ... (keep ALL your existing styles EXACTLY the same - no changes needed)
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAF8',
   },
-
-  // ADD NEW STYLES FOR TEMPERATURE ALERTS
   tempAlertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
