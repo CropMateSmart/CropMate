@@ -4,47 +4,30 @@ import {
   View, 
   Text, 
   TouchableOpacity, 
-  StyleSheet, 
-  Image 
+  StyleSheet 
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { CROP_TYPES } from '../utils/constants';
 
 const CropCard = ({ 
   crop, 
-  index = 0,
+  viewMode = 'list',
   onEdit, 
   onDelete, 
   onPress 
 }) => {
-  const healthColors = {
-    excellent: '#10B981',
-    good: '#3B82F6',
-    'needs-attention': '#F59E0B',
-  };
-
-  const healthGlowColors = {
-    excellent: '#10B981',
-    good: '#3B82F6',  
-    'needs-attention': '#F59E0B',
-  };
-
-  const healthTextColors = {
-    excellent: '#059669',
-    good: '#1D4ED8',
-    'needs-attention': '#D97706',
-  };
-
-  const healthLabels = {
-    excellent: 'Excellent',
-    good: 'Good',
-    'needs-attention': 'Needs Attention',
-  };
-
   const getProgressBarColor = (percentage) => {
     if (percentage < 20) return '#EF4444';
     if (percentage < 50) return '#F59E0B';
     return '#10B981';
   };
+
+  const getCropTypeInfo = () => {
+    return Object.values(CROP_TYPES).find(type => type.id === crop.cropType) || CROP_TYPES.VEGETABLES;
+  };
+
+  const cropTypeInfo = getCropTypeInfo();
+  const glowColor = cropTypeInfo.color;
 
   const ProgressBar = ({ value }) => {
     const progressColor = getProgressBarColor(value);
@@ -66,9 +49,6 @@ const CropCard = ({
     );
   };
 
-  const currentHealth = crop.healthStatus || crop.health;
-  const glowColor = healthGlowColors[currentHealth] || healthGlowColors.good;
-
   return (
     <TouchableOpacity 
       style={styles.cardContainer}
@@ -85,49 +65,44 @@ const CropCard = ({
       ]}>
         {/* Main Card Content */}
         <View style={styles.card}>
-          {/* Image Section */}
-          <View style={styles.imageContainer}>
-            <Image 
-              source={{ uri: crop.imageUrl || crop.image }} 
-              style={styles.cropImage}
-              resizeMode="cover"
-            />
-            <View style={styles.healthBadgeContainer}>
-              <View 
-                style={[
-                  styles.healthBadge,
-                  { backgroundColor: healthColors[currentHealth] }
-                ]}
-              >
-                <Text style={styles.healthBadgeText}>
-                  {healthLabels[currentHealth]}
-                </Text>
-              </View>
+          {/* Header with Crop Type Badge */}
+          <View style={styles.headerSection}>
+            <View style={[styles.cropTypeBadge, { backgroundColor: cropTypeInfo.color + '20' }]}>
+              <MaterialCommunityIcons 
+                name={cropTypeInfo.icon} 
+                size={16} 
+                color={cropTypeInfo.color} 
+              />
+              <Text style={[styles.cropTypeBadgeText, { color: cropTypeInfo.color }]}>
+                {cropTypeInfo.name}
+              </Text>
             </View>
           </View>
 
           {/* Content Section */}
           <View style={styles.content}>
-            {/* Crop Name and Type - Name is hidden but preserved in structure */}
+            {/* Crop Name */}
             <View style={styles.titleSection}>
               <View style={styles.titleRow}>
-                <MaterialCommunityIcons name="sprout" size={16} color="#4CAF50" />
+                <MaterialCommunityIcons name="sprout" size={18} color="#4CAF50" />
                 <Text style={styles.cropName} numberOfLines={1}>
-                  {crop.name}
+                  {crop.cropName}
                 </Text>
               </View>
-              {/* Hidden crop type - preserved for notifications but not visible */}
-              <Text style={styles.hiddenCropType} numberOfLines={1}>
-                {crop.type}
-              </Text>
             </View>
 
-            {/* Location */}
-            <View style={styles.detailRow}>
-              <View style={styles.detailItem}>
-                <Ionicons name="location-outline" size={16} color="#666" />
-                <Text style={styles.detailText} numberOfLines={1}>
-                  {crop.farmLocation || crop.location}
+            {/* Farm & Area Info */}
+            <View style={styles.infoSection}>
+              <View style={styles.infoRow}>
+                <Ionicons name="business-outline" size={14} color="#666" />
+                <Text style={styles.infoText} numberOfLines={1}>
+                  {crop.farmName}
+                </Text>
+              </View>
+              <View style={styles.infoRow}>
+                <MaterialCommunityIcons name="texture-box" size={14} color="#666" />
+                <Text style={styles.infoText}>
+                  {crop.area} ha
                 </Text>
               </View>
             </View>
@@ -135,9 +110,9 @@ const CropCard = ({
             {/* Growth Stage */}
             <View style={styles.growthSection}>
               <View style={styles.growthHeader}>
-                <View style={styles.detailItem}>
-                  <MaterialCommunityIcons name="activity" size={16} color="#666" />
-                  <Text style={styles.detailText}>Growth Stage</Text>
+                <View style={styles.infoRow}>
+                  <MaterialCommunityIcons name="chart-line" size={14} color="#666" />
+                  <Text style={styles.infoText}>Growth Stage</Text>
                 </View>
                 <Text style={[styles.growthPercentage, { color: getProgressBarColor(crop.growthStage) }]}>
                   {crop.growthStage}%
@@ -153,12 +128,14 @@ const CropCard = ({
                 onPress={() => onEdit(crop)}
               >
                 <Ionicons name="create-outline" size={18} color="#2196F3" />
+                <Text style={styles.actionButtonText}>Edit</Text>
               </TouchableOpacity>
               <TouchableOpacity 
                 style={styles.actionButton}
                 onPress={() => onDelete(crop)}
               >
                 <Ionicons name="trash-outline" size={18} color="#F44336" />
+                <Text style={styles.actionButtonText}>Delete</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -175,7 +152,7 @@ const styles = StyleSheet.create({
   glowContainer: {
     borderRadius: 18,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.3,
     shadowRadius: 10,
     elevation: 8,
     backgroundColor: 'transparent',
@@ -184,34 +161,26 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 16,
     overflow: 'hidden',
-    margin: 2, // Creates space for the glow to show around the edges
+    margin: 2,
   },
-  imageContainer: {
-    position: 'relative',
-    height: 160,
+  headerSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
   },
-  cropImage: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F8F8F8',
-  },
-  healthBadgeContainer: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-  },
-  healthBadge: {
+  cropTypeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    elevation: 3,
+    gap: 6,
   },
-  healthBadgeText: {
-    color: 'white',
+  cropTypeBadgeText: {
     fontSize: 12,
     fontWeight: '600',
   },
@@ -220,7 +189,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   titleSection: {
-    gap: 2,
+    gap: 4,
   },
   titleRow: {
     flexDirection: 'row',
@@ -233,24 +202,21 @@ const styles = StyleSheet.create({
     color: '#2E2E2E',
     flex: 1,
   },
-  hiddenCropType: {
-    fontSize: 0,
-    height: 0,
-    opacity: 0,
-    marginLeft: 24,
-  },
-  detailRow: {
+  infoSection: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  detailItem: {
+  infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
   },
-  detailText: {
-    fontSize: 14,
+  infoText: {
+    fontSize: 13,
     color: '#666',
+    flex: 1,
   },
   growthSection: {
     gap: 8,
@@ -279,16 +245,26 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     gap: 12,
-    paddingTop: 8,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F0F0F0',
+    borderTopColor: '#F5F5F5',
   },
   actionButton: {
-    padding: 8,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 10,
     borderRadius: 8,
     backgroundColor: '#F8F8F8',
+    gap: 6,
+  },
+  actionButtonText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#666',
   },
 });
 

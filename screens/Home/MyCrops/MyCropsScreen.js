@@ -10,7 +10,6 @@ import {
   FlatList,
   Alert,
   RefreshControl,
-  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,16 +26,12 @@ import CropSummaryModal from './components/CropSummaryModal';
 
 // Hooks & Utils
 import { useCrops } from './hooks/useCrops';
-import { FILTER_OPTIONS, SORT_OPTIONS, HEALTH_STATUS } from './utils/constants';
-import { sampleCrops } from './data/sampleData';
+import { FILTER_OPTIONS, SORT_OPTIONS } from './utils/constants';
 
 import { useNotifications } from '../../../context/NotificationsContext';
 
-const { width: screenWidth } = Dimensions.get('window');
-
 const MyCropsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-
   const { addNotification } = useNotifications();
   
   // State
@@ -52,99 +47,54 @@ const MyCropsScreen = ({ navigation }) => {
   // Hooks
   const { crops, loading, addCrop, updateCrop, deleteCrop, getCropStats, refreshCrops } = useCrops();
 
-  // Initialize with sample data if empty
-  useEffect(() => {
-    if (crops.length === 0) {
-      sampleCrops.forEach(async (crop) => {
-        await addCrop(crop);
-      });
-    }
-  }, []);
-
-  // Filter and sort crops - COMPLETELY FIXED VERSION
+  // Filter and sort crops
   const filteredAndSortedCrops = crops
     .filter(crop => {
-      // Search filter - with comprehensive null checks
-      const cropName = crop?.name || '';
-      const cropLocation = crop?.farmLocation || crop?.location || '';
+      // Search filter
+      const cropName = crop?.cropName || '';
+      const farmName = crop?.farmName || '';
       const searchTerm = searchQuery.toLowerCase().trim();
       
       const matchesSearch = cropName.toLowerCase().includes(searchTerm) ||
-                           cropLocation.toLowerCase().includes(searchTerm);
+                           farmName.toLowerCase().includes(searchTerm);
       
-      // Type filter - with comprehensive null checks
-      const cropHealth = crop?.healthStatus || crop?.health || '';
-      const cropType = crop?.type || '';
-      
+      // Filter by farm or type
       const matchesFilter = activeFilter === FILTER_OPTIONS.ALL ? true :
-                           activeFilter === FILTER_OPTIONS.NEEDS_CARE ? 
-                           (cropHealth === HEALTH_STATUS.FAIR.label || 
-                            cropHealth === HEALTH_STATUS.POOR.label ||
-                            cropHealth === 'needs-attention') :
-                           cropType === activeFilter;
+                           activeFilter === FILTER_OPTIONS.BY_FARM ? true :
+                           activeFilter === FILTER_OPTIONS.BY_TYPE ? true :
+                           crop?.cropType === activeFilter;
 
       return matchesSearch && matchesFilter;
     })
     .sort((a, b) => {
       switch (activeSort) {
         case SORT_OPTIONS.NAME:
-          const nameA = a?.name || '';
-          const nameB = b?.name || '';
-          return nameA.localeCompare(nameB);
+          return (a?.cropName || '').localeCompare(b?.cropName || '');
           
         case SORT_OPTIONS.PLANT_DATE:
-          const dateA = a?.plantedDate ? new Date(a.plantedDate) : new Date(0);
-          const dateB = b?.plantedDate ? new Date(b.plantedDate) : new Date(0);
+          const dateA = a?.createdAt ? new Date(a.createdAt) : new Date(0);
+          const dateB = b?.createdAt ? new Date(b.createdAt) : new Date(0);
           return dateB - dateA;
           
-        case SORT_OPTIONS.HEALTH:
-          const healthOrder = { 
-            [HEALTH_STATUS.EXCELLENT.label]: 0, 
-            [HEALTH_STATUS.GOOD.label]: 1, 
-            [HEALTH_STATUS.FAIR.label]: 2, 
-            [HEALTH_STATUS.POOR.label]: 3,
-            'excellent': 0,
-            'good': 1,
-            'needs-attention': 2
-          };
-          const healthA = a?.healthStatus || a?.health || HEALTH_STATUS.GOOD.label;
-          const healthB = b?.healthStatus || b?.health || HEALTH_STATUS.GOOD.label;
-          return (healthOrder[healthA] || 1) - (healthOrder[healthB] || 1);
+        case SORT_OPTIONS.AREA:
+          return (parseFloat(b?.area) || 0) - (parseFloat(a?.area) || 0);
+          
+        case SORT_OPTIONS.GROWTH:
+          return (b?.growthStage || 0) - (a?.growthStage || 0);
           
         default:
           return 0;
       }
     });
 
-  // Debug search functionality
-  useEffect(() => {
-    if (searchQuery) {
-      console.log('Search debug:', {
-        searchQuery,
-        totalCrops: crops.length,
-        filteredCount: filteredAndSortedCrops.length,
-        sampleCrop: crops[0] ? {
-          name: crops[0].name,
-          farmLocation: crops[0].farmLocation,
-          location: crops[0].location,
-          healthStatus: crops[0].healthStatus,
-          health: crops[0].health
-        } : 'No crops'
-      });
-    }
-  }, [searchQuery, crops, filteredAndSortedCrops]);
-
-  // UPDATED HANDLERS WITH NOTIFICATIONS
+  // Handlers
   const handleAddCrop = async (cropData) => {
     try {
       await addCrop(cropData);
-
-      console.log('DEBUG: Sending crop added notification');
       
-      // ADD NOTIFICATION FOR CROP ADDED
       addNotification(
         '🌱 Crop Added Successfully',
-        `${cropData.name} has been added to your crops`,
+        `${cropData.cropName} has been added to ${cropData.farmName}`,
         'success',
         true
       );
@@ -155,38 +105,34 @@ const MyCropsScreen = ({ navigation }) => {
     }
   };
 
-const handleEditCrop = async (cropData) => {
-  try {
-    // PRESERVE EXISTING CROP DATA AND ONLY UPDATE GROWTH STAGE & HEALTH STATUS
-    const updatedCrop = {
-      ...editingCrop, // Keep all existing crop data (name, location, type, image, etc.)
-      growthStage: cropData.growthStage, // Update growth stage
-      healthStatus: cropData.healthStatus // Update health status
-    };
+  const handleEditCrop = async (cropData) => {
+    try {
+      const updatedCrop = {
+        ...editingCrop,
+        ...cropData,
+        updatedAt: new Date().toISOString()
+      };
 
-    await updateCrop(editingCrop.id, updatedCrop);
-
-    console.log('DEBUG: Sending crop updated notification');
-    
-    // ADD NOTIFICATION FOR CROP UPDATED
-    addNotification(
-      '✏️ Crop Updated Successfully',
-      `${updatedCrop.name} details have been updated`,
-      'info',
-      true
-    );
-    
-    Alert.alert('Success', 'Crop updated successfully!');
-    setEditingCrop(null);
-  } catch (error) {
-    Alert.alert('Error', 'Failed to update crop');
-  }
-};
+      await updateCrop(editingCrop.id, updatedCrop);
+      
+      addNotification(
+        '✏️ Crop Updated Successfully',
+        `${updatedCrop.cropName} details have been updated`,
+        'info',
+        true
+      );
+      
+      Alert.alert('Success', 'Crop updated successfully!');
+      setEditingCrop(null);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update crop');
+    }
+  };
 
   const handleDeleteCrop = (crop) => {
     Alert.alert(
       'Delete Crop',
-      `Are you sure you want to delete ${crop.name}?`,
+      `Are you sure you want to delete ${crop.cropName}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         { 
@@ -196,10 +142,9 @@ const handleEditCrop = async (cropData) => {
             try {
               await deleteCrop(crop.id);
               
-              // ADD NOTIFICATION FOR CROP DELETED
               addNotification(
                 '🗑️ Crop Deleted',
-                `${crop.name} has been removed from your crops`,
+                `${crop.cropName} has been removed from your crops`,
                 'info',
                 true
               );
@@ -213,36 +158,6 @@ const handleEditCrop = async (cropData) => {
       ]
     );
   };
-
-  // ADD HEALTH CHECK NOTIFICATIONS
-  const checkCropHealthNotifications = () => {
-    crops.forEach(crop => {
-      const cropHealth = crop?.healthStatus || crop?.health || '';
-      
-      if ((cropHealth === HEALTH_STATUS.POOR.label || cropHealth === 'needs-attention') && !crop.healthNotified) {
-        addNotification(
-          '⚠️ Crop Health Alert',
-          `${crop.name} is in poor health and needs immediate attention`,
-          'alert',
-          true
-        );
-      } else if (cropHealth === HEALTH_STATUS.FAIR.label && !crop.healthNotified) {
-        addNotification(
-          '🔍 Crop Needs Care',
-          `${crop.name} needs some care to improve its health`,
-          'info',
-          true
-        );
-      }
-    });
-  };
-
-  // CHECK CROP HEALTH WHEN CROPS CHANGE
-  useEffect(() => {
-    if (crops.length > 0) {
-      checkCropHealthNotifications();
-    }
-  }, [crops]);
 
   const handleEditPress = (crop) => {
     setEditingCrop(crop);
@@ -259,13 +174,13 @@ const handleEditCrop = async (cropData) => {
     setEditingCrop(null);
   };
 
-const handleSaveCrop = (cropData) => {
-  if (editingCrop) {
-    handleEditCrop(cropData);
-  } else {
-    handleAddCrop(cropData);
-  }
-};
+  const handleSaveCrop = (cropData) => {
+    if (editingCrop) {
+      handleEditCrop(cropData);
+    } else {
+      handleAddCrop(cropData);
+    }
+  };
 
   // Render methods
   const renderCropGrid = () => (
@@ -396,7 +311,7 @@ const handleSaveCrop = (cropData) => {
           <SearchBar
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search crops by name or location..."
+            placeholder="Search crops by name or farm..."
           />
 
           {/* Crop Statistics */}
@@ -425,6 +340,7 @@ const handleSaveCrop = (cropData) => {
         onClose={handleModalClose}
         onSave={handleSaveCrop}
         editCrop={editingCrop}
+        existingCrops={crops}
       />
 
       {/* Crop Summary Modal */}

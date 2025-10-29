@@ -8,707 +8,524 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Image,
   Alert
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-//import { auth, firestore } from '../../../firebase';
-//import { collection, doc, getDocs, updateDoc, query } from 'firebase/firestore';
+import { auth, firestore } from '../../../../firebase';
+import { collection, query, onSnapshot } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CROP_TYPES, getAllCropExamples } from '../utils/constants';
 
-// Updated constants with reliable image URLs and specific crop images
-const CROP_TYPES = [
-  { 
-    name: 'Cereal', 
-    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=300&h=300&fit=crop', 
-    color: '#F59E0B',
-    suggestions: [
-      { name: 'Durum Wheat', image: 'https://images.unsplash.com/photo-1591779051696-1c3fa1469a79?w=300&h=300&fit=crop' },
-      { name: 'Maize Corn', image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=300&fit=crop' },
-      { name: 'Barley', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' }
-    ]
-  },
-  { 
-    name: 'Fruit', 
-    image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=300&h=300&fit=crop', 
-    color: '#84CC16',
-    suggestions: [
-      { name: 'Honeycrisp Apple', image: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=300&h=300&fit=crop' },
-      { name: 'Valencia Orange', image: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=300&h=300&fit=crop' },
-      { name: 'Chandler Strawberry', image: 'https://images.unsplash.com/photo-1464454709131-ffd692591ee5?w=300&h=300&fit=crop' }
-    ]
-  },
-  { 
-    name: 'Vegetable', 
-    image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&h=300&fit=crop', 
-    color: '#EF4444',
-    suggestions: [
-      { name: 'Roma Tomato', image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=300&h=300&fit=crop' },
-      { name: 'Yellow Onion', image: 'https://images.unsplash.com/photo-1580201092675-a0a6a6cafbb1?w=300&h=300&fit=crop' },
-      { name: 'Carrot', image: 'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=300&h=300&fit=crop' }
-    ]
-  },
-  { 
-    name: 'Pulse', 
-    image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=300&h=300&fit=crop', 
-    color: '#8B5CF6',
-    suggestions: [
-      { name: 'Green Lentil', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' },
-      { name: 'Chickpea', image: 'https://images.unsplash.com/photo-1595459814515-30f1b05c5a25?w=300&h=300&fit=crop' },
-      { name: 'Black Turtle Bean', image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=300&fit=crop' }
-    ]
-  },
-  { 
-    name: 'Oilseed', 
-    image: 'https://images.unsplash.com/photo-1597848212624-e6d4bd66d381?w=300&h=300&fit=crop', 
-    color: '#F97316',
-    suggestions: [
-      { name: 'Sunflower', image: 'https://images.unsplash.com/photo-1597848212624-e6d4bd66d381?w=300&h=300&fit=crop' },
-      { name: 'Canola', image: 'https://images.unsplash.com/photo-1595459814823-95fdd0b2218e?w=300&h=300&fit=crop' },
-      { name: 'Soybean', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' }
-    ]
-  }
-];
+const FARM_STORAGE_KEY = '@user_farms';
 
-const HEALTH_STATUS_OPTIONS = [
-  {
-    value: 'excellent',
-    label: 'Excellent',
-    color: '#10B981',
-    icon: 'heart'
-  },
-  {
-    value: 'good',
-    label: 'Good', 
-    color: '#3B82F6',
-    icon: 'heart'
-  },
-  {
-    value: 'needs-attention',
-    label: 'Needs Attention',
-    color: '#f50b0bff',
-    icon: 'heart-broken'
-  }
-];
-
-const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
+const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }) => {
   const isEditing = !!editCrop;
   
+  // Step management
+  const [currentStep, setCurrentStep] = useState(1); // 1: Farm, 2: Type, 3: Details
+  
+  // Form data
   const [formData, setFormData] = useState({
-    name: editCrop?.name || '',
-    type: editCrop?.type || '',
-    growthStage: editCrop?.growthStage || 50,
-    healthStatus: editCrop?.healthStatus || 'good',
-    farmLocation: editCrop?.farmLocation || '',
-    hectares: editCrop?.hectares || 0,
-    image: editCrop?.image || CROP_TYPES[0]?.image
+    farmId: editCrop?.farmId || '',
+    farmName: editCrop?.farmName || '',
+    cropType: editCrop?.cropType || '',
+    cropTypeName: editCrop?.cropTypeName || '',
+    cropName: editCrop?.cropName || '',
+    area: editCrop?.area || '',
+    growthStage: editCrop?.growthStage || 0,
   });
 
+  // Data states
+  const [farms, setFarms] = useState([]);
+  const [selectedFarm, setSelectedFarm] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [errors, setErrors] = useState({});
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [showCropNameSuggestions, setShowCropNameSuggestions] = useState(false);
-  const [selectedCropType, setSelectedCropType] = useState(null);
-  const [farmLocations, setFarmLocations] = useState([]);
-  const [availableHectares, setAvailableHectares] = useState({});
-  const [loadingFarms, setLoadingFarms] = useState(true);
 
-  // Fetch user's farm data from FarmDetailsScreen collection
+  // Load farms on mount
+  useEffect(() => {
+    loadFarms();
+  }, []);
+
+  // Reset form when modal opens/closes
   useEffect(() => {
     if (visible && !isEditing) {
-      fetchUserFarms();
+      resetForm();
+    } else if (visible && isEditing) {
+      setCurrentStep(3); // Go directly to details for editing
+      const farm = farms.find(f => f.id === editCrop.farmId);
+      setSelectedFarm(farm);
     }
-  }, [visible, isEditing]);
+  }, [visible]);
 
-  const fetchUserFarms = async () => {
-    try {
-      const user = auth.currentUser;
-      if (!user) {
-        console.log('No user authenticated');
-        return;
-      }
-
-      // Fetch farms from the same collection used by FarmDetailsScreen
-      const farmsQuery = query(
-        collection(firestore, 'users', user.uid, 'farms')
-      );
-      
-      const querySnapshot = await getDocs(farmsQuery);
-      const farmsData = [];
-      const hectaresData = {};
-
-      querySnapshot.forEach((doc) => {
-        const farm = {
-          id: doc.id,
-          ...doc.data()
-        };
-        farmsData.push(farm);
-
-        // Parse hectares from the size field (e.g., "50 hectares" -> 50)
-        const sizeText = farm.size || '';
-        const sizeMatch = sizeText.match(/(\d+)/);
-        const totalHectares = sizeMatch ? parseInt(sizeMatch[1]) : 0;
-        
-        // Use existing usedHectares or initialize to 0
-        const usedHectares = farm.usedHectares || 0;
-        const availableHectares = totalHectares - usedHectares;
-
-        hectaresData[farm.name] = {
-          totalHectares,
-          usedHectares,
-          availableHectares,
-          farmId: doc.id, // Store farm ID for updates
-          farmData: farm // Store entire farm object
-        };
-      });
-
-      // Extract farm locations for dropdown
-      const locations = farmsData.map(farm => farm.name);
-      
-      setFarmLocations(locations);
-      setAvailableHectares(hectaresData);
-      
-    } catch (error) {
-      console.error('Error fetching user farms:', error);
-      // Fallback to empty arrays if fetch fails
-      setFarmLocations([]);
-      setAvailableHectares({});
-    } finally {
-      setLoadingFarms(false);
-    }
-  };
-
-  const updateField = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: '' }));
-    }
-  };
-
-  const getProgressBarColor = (percentage) => {
-    if (percentage < 20) return '#EF4444'; // Red
-    if (percentage < 50) return '#F59E0B'; // Orange
-    return '#10B981'; // Green
-  };
-
-  const handlePercentageSelect = (percentage) => {
-    updateField('growthStage', percentage);
-  };
-
-  const validateForm = () => {
-    const newErrors = {};
-    
-    if (!isEditing) {
-      // Only validate required fields when adding new crop
-      if (!formData.name.trim()) newErrors.name = 'Crop name is required';
-      if (!formData.type.trim()) newErrors.type = 'Crop type is required';
-      if (!formData.farmLocation.trim()) newErrors.farmLocation = 'Farm location is required';
-      if (!formData.hectares || formData.hectares <= 0) newErrors.hectares = 'Please enter a valid hectare amount';
-      
-      // Check if hectares exceed available space
-      if (formData.farmLocation && formData.hectares > 0) {
-        const available = availableHectares[formData.farmLocation]?.availableHectares || 0;
-        if (formData.hectares > available) {
-          newErrors.hectares = `Only ${available} hectares available at ${formData.farmLocation}. Please reduce the amount.`;
-        }
-      }
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSave = async () => {
-    if (!validateForm()) return;
-    
-    try {
-      // Update farm hectares in Firestore
-      if (!isEditing && formData.farmLocation && formData.hectares > 0) {
-        await updateFarmHectares(formData.farmLocation, formData.hectares);
-      }
-      
-      const cropData = {
-        ...formData,
-        image: formData.image || CROP_TYPES.find(crop => crop.name === formData.type)?.image,
-        createdAt: editCrop?.createdAt || new Date(),
-        updatedAt: new Date()
-      };
-      
-      onSave(cropData);
-      handleClose();
-    } catch (error) {
-      Alert.alert('Error', 'Failed to save crop. Please try again.');
-      console.error('Error saving crop:', error);
-    }
-  };
-
-  const updateFarmHectares = async (farmName, hectaresToUse) => {
+  const loadFarms = async () => {
     try {
       const user = auth.currentUser;
       if (!user) return;
 
-      const farmData = availableHectares[farmName];
-      if (!farmData) {
-        console.error('Farm data not found for:', farmName);
-        return;
-      }
-
-      const farmRef = doc(firestore, 'users', user.uid, 'farms', farmData.farmId);
-      
-      const updatedUsedHectares = (farmData.usedHectares || 0) + hectaresToUse;
-      const updatedAvailableHectares = farmData.totalHectares - updatedUsedHectares;
-
-      await updateDoc(farmRef, {
-        usedHectares: updatedUsedHectares,
-        availableHectares: updatedAvailableHectares,
-        updatedAt: new Date()
+      // Try to load from Firestore
+      const farmsQuery = query(collection(firestore, 'users', user.uid, 'farms'));
+      const unsubscribe = onSnapshot(farmsQuery, (snapshot) => {
+        const farmsData = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setFarms(farmsData);
+        saveFarmsToStorage(farmsData);
+      }, async (error) => {
+        // If Firestore fails, load from storage
+        console.log('Loading farms from local storage');
+        const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
+        if (storedFarms) {
+          setFarms(JSON.parse(storedFarms));
+        }
       });
 
-      // Update local state
-      setAvailableHectares(prev => ({
-        ...prev,
-        [farmName]: {
-          ...prev[farmName],
-          usedHectares: updatedUsedHectares,
-          availableHectares: updatedAvailableHectares
-        }
-      }));
-
+      return () => unsubscribe();
     } catch (error) {
-      console.error('Error updating farm hectares:', error);
-      throw error;
+      console.error('Error loading farms:', error);
+      // Fallback to local storage
+      const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
+      if (storedFarms) {
+        setFarms(JSON.parse(storedFarms));
+      }
     }
+  };
+
+  const saveFarmsToStorage = async (farmsData) => {
+    try {
+      await AsyncStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(farmsData));
+    } catch (error) {
+      console.error('Error saving farms to storage:', error);
+    }
+  };
+
+  const resetForm = () => {
+    setCurrentStep(1);
+    setFormData({
+      farmId: '',
+      farmName: '',
+      cropType: '',
+      cropTypeName: '',
+      cropName: '',
+      area: '',
+      growthStage: 0,
+    });
+    setSelectedFarm(null);
+    setSearchQuery('');
+    setErrors({});
+  };
+
+  const calculateUsedArea = (farmId) => {
+    return existingCrops
+      .filter(crop => crop.farmId === farmId)
+      .reduce((total, crop) => total + (parseFloat(crop.area) || 0), 0);
+  };
+
+  const calculateAvailableArea = (farm) => {
+    const sizeMatch = farm.size?.match(/(\d+\.?\d*)/);
+    const totalSize = sizeMatch ? parseFloat(sizeMatch[1]) : 0;
+    const usedArea = calculateUsedArea(farm.id);
+    return totalSize - usedArea;
+  };
+
+  // STEP 1: Farm Selection
+  const handleFarmSelect = (farm) => {
+    const available = calculateAvailableArea(farm);
+    
+    if (available <= 0) {
+      Alert.alert('Farm Full', 'This farm has no available space for new crops.');
+      return;
+    }
+
+    setSelectedFarm(farm);
+    setFormData(prev => ({
+      ...prev,
+      farmId: farm.id,
+      farmName: farm.name
+    }));
+    setCurrentStep(2);
+  };
+
+  // STEP 2: Crop Type Selection
+  const handleCropTypeSelect = (cropType) => {
+    setFormData(prev => ({
+      ...prev,
+      cropType: cropType.id,
+      cropTypeName: cropType.name
+    }));
+    setCurrentStep(3);
+  };
+
+  // STEP 3: Crop Details & Save
+  const validateCropDetails = () => {
+    const newErrors = {};
+    
+    if (!formData.cropName.trim()) {
+      newErrors.cropName = 'Crop name is required';
+    }
+    
+    if (!formData.area || parseFloat(formData.area) <= 0) {
+      newErrors.area = 'Please enter a valid area';
+    } else {
+      const requestedArea = parseFloat(formData.area);
+      const available = calculateAvailableArea(selectedFarm);
+      
+      if (isEditing) {
+        // For editing, add back the current crop's area to available
+        const currentCropArea = parseFloat(editCrop.area) || 0;
+        const totalAvailable = available + currentCropArea;
+        if (requestedArea > totalAvailable) {
+          newErrors.area = `Maximum available area: ${totalAvailable.toFixed(2)} hectares`;
+        }
+      } else {
+        if (requestedArea > available) {
+          newErrors.area = `Maximum available area: ${available.toFixed(2)} hectares`;
+        }
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSave = () => {
+    if (!validateCropDetails()) return;
+
+    const cropData = {
+      ...formData,
+      area: parseFloat(formData.area).toString()
+    };
+
+    onSave(cropData);
+    handleClose();
   };
 
   const handleClose = () => {
-    setFormData({
-      name: '',
-      type: '',
-      growthStage: 50,
-      healthStatus: 'good',
-      farmLocation: '',
-      hectares: 0,
-      image: CROP_TYPES[0]?.image
-    });
-    setErrors({});
-    setShowLocationDropdown(false);
-    setShowCropNameSuggestions(false);
-    setSelectedCropType(null);
+    resetForm();
     onClose();
   };
 
-  const handleCropTypeSelect = (cropType) => {
-    if (!isEditing) {
-      updateField('type', cropType.name);
-      updateField('image', cropType.image);
-      setSelectedCropType(cropType);
-      setShowCropNameSuggestions(true);
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+      setErrors({});
+    } else {
+      handleClose();
     }
   };
 
-  const handleCropNameSelect = (cropSuggestion) => {
-    if (!isEditing) {
-      updateField('name', cropSuggestion.name);
-      updateField('image', cropSuggestion.image); // Set the specific crop image
-      setShowCropNameSuggestions(false);
-    }
-  };
+  // Filter crop types based on search
+  const filteredCropTypes = Object.values(CROP_TYPES).filter(type =>
+    type.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    type.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    type.examples.some(ex => ex.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
-  const handleLocationSelect = (location) => {
-    if (!isEditing) {
-      updateField('farmLocation', location);
-      setShowLocationDropdown(false);
-    }
-  };
+  // Render Step 1: Farm Selection
+  const renderFarmSelection = () => (
+    <View style={styles.stepContainer}>
+      <Text style={styles.stepTitle}>Select Farm</Text>
+      <Text style={styles.stepDescription}>Choose which farm to add your crop to</Text>
 
-  const FarmLocationField = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.section}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Farm Location *</Text>
-          <TouchableOpacity 
-            style={[styles.dropdownInput, errors.farmLocation && styles.inputError]}
-            onPress={() => setShowLocationDropdown(true)}
-          >
-            <Text style={[
-              styles.dropdownInputText,
-              !formData.farmLocation && styles.dropdownInputPlaceholder
-            ]}>
-              {formData.farmLocation || "Select farm location"}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
-          </TouchableOpacity>
-          
-          {formData.farmLocation && availableHectares[formData.farmLocation] && (
-            <View style={styles.hectareDetails}>
-              <Text style={styles.hectareInfo}>
-                Available: {availableHectares[formData.farmLocation].availableHectares} hectares
-              </Text>
-              <Text style={styles.hectareSubInfo}>
-                Total: {availableHectares[formData.farmLocation].totalHectares} hectares • 
-                Used: {availableHectares[formData.farmLocation].usedHectares} hectares
-              </Text>
-            </View>
-          )}
-          
-          {farmLocations.length === 0 && !loadingFarms && (
-            <Text style={styles.noFarmsText}>
-              No farms found. Please add farms in Farm Details first.
-            </Text>
-          )}
-          
-          {errors.farmLocation && <Text style={styles.errorText}>{errors.farmLocation}</Text>}
+      {farms.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Ionicons name="business-outline" size={48} color="#E0E0E0" />
+          <Text style={styles.emptyTitle}>No Farms Available</Text>
+          <Text style={styles.emptyText}>
+            Please add a farm in Settings before adding crops
+          </Text>
         </View>
-      </View>
-    );
-  };
+      ) : (
+        <ScrollView style={styles.farmList} showsVerticalScrollIndicator={false}>
+          {farms.map((farm) => {
+            const sizeMatch = farm.size?.match(/(\d+\.?\d*)/);
+            const totalSize = sizeMatch ? parseFloat(sizeMatch[1]) : 0;
+            const usedArea = calculateUsedArea(farm.id);
+            const availableArea = totalSize - usedArea;
+            const usagePercent = totalSize > 0 ? (usedArea / totalSize) * 100 : 0;
 
-  const HectareInputField = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.section}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Hectares to Use *</Text>
-          <TextInput
-            style={[styles.input, errors.hectares && styles.inputError]}
-            value={formData.hectares.toString()}
-            onChangeText={(text) => {
-              const hectares = parseFloat(text) || 0;
-              updateField('hectares', hectares);
-            }}
-            placeholder="Enter hectares"
-            keyboardType="numeric"
-            returnKeyType="done"
-          />
-          {formData.farmLocation && availableHectares[formData.farmLocation] && (
-            <Text style={[
-              styles.hectareWarning,
-              formData.hectares > availableHectares[formData.farmLocation].availableHectares && styles.hectareWarningError
-            ]}>
-              {formData.hectares > availableHectares[formData.farmLocation].availableHectares 
-                ? `Exceeds available hectares by ${formData.hectares - availableHectares[formData.farmLocation].availableHectares}`
-                : `${availableHectares[formData.farmLocation].availableHectares - formData.hectares} hectares remaining`
-              }
-            </Text>
-          )}
-          {errors.hectares && <Text style={styles.errorText}>{errors.hectares}</Text>}
-        </View>
-      </View>
-    );
-  };
+            return (
+              <TouchableOpacity
+                key={farm.id}
+                style={[
+                  styles.farmCard,
+                  availableArea <= 0 && styles.farmCardDisabled
+                ]}
+                onPress={() => handleFarmSelect(farm)}
+                disabled={availableArea <= 0}
+              >
+                <View style={styles.farmCardHeader}>
+                  <View style={styles.farmCardTitle}>
+                    <Ionicons name="business" size={20} color="#4CAF50" />
+                    <Text style={styles.farmName}>{farm.name}</Text>
+                  </View>
+                  {availableArea <= 0 && (
+                    <View style={styles.fullBadge}>
+                      <Text style={styles.fullBadgeText}>FULL</Text>
+                    </View>
+                  )}
+                </View>
 
-  const CropTypeGrid = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.cropTypeSection}>
-        <Text style={styles.sectionLabel}>Select Crop Type *</Text>
-        <View style={styles.cropTypeGrid}>
-          {CROP_TYPES.map((cropType) => (
-            <TouchableOpacity
-              key={cropType.name}
-              style={[
-                styles.cropTypeButton,
-                formData.type === cropType.name && styles.cropTypeButtonSelected
-              ]}
-              onPress={() => handleCropTypeSelect(cropType)}
-            >
-              <View style={styles.cropImageContainer}>
-                <Image 
-                  source={{ uri: cropType.image }} 
-                  style={styles.cropImage}
-                  resizeMode="cover"
-                  onError={(e) => console.log('Image load error:', cropType.name, e.nativeEvent.error)}
-                />
-                <View style={styles.cropImageOverlay} />
-                <Text style={styles.cropTypeName}>{cropType.name}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {errors.type && <Text style={styles.errorText}>{errors.type}</Text>}
-      </View>
-    );
-  };
+                <View style={styles.farmCardDetails}>
+                  <View style={styles.farmDetailRow}>
+                    <Ionicons name="location" size={14} color="#666" />
+                    <Text style={styles.farmDetailText}>{farm.location || 'No location'}</Text>
+                  </View>
+                  <View style={styles.farmDetailRow}>
+                    <Ionicons name="leaf" size={14} color="#666" />
+                    <Text style={styles.farmDetailText}>{farm.cropType || 'No crop type'}</Text>
+                  </View>
+                </View>
 
-  const CropNameField = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.section}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Crop Name *</Text>
-          <TouchableOpacity 
-            style={[styles.input, errors.name && styles.inputError]}
-            onPress={() => {
-              if (formData.type) {
-                setShowCropNameSuggestions(true);
-              }
-            }}
-          >
-            <Text style={[
-              styles.cropNameInputText,
-              !formData.name && styles.cropNameInputPlaceholder
-            ]}>
-              {formData.name || "Select crop name"}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
-          </TouchableOpacity>
-          {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
-        </View>
-      </View>
-    );
-  };
+                <View style={styles.areaInfo}>
+                  <View style={styles.areaRow}>
+                    <Text style={styles.areaLabel}>Total:</Text>
+                    <Text style={styles.areaValue}>{totalSize.toFixed(2)} ha</Text>
+                  </View>
+                  <View style={styles.areaRow}>
+                    <Text style={styles.areaLabel}>Used:</Text>
+                    <Text style={styles.areaValue}>{usedArea.toFixed(2)} ha</Text>
+                  </View>
+                  <View style={styles.areaRow}>
+                    <Text style={styles.areaLabel}>Available:</Text>
+                    <Text style={[styles.areaValue, styles.availableArea]}>
+                      {availableArea.toFixed(2)} ha
+                    </Text>
+                  </View>
+                </View>
 
-  const HealthStatusGrid = () => (
-    <View style={styles.healthStatusSection}>
-      <Text style={styles.sectionLabel}>Health Status</Text>
-      <View style={styles.healthStatusGrid}>
-        {HEALTH_STATUS_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.value}
-            style={[
-              styles.healthStatusButton,
-              formData.healthStatus === option.value && styles.healthStatusButtonSelected
-            ]}
-            onPress={() => updateField('healthStatus', option.value)}
-          >
-            <MaterialCommunityIcons 
-              name={option.icon} 
-              size={20} 
-              color={option.color} 
-              style={styles.healthIcon}
-            />
-            <Text style={styles.healthStatusText}>{option.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+                <View style={styles.progressBarContainer}>
+                  <View style={styles.progressBar}>
+                    <View 
+                      style={[
+                        styles.progressFill,
+                        { 
+                          width: `${Math.min(usagePercent, 100)}%`,
+                          backgroundColor: usagePercent >= 100 ? '#EF4444' : 
+                                         usagePercent >= 80 ? '#F59E0B' : '#4CAF50'
+                        }
+                      ]} 
+                    />
+                  </View>
+                  <Text style={styles.progressText}>
+                    {usagePercent.toFixed(0)}% used
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
     </View>
   );
 
-  const GrowthStageSelector = () => {
-    const progressColor = getProgressBarColor(formData.growthStage);
+  // Render Step 2: Crop Type Selection
+  const renderCropTypeSelection = () => (
+    <View style={styles.stepContainer}>
+      <Text style={styles.stepTitle}>Select Crop Type</Text>
+      <Text style={styles.stepDescription}>
+        Selected Farm: <Text style={styles.highlight}>{selectedFarm?.name}</Text>
+      </Text>
+
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <Ionicons name="search" size={20} color="#9B9B9B" style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search crop types..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholderTextColor="#9B9B9B"
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <Ionicons name="close-circle" size={20} color="#9B9B9B" />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Crop Types Horizontal Scroll */}
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={styles.cropTypeScroll}
+        contentContainerStyle={styles.cropTypeScrollContent}
+      >
+        {filteredCropTypes.map((type) => (
+          <TouchableOpacity
+            key={type.id}
+            style={styles.cropTypeCard}
+            onPress={() => handleCropTypeSelect(type)}
+          >
+            <View style={[styles.cropTypeIconContainer, { backgroundColor: type.color + '20' }]}>
+              <MaterialCommunityIcons name={type.icon} size={32} color={type.color} />
+            </View>
+            <Text style={styles.cropTypeName}>{type.name}</Text>
+            <Text style={styles.cropTypeDescription} numberOfLines={2}>
+              {type.description}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {filteredCropTypes.length === 0 && (
+        <View style={styles.noResults}>
+          <Ionicons name="search-outline" size={48} color="#E0E0E0" />
+          <Text style={styles.noResultsText}>No crop types found</Text>
+        </View>
+      )}
+    </View>
+  );
+
+  // Render Step 3: Crop Details
+  const renderCropDetails = () => {
+    const availableArea = selectedFarm ? calculateAvailableArea(selectedFarm) : 0;
+    const currentCropArea = isEditing ? (parseFloat(editCrop.area) || 0) : 0;
+    const maxArea = isEditing ? availableArea + currentCropArea : availableArea;
 
     return (
-      <View style={styles.growthStageSection}>
-        <View style={styles.growthStageHeader}>
-          <Text style={styles.sectionLabel}>Growth Stage</Text>
-          <Text style={[styles.growthStageValue, { color: progressColor }]}>
-            {formData.growthStage}%
-          </Text>
-        </View>
-
-        {/* Progress Bar */}
-        <View style={styles.progressBarContainer}>
-          <View style={styles.progressBarBackground}>
-            <View 
-              style={[
-                styles.progressBarFill,
-                { 
-                  width: `${formData.growthStage}%`,
-                  backgroundColor: progressColor
-                }
-              ]} 
-            />
-          </View>
-        </View>
-
-        {/* Percentage Buttons */}
-        <View style={styles.percentageButtonsContainer}>
-          <Text style={styles.percentageLabel}>Quick Select:</Text>
-          <View style={styles.percentageButtons}>
-            {[0, 25, 50, 75, 100].map((percentage) => (
-              <TouchableOpacity
-                key={percentage}
-                style={[
-                  styles.percentageButton,
-                  formData.growthStage === percentage && styles.percentageButtonSelected
-                ]}
-                onPress={() => handlePercentageSelect(percentage)}
-              >
-                <Text style={[
-                  styles.percentageButtonText,
-                  formData.growthStage === percentage && styles.percentageButtonTextSelected
-                ]}>
-                  {percentage}%
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        <Text style={styles.sliderHint}>
-          Tap percentage buttons to set growth stage
+      <View style={styles.stepContainer}>
+        <Text style={styles.stepTitle}>Crop Details</Text>
+        <Text style={styles.stepDescription}>
+          {selectedFarm?.name} • {Object.values(CROP_TYPES).find(t => t.id === formData.cropType)?.name}
         </Text>
+
+        <ScrollView showsVerticalScrollIndicator={false} style={styles.detailsScroll}>
+          {/* Crop Name */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Crop Name *</Text>
+            <TextInput
+              style={[styles.input, errors.cropName && styles.inputError]}
+              value={formData.cropName}
+              onChangeText={(text) => {
+                setFormData(prev => ({ ...prev, cropName: text }));
+                if (errors.cropName) setErrors(prev => ({ ...prev, cropName: '' }));
+              }}
+              placeholder="e.g., Winter Wheat 2024"
+              placeholderTextColor="#9B9B9B"
+            />
+            {errors.cropName && <Text style={styles.errorText}>{errors.cropName}</Text>}
+          </View>
+
+          {/* Area */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Area (hectares) *</Text>
+            <View style={styles.areaInputContainer}>
+              <TextInput
+                style={[styles.input, errors.area && styles.inputError]}
+                value={formData.area}
+                onChangeText={(text) => {
+                  // Only allow numbers and decimal point
+                  const cleaned = text.replace(/[^0-9.]/g, '');
+                  setFormData(prev => ({ ...prev, area: cleaned }));
+                  if (errors.area) setErrors(prev => ({ ...prev, area: '' }));
+                }}
+                placeholder="0.00"
+                keyboardType="decimal-pad"
+                placeholderTextColor="#9B9B9B"
+              />
+              <Text style={styles.areaUnit}>ha</Text>
+            </View>
+            <Text style={styles.helperText}>
+              Available: {maxArea.toFixed(2)} hectares
+            </Text>
+            {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
+          </View>
+
+          {/* Growth Stage */}
+          <View style={styles.inputGroup}>
+            <View style={styles.growthHeader}>
+              <Text style={styles.label}>Growth Stage</Text>
+              <Text style={[styles.growthValue, { color: getProgressColor(formData.growthStage) }]}>
+                {formData.growthStage}%
+              </Text>
+            </View>
+            
+            <View style={styles.progressBarContainer}>
+              <View style={styles.progressBar}>
+                <View 
+                  style={[
+                    styles.progressFill,
+                    { 
+                      width: `${formData.growthStage}%`,
+                      backgroundColor: getProgressColor(formData.growthStage)
+                    }
+                  ]} 
+                />
+              </View>
+            </View>
+
+            <View style={styles.percentageButtons}>
+              {[0, 25, 50, 75, 100].map((percentage) => (
+                <TouchableOpacity
+                  key={percentage}
+                  style={[
+                    styles.percentageButton,
+                    formData.growthStage === percentage && styles.percentageButtonSelected
+                  ]}
+                  onPress={() => setFormData(prev => ({ ...prev, growthStage: percentage }))}
+                >
+                  <Text style={[
+                    styles.percentageButtonText,
+                    formData.growthStage === percentage && styles.percentageButtonTextSelected
+                  ]}>
+                    {percentage}%
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
       </View>
     );
   };
 
-  const DropdownModal = ({ 
-    visible, 
-    title, 
-    options, 
-    selectedValue, 
-    onSelect, 
-    onClose 
-  }) => {
-    if (!visible) return null;
-
-    return (
-      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-        <View style={styles.dropdownOverlay}>
-          <View style={styles.dropdownContainer}>
-            <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownTitle}>{title}</Text>
-              <TouchableOpacity onPress={onClose} style={styles.dropdownClose}>
-                <Ionicons name="close" size={24} color="#2E2E2E" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.dropdownContent}>
-              {options.map((option, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.dropdownOption,
-                    selectedValue === option && styles.dropdownOptionSelected
-                  ]}
-                  onPress={() => onSelect(option)}
-                >
-                  <Text style={[
-                    styles.dropdownOptionText,
-                    selectedValue === option && styles.dropdownOptionTextSelected
-                  ]}>
-                    {option}
-                  </Text>
-                  {selectedValue === option && (
-                    <Ionicons name="checkmark" size={20} color="#4CAF50" />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    );
-  };
-
-  const CropNameSuggestionsModal = () => {
-    if (!showCropNameSuggestions || !selectedCropType) return null;
-
-    return (
-      <Modal visible={showCropNameSuggestions} transparent animationType="slide" onRequestClose={() => setShowCropNameSuggestions(false)}>
-        <View style={styles.dropdownOverlay}>
-          <View style={styles.dropdownContainer}>
-            <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownTitle}>Select {selectedCropType.name} Variety</Text>
-              <TouchableOpacity onPress={() => setShowCropNameSuggestions(false)} style={styles.dropdownClose}>
-                <Ionicons name="close" size={24} color="#2E2E2E" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.dropdownContent}>
-              {selectedCropType.suggestions.map((cropSuggestion, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.dropdownOption,
-                    formData.name === cropSuggestion.name && styles.dropdownOptionSelected
-                  ]}
-                  onPress={() => handleCropNameSelect(cropSuggestion)}
-                >
-                  <View style={styles.cropSuggestionContent}>
-                    <Image 
-                      source={{ uri: cropSuggestion.image }} 
-                      style={styles.cropSuggestionImage}
-                      resizeMode="cover"
-                    />
-                    <Text style={[
-                      styles.dropdownOptionText,
-                      formData.name === cropSuggestion.name && styles.dropdownOptionTextSelected
-                    ]}>
-                      {cropSuggestion.name}
-                    </Text>
-                  </View>
-                  {formData.name === cropSuggestion.name && (
-                    <Ionicons name="checkmark" size={20} color="#4CAF50" />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    );
+  const getProgressColor = (percentage) => {
+    if (percentage < 20) return '#EF4444';
+    if (percentage < 50) return '#F59E0B';
+    return '#10B981';
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
+    <Modal 
+      visible={visible} 
+      animationType="slide" 
+      presentationStyle="pageSheet" 
+      onRequestClose={handleClose}
+    >
       <View style={styles.modalContainer}>
+        {/* Header */}
         <View style={styles.modalHeader}>
-          <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-            <Ionicons name="close" size={24} color="#2E2E2E" />
+          <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+            <Ionicons name={currentStep === 1 ? "close" : "arrow-back"} size={24} color="#2E2E2E" />
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>
-            {isEditing ? 'Update Crop Status' : 'Add New Crop to Farm'}
-          </Text>
-          <TouchableOpacity
-            onPress={handleSave}
-            style={[
-              styles.saveButton,
-              (!isEditing && (!formData.name || !formData.type || !formData.farmLocation || !formData.hectares)) && styles.saveButtonDisabled
-            ]}
-            disabled={!isEditing && (!formData.name || !formData.type || !formData.farmLocation || !formData.hectares)}
-          >
-            <Text style={styles.saveButtonText}>
-              {isEditing ? 'Update' : 'Add Crop'}
+          <View style={styles.headerCenter}>
+            <Text style={styles.modalTitle}>
+              {isEditing ? 'Update Crop' : 'Add New Crop'}
             </Text>
-          </TouchableOpacity>
+            {!isEditing && (
+              <Text style={styles.stepIndicator}>Step {currentStep} of 3</Text>
+            )}
+          </View>
+          {currentStep === 3 && (
+            <TouchableOpacity
+              onPress={handleSave}
+              style={styles.saveButton}
+            >
+              <Text style={styles.saveButtonText}>
+                {isEditing ? 'Update' : 'Save'}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {currentStep !== 3 && <View style={styles.placeholder} />}
         </View>
 
-        <ScrollView 
-          style={styles.scrollContent} 
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Only show these fields when adding new crop */}
-          {!isEditing && (
-            <>
-              {/* Farm Location First */}
-              <FarmLocationField />
-              
-              {/* Hectare Input */}
-              <HectareInputField />
-              
-              {/* Crop Type Selection */}
-              <CropTypeGrid />
-              
-              {/* Crop Name Selection */}
-              <CropNameField />
-            </>
-          )}
-
-          {/* Always show these fields (for both add and edit) */}
-          <GrowthStageSelector />
-          <HealthStatusGrid />
-
-          {/* Bottom Spacing */}
-          <View style={{ height: 100 }} />
-        </ScrollView>
-
-        {/* Location Dropdown Modal - Only show when not editing */}
-        {!isEditing && (
-          <>
-            <DropdownModal
-              visible={showLocationDropdown}
-              title="Select Farm Location"
-              options={farmLocations}
-              selectedValue={formData.farmLocation}
-              onSelect={handleLocationSelect}
-              onClose={() => setShowLocationDropdown(false)}
-            />
-            <CropNameSuggestionsModal />
-          </>
-        )}
+        {/* Content */}
+        <View style={styles.content}>
+          {currentStep === 1 && renderFarmSelection()}
+          {currentStep === 2 && renderCropTypeSelection()}
+          {currentStep === 3 && renderCropDetails()}
+        </View>
       </View>
     </Modal>
   );
@@ -729,45 +546,246 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8E8E8',
     backgroundColor: 'white',
   },
-  closeButton: { 
-    padding: 4 
+  backButton: {
+    padding: 4,
+    width: 60,
   },
-  modalTitle: { 
-    fontSize: 18, 
-    fontWeight: '600', 
-    color: '#2E2E2E' 
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2E2E2E',
+  },
+  stepIndicator: {
+    fontSize: 12,
+    color: '#9B9B9B',
+    marginTop: 2,
   },
   saveButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: '#4CAF50',
     borderRadius: 12,
+    width: 60,
+    alignItems: 'center',
   },
-  saveButtonDisabled: { 
-    backgroundColor: '#C8E6C9' 
+  saveButtonText: {
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 14,
   },
-  saveButtonText: { 
-    color: 'white', 
-    fontWeight: '600', 
-    fontSize: 16 
+  placeholder: {
+    width: 60,
   },
-  scrollContent: { 
-    flex: 1, 
-    paddingHorizontal: 20 
+  content: {
+    flex: 1,
   },
-  section: {
+  stepContainer: {
+    flex: 1,
+    padding: 20,
+  },
+  stepTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#2E2E2E',
+    marginBottom: 8,
+  },
+  stepDescription: {
+    fontSize: 14,
+    color: '#7B7B7B',
+    marginBottom: 20,
+  },
+  highlight: {
+    color: '#4CAF50',
+    fontWeight: '600',
+  },
+  
+  // Farm Selection Styles
+  farmList: {
+    flex: 1,
+  },
+  farmCard: {
     backgroundColor: 'white',
     borderRadius: 16,
     padding: 16,
-    marginTop: 16,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
+  farmCardDisabled: {
+    opacity: 0.6,
+  },
+  farmCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  farmCardTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  farmName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginLeft: 8,
+  },
+  fullBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  fullBadgeText: {
+    color: '#EF4444',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  farmCardDetails: {
+    gap: 6,
+    marginBottom: 12,
+  },
+  farmDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  farmDetailText: {
+    fontSize: 13,
+    color: '#666',
+  },
+  areaInfo: {
+    backgroundColor: '#F8F8F8',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    gap: 6,
+  },
+  areaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  areaLabel: {
+    fontSize: 13,
+    color: '#666',
+  },
+  areaValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2E2E2E',
+  },
+  availableArea: {
+    color: '#4CAF50',
+  },
+  progressBarContainer: {
+    marginTop: 8,
+  },
+  progressBar: {
+    height: 6,
+    backgroundColor: '#E8E8E8',
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  progressText: {
+    fontSize: 11,
+    color: '#9B9B9B',
+    textAlign: 'right',
+  },
+  
+  // Crop Type Selection Styles
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    height: 48,
+    fontSize: 16,
+    color: '#2E2E2E',
+  },
+  cropTypeScroll: {
+    flex: 1,
+  },
+  cropTypeScrollContent: {
+    paddingRight: 20,
+  },
+  cropTypeCard: {
+    width: 140,
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 16,
+    marginRight: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  cropTypeIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  cropTypeName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  cropTypeDescription: {
+    fontSize: 11,
+    color: '#9B9B9B',
+    textAlign: 'center',
+    lineHeight: 14,
+  },
+  noResults: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  noResultsText: {
+    fontSize: 16,
+    color: '#9B9B9B',
+    marginTop: 12,
+  },
+  
+  // Crop Details Styles
+  detailsScroll: {
+    flex: 1,
+  },
   inputGroup: {
-    marginBottom: 0,
+    marginBottom: 20,
   },
   label: {
     fontSize: 14,
@@ -776,10 +794,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8F8F8',
+    backgroundColor: 'white',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
@@ -787,227 +802,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E8E8',
   },
-  inputError: { 
-    borderColor: '#F44336' 
+  inputError: {
+    borderColor: '#F44336',
   },
-  errorText: { 
-    color: '#F44336', 
-    fontSize: 12, 
-    marginTop: 4 
+  errorText: {
+    color: '#F44336',
+    fontSize: 12,
+    marginTop: 4,
   },
-  cropNameInputText: { 
-    fontSize: 16, 
-    color: '#2E2E2E' 
+  helperText: {
+    fontSize: 12,
+    color: '#9B9B9B',
+    marginTop: 4,
   },
-  cropNameInputPlaceholder: { 
-    color: '#9B9B9B' 
-  },
-  cropTypeSection: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  sectionLabel: { 
-    fontSize: 14, 
-    fontWeight: '500', 
-    color: '#2E2E2E', 
-    marginBottom: 12 
-  },
-  cropTypeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'space-between',
-  },
-  cropTypeButton: {
-    width: '47%',
-    aspectRatio: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#E8E8E8',
-  },
-  cropTypeButtonSelected: {
-    borderColor: '#4CAF50',
-    shadowColor: '#4CAF50',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  cropImageContainer: { 
-    width: '100%', 
-    height: '100%',
+  areaInputContainer: {
     position: 'relative',
   },
-  cropImage: { 
-    width: '100%', 
-    height: '100%',
-    backgroundColor: '#F8F8F8'
-  },
-  cropImageOverlay: {
+  areaUnit: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  cropTypeName: {
-    position: 'absolute',
-    bottom: 8,
-    left: 0,
-    right: 0,
-    textAlign: 'center',
-    color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  dropdownInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8F8F8',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-  },
-  dropdownInputText: { 
-    fontSize: 16, 
-    color: '#2E2E2E' 
-  },
-  dropdownInputPlaceholder: { 
-    color: '#9B9B9B' 
-  },
-  dropdownOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  dropdownContainer: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '80%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  dropdownHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
-  },
-  dropdownTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2E2E2E',
-  },
-  dropdownClose: {
-    padding: 4,
-  },
-  dropdownContent: {
-    maxHeight: 300,
-  },
-  dropdownOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
-  dropdownOptionSelected: {
-    backgroundColor: '#E8F5E8',
-  },
-  dropdownOptionText: {
+    right: 16,
+    top: 16,
     fontSize: 16,
-    color: '#2E2E2E',
-    flex: 1,
-    marginLeft: 12,
+    color: '#9B9B9B',
+    fontWeight: '600',
   },
-  dropdownOptionTextSelected: {
-    color: '#4CAF50',
-    fontWeight: '500',
-  },
-  cropSuggestionContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  cropSuggestionImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-  },
-  growthStageSection: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  growthStageHeader: {
+  growthHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
-  growthStageValue: {
+  growthValue: {
     fontSize: 14,
     fontWeight: '600',
-  },
-  progressBarContainer: {
-    marginBottom: 16,
-  },
-  progressBarBackground: {
-    height: 8,
-    backgroundColor: '#E8E8E8',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 4,
-    transition: 'width 0.3s ease',
-  },
-  sliderHint: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 12,
-    textAlign: 'center',
-  },
-  percentageButtonsContainer: {
-    marginTop: 8,
-  },
-  percentageLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#2E2E2E',
-    marginBottom: 8,
   },
   percentageButtons: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    marginTop: 12,
   },
   percentageButton: {
     paddingHorizontal: 12,
@@ -1029,70 +861,25 @@ const styles = StyleSheet.create({
   percentageButtonTextSelected: {
     color: 'white',
   },
-  healthStatusSection: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  healthStatusGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  healthStatusButton: {
+  // Empty State
+  emptyState: {
     flex: 1,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#E8E8E8',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 60,
   },
-  healthStatusButtonSelected: {
-    borderColor: '#4CAF50',
-    backgroundColor: '#E8F5E8',
-  },
-  healthIcon: {
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#7B7B7B',
+    marginTop: 16,
     marginBottom: 8,
   },
-  healthStatusText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#2E2E2E',
+  emptyText: {
+    fontSize: 14,
+    color: '#9B9B9B',
     textAlign: 'center',
-  },
-  hectareDetails: {
-    marginTop: 4,
-  },
-  hectareInfo: {
-    fontSize: 12,
-    color: '#4CAF50',
-    fontWeight: '500',
-  },
-  hectareSubInfo: {
-    fontSize: 10,
-    color: '#666',
-    marginTop: 2,
-  },
-  hectareWarning: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 4,
-  },
-  hectareWarningError: {
-    color: '#F44336',
-    fontWeight: '500',
-  },
-  noFarmsText: {
-    fontSize: 12,
-    color: '#FF6B6B',
-    marginTop: 4,
-    fontStyle: 'italic',
+    lineHeight: 20,
   },
 });
 

@@ -12,18 +12,23 @@ const CropStats = ({ stats }) => {
       color: '#4CAF50'
     },
     {
-      label: 'Healthy',
-      value: stats?.healthy || 0,
-      icon: 'check-circle',
-      color: '#8BC34A'
+      label: 'Early Stage',
+      value: stats?.earlyStage || 0,
+      icon: 'seed',
+      color: '#F59E0B'
     },
     {
-      label: 'Needs Care',
-      value: stats?.needsCare || 0,
-      icon: 'alert-circle',
-      color: '#FF9800'
+      label: 'Late Stage',
+      value: stats?.lateStage || 0,
+      icon: 'flower',
+      color: '#3B82F6'
     },
-
+    {
+      label: 'Total Area',
+      value: `${stats?.totalArea || 0} ha`,
+      icon: 'texture-box',
+      color: '#8B5CF6'
+    },
   ];
 
   return (
@@ -61,16 +66,16 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statValue: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#2E2E2E',
     marginBottom: 2,
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#7B7B7B',
     textAlign: 'center',
   },
 });
 
-export default CropStats; // Make sure this is default export
+export default CropStats;

@@ -12,8 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { HEALTH_STATUS, GROWTH_STAGES } from '../utils/constants';
-
+import { IRRIGATION_STATUS, GROWTH_STAGES } from '../utils/constants';
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 const CropSummaryModal = ({ visible, crop, onClose }) => {
@@ -70,8 +69,7 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
 
   if (!crop) return null;
 
-  const healthConfig = HEALTH_STATUS[crop.health] || HEALTH_STATUS.GOOD;
-
+const irrigationConfig = IRRIGATION_STATUS[crop.irrigationStatus?.toUpperCase() || 'ADEQUATE'] || IRRIGATION_STATUS.ADEQUATE;
   const getGrowthProgress = () => {
     const stages = Object.values(GROWTH_STAGES);
     const currentIndex = stages.indexOf(crop.growthStage);
@@ -159,9 +157,9 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
                     <Text style={styles.cropName}>{crop.name}</Text>
                    
                   </View>
-                  <View style={[styles.healthBadge, { backgroundColor: healthConfig.color }]}>
-                    <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
-                    <Text style={styles.healthText}>{healthConfig.label}</Text>
+                  <View style={[styles.healthBadge, { backgroundColor: irrigationConfig.color }]}>
+                    <Ionicons name={irrigationConfig.icon} size={16} color="#FFFFFF" />
+                    <Text style={styles.healthText}>{irrigationConfig.label}</Text>
                   </View>
                 </View>
 
@@ -194,7 +192,7 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
                       <View 
                         style={[
                           styles.progressFill,
-                          { width: `${getGrowthProgress()}%`, backgroundColor: healthConfig.color }
+                          { width: `${getGrowthProgress()}%`, backgroundColor: irrigationConfig.color }
                         ]} 
                       />
                     </View>

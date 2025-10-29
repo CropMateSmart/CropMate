@@ -1,7 +1,6 @@
 // screens/MyCrops/hooks/useCrops.js
 import { useState, useEffect } from 'react';
 import { useStorage } from './useStorage';
-import { HEALTH_STATUS } from '../utils/constants';
 
 export const useCrops = () => {
   const [crops, setCrops] = useState([]);
@@ -67,27 +66,27 @@ export const useCrops = () => {
   const getCropStats = () => {
     const total = crops.length;
     
-    // FIXED: Check both health and healthStatus for backward compatibility
-    const healthy = crops.filter(crop => {
-      const health = crop.healthStatus || crop.health;
-      return health === 'excellent' || 
-             health === 'good' ||
-             health === HEALTH_STATUS.EXCELLENT.label || 
-             health === HEALTH_STATUS.GOOD.label;
-    }).length;
+    // Calculate total area
+    const totalArea = crops.reduce((sum, crop) => {
+      return sum + (parseFloat(crop.area) || 0);
+    }, 0);
     
-    const needsCare = crops.filter(crop => {
-      const health = crop.healthStatus || crop.health;
-      return health === 'needs-attention' ||
-             health === HEALTH_STATUS.FAIR.label || 
-             health === HEALTH_STATUS.POOR.label;
-    }).length;
+    // Count crops by growth stage
+    const earlyStage = crops.filter(crop => crop.growthStage < 50).length;
+    const lateStage = crops.filter(crop => crop.growthStage >= 50 && crop.growthStage < 90).length;
 
+    // Count crops ready to harvest (growth stage >= 90%)
     const readyToHarvest = crops.filter(crop => 
-      crop.growthStage === 'Harvesting' || crop.growthStage >= 90
+      crop.growthStage >= 90
     ).length;
 
-    return { total, healthy, needsCare, readyToHarvest };
+    return { 
+      total, 
+      earlyStage,
+      lateStage,
+      totalArea: totalArea.toFixed(2),
+      readyToHarvest 
+    };
   };
 
   return {
