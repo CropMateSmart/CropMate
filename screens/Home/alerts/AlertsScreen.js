@@ -19,69 +19,17 @@ import { useNotifications } from '../../../context/NotificationsContext';
 const AlertsScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { addNotification, unreadCount } = useNotifications();
+  
+  // UPDATED: Use the correct functions from context
+  const { alerts, unreadAlertCount, resolveAlert, markAlertAsRead, addNotification } = useNotifications();
+  
   const [refreshing, setRefreshing] = useState(false);
   const [criticalAlerts, setCriticalAlerts] = useState([]);
   const [fadeAnim] = useState(new Animated.Value(0));
 
-  // Simulate critical farm monitoring
+  // Use real alerts from context
   const checkCriticalConditions = () => {
-    const alerts = [];
-    
-    // Random critical events (in real app, this would come from sensors/backend)
-    const randomEvents = [
-      {
-        type: 'device_failure',
-        title: '🚨 Device Offline',
-        message: 'Soil moisture sensor in Field A has been offline for 2 hours',
-        severity: 'critical',
-        time: '10 minutes ago',
-        action: 'Check Device'
-      },
-      {
-        type: 'extreme_weather',
-        title: '🌪️ Extreme Weather Alert',
-        message: 'Severe storm warning in your area. Secure equipment immediately.',
-        severity: 'critical', 
-        time: '25 minutes ago',
-        action: 'View Details'
-      },
-      {
-        type: 'irrigation_failure',
-        title: '💧 Irrigation System Down',
-        message: 'Main irrigation pump has stopped working. Crops at risk.',
-        severity: 'high',
-        time: '1 hour ago',
-        action: 'Fix Now'
-      },
-      {
-        type: 'pest_alert',
-        title: '🐛 Pest Infestation Detected',
-        message: 'Unusual insect activity detected in Field B. Immediate action required.',
-        severity: 'high',
-        time: '2 hours ago',
-        action: 'Treat Area'
-      },
-      {
-        type: 'water_shortage',
-        title: '🚱 Water Reservoir Low',
-        message: 'Main water reservoir at 15% capacity. Refill needed.',
-        severity: 'medium',
-        time: '3 hours ago',
-        action: 'Schedule Refill'
-      }
-    ];
-
-    // Show 1-3 random critical alerts
-    const alertCount = Math.floor(Math.random() * 3) + 1;
-    for (let i = 0; i < alertCount; i++) {
-      const randomAlert = randomEvents[Math.floor(Math.random() * randomEvents.length)];
-      if (!alerts.find(alert => alert.type === randomAlert.type)) {
-        alerts.push(randomAlert);
-      }
-    }
-
-    return alerts;
+    return alerts.filter(alert => !alert.resolved); // Only show unresolved alerts
   };
 
   const onRefresh = React.useCallback(() => {
@@ -93,13 +41,6 @@ const AlertsScreen = () => {
       setCriticalAlerts(newAlerts);
       setRefreshing(false);
 
-      // Create notifications for new critical alerts
-      newAlerts.forEach(alert => {
-        if (alert.severity === 'critical') {
-          addNotification(alert.title, alert.message, 'alert', true);
-        }
-      });
-
       // Animate when new alerts come in
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -108,7 +49,7 @@ const AlertsScreen = () => {
       }).start();
 
     }, 1500);
-  }, [addNotification, fadeAnim]);
+  }, [fadeAnim]);
 
   const getSeverityColor = (severity) => {
     const colors = {
@@ -130,13 +71,41 @@ const AlertsScreen = () => {
     return icons[severity] || 'information-outline';
   };
 
+  const formatTime = (timestamp) => {
+    if (!timestamp) return 'Recently';
+    
+    const now = new Date();
+    const alertTime = new Date(timestamp);
+    const diffInMinutes = Math.floor((now - alertTime) / (1000 * 60));
+    
+    if (diffInMinutes < 1) return 'Just now';
+    if (diffInMinutes < 60) return `${diffInMinutes} min ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`;
+    return `${Math.floor(diffInMinutes / 1440)} days ago`;
+  };
+
+  const getActionText = (severity, source) => {
+    if (severity === 'critical') return 'Fix Now';
+    if (severity === 'high') return 'Address Now';
+    if (severity === 'medium') return 'Review';
+    return 'Check';
+  };
+
   const handleAlertAction = (alert) => {
-    // In a real app, this would take specific actions
+    // Mark alert as resolved when action is taken
+    resolveAlert(alert.id);
+    
+    // Optional: Add a notification about the action
     addNotification('Action Taken', `You addressed: ${alert.title}`, 'info', true);
   };
 
+  const handleMarkAsRead = (alert) => {
+    // Just mark as read without resolving
+    markAlertAsRead(alert.id);
+  };
+
   useEffect(() => {
-    // Load initial alerts when screen opens
+    // Load real alerts from context
     const initialAlerts = checkCriticalConditions();
     setCriticalAlerts(initialAlerts);
     
@@ -145,7 +114,7 @@ const AlertsScreen = () => {
       duration: 500,
       useNativeDriver: true,
     }).start();
-  }, [fadeAnim]);
+  }, [alerts, fadeAnim]);
 
   return (
     <View style={styles.container}>
@@ -223,7 +192,7 @@ const AlertsScreen = () => {
           <Animated.View style={{ opacity: fadeAnim }}>
             <Text style={styles.alertsSectionTitle}>Active Alerts</Text>
             {criticalAlerts.map((alert, index) => (
-              <View key={index} style={styles.alertCard}>
+              <View key={alert.id || index} style={styles.alertCard}>
                 <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(alert.severity) }]} />
                 
                 <View style={styles.alertContent}>
@@ -236,17 +205,28 @@ const AlertsScreen = () => {
                     <Text style={[styles.alertTitle, { color: getSeverityColor(alert.severity) }]}>
                       {alert.title}
                     </Text>
-                    <Text style={styles.alertTime}>{alert.time}</Text>
+                    <Text style={styles.alertTime}>{formatTime(alert.timestamp)}</Text>
                   </View>
                   
                   <Text style={styles.alertMessage}>{alert.message}</Text>
                   
-                  <TouchableOpacity 
-                    style={[styles.actionButton, { backgroundColor: getSeverityColor(alert.severity) }]}
-                    onPress={() => handleAlertAction(alert)}
-                  >
-                    <Text style={styles.actionButtonText}>{alert.action}</Text>
-                  </TouchableOpacity>
+                  <View style={styles.actionButtons}>
+                    <TouchableOpacity 
+                      style={[styles.actionButton, { backgroundColor: getSeverityColor(alert.severity) }]}
+                      onPress={() => handleAlertAction(alert)}
+                    >
+                      <Text style={styles.actionButtonText}>{getActionText(alert.severity, alert.source)}</Text>
+                    </TouchableOpacity>
+                    
+                    {!alert.read && (
+                      <TouchableOpacity 
+                        style={styles.markReadButton}
+                        onPress={() => handleMarkAsRead(alert)}
+                      >
+                        <Text style={styles.markReadText}>Mark Read</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               </View>
             ))}
@@ -257,7 +237,10 @@ const AlertsScreen = () => {
         <View style={styles.quickActionsCard}>
           <Text style={styles.quickActionsTitle}>Quick Actions</Text>
           <View style={styles.quickActionsGrid}>
-            <TouchableOpacity style={styles.quickAction}>
+            <TouchableOpacity 
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('DeviceManagement')}
+            >
               <MaterialCommunityIcons name="cog" size={24} color="#666" />
               <Text style={styles.quickActionText}>System Settings</Text>
             </TouchableOpacity>
@@ -446,6 +429,11 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 12,
   },
+  actionButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   actionButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -456,6 +444,18 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 14,
     fontWeight: '600',
+  },
+  markReadButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#999',
+  },
+  markReadText: {
+    color: '#666',
+    fontSize: 12,
+    fontWeight: '500',
   },
   quickActionsCard: {
     backgroundColor: 'white',
