@@ -2,7 +2,7 @@
 
 const API_CONFIG = {
   BASE_URL: 'http://192.168.68.115:5000', 
-  TIMEOUT: 30000,
+  TIMEOUT: 90000,
 };
 
 // API Endpoints

@@ -105,12 +105,18 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
 
     const loadCropsForFarm = async (farmId) => {
     try {
-        const cropsKey = '@crops_data';
+        const cropsKey = '@mycrops_data';
         const storedCrops = await AsyncStorage.getItem(cropsKey);
         
         if (storedCrops) {
         const allCrops = JSON.parse(storedCrops);
+        console.log('All crops loaded:', allCrops.length);
+        
+        // Filter crops by farmId
         const farmCrops = allCrops.filter(crop => crop.farmId === farmId);
+        console.log(`Crops for farm ${farmId}:`, farmCrops.length);
+        console.log('Sample crop:', farmCrops[0]);
+        
         setCrops(farmCrops);
         }
     } catch (error) {
@@ -206,13 +212,13 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
         crop_type: selectedFarm.cropType,
       };
 
-      const cropData = {
-        crop_id: selectedCrop.id,
-        crop_name: selectedCrop.name,
-        crop_type: selectedCrop.type,
-        growth_stage: selectedCrop.growthStage,
-        health_status: selectedCrop.healthStatus,
-      };
+        const cropData = {
+            crop_id: selectedCrop.id,
+            crop_name: selectedCrop.cropName,     
+            crop_type: selectedCrop.cropType,     
+            growth_stage: selectedCrop.growthStage,
+            area: selectedCrop.area,              
+        };
 
       const response = await ApiService.optimizeIrrigation(iotData, farmData, cropData);
 

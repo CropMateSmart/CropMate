@@ -108,24 +108,27 @@ const YieldPredictionScreen = ({ navigation, route }) => {
     }
   };
 
-  const loadCropsForFarm = async (farmId) => {
+    const loadCropsForFarm = async (farmId) => {
     try {
-      const cropsKey = '@crops_data';
-      const storedCrops = await AsyncStorage.getItem(cropsKey);
-      
-      if (storedCrops) {
+        const cropsKey = '@mycrops_data';  // ✅ FIXED - use correct key
+        const storedCrops = await AsyncStorage.getItem(cropsKey);
+        
+        if (storedCrops) {
         const allCrops = JSON.parse(storedCrops);
-        // Filter crops by farmId matching
+        console.log('All crops loaded:', allCrops.length);
+        
+        // Filter crops by farmId
         const farmCrops = allCrops.filter(crop => crop.farmId === farmId);
+        console.log(`Crops for farm ${farmId}:`, farmCrops.length);
+        console.log('Sample crop:', farmCrops[0]);
+        
         setCrops(farmCrops);
-        console.log('Loaded crops for farm:', farmCrops.length);
-      }
+        }
     } catch (error) {
-      console.error('Error loading crops:', error);
-      setCrops([]);
+        console.error('Error loading crops:', error);
+        setCrops([]);
     }
-  };
-
+    };
   const handleBack = () => {
     navigation.goBack();
   };
@@ -200,14 +203,14 @@ const YieldPredictionScreen = ({ navigation, route }) => {
       };
 
       // Prepare crop data with planting date
-      const cropData = {
-        crop_id: selectedCrop.id,
-        crop_name: selectedCrop.cropName,
-        crop_type: selectedCrop.cropType,
-        growth_stage: selectedCrop.growthStage,
-        area: selectedCrop.area,
-        planting_date: plantingDate.toISOString(),
-      };
+        const cropData = {
+            crop_id: selectedCrop.id,
+            crop_name: selectedCrop.cropName,     
+            crop_type: selectedCrop.cropType,     
+            growth_stage: selectedCrop.growthStage,
+            area: selectedCrop.area,              
+        };
+
 
       const response = await ApiService.predictYield(iotData, farmData, cropData);
 

@@ -133,7 +133,7 @@ export const DeviceProvider = ({ children }) => {
     try {
       // Use ThingSpeak API as fallback
       const response = await fetch(
-        `https://api.thingspeak.com/channels/3120646/fields/1.json?api_key=LQ5BDDZGONQ92JTQ&results=2`
+        `https://api.thingspeak.com/channels/3120646/fields/2.json?api_key=LQ5BDDZGONQ92JTQ&results=2`
       );
       
       if (response.ok) {

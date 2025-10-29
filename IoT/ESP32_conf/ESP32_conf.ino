@@ -43,8 +43,8 @@ DHT dht(DHTPIN, DHTTYPE);
 // Read raw ADC value when probe is DRY -> set SOIL_DRY
 // Read raw ADC value when probe is FULLY WET -> set SOIL_WET
 // Then mapping below will produce 0% .. 100% correctly.
-int SOIL_DRY = 3500;  // example - replace with your measured dry value
-int SOIL_WET = 1200;  // example - replace with your measured wet value
+int SOIL_DRY = 0;  // example - replace with your measured dry value
+int SOIL_WET = 2400;  // example - replace with your measured wet value
 
 // I2C LCD
 LiquidCrystal_I2C *lcdPtr = nullptr; // will be created after scanning
@@ -140,8 +140,8 @@ int soilPercentFromADC(int raw) {
   // If raw >= SOIL_DRY -> 0% (dry)
   // If raw <= SOIL_WET -> 100% (wet)
   // Otherwise map linearly
-  int dry = SOIL_DRY;
-  int wet = SOIL_WET;
+  int wet = SOIL_DRY;
+  int dry = SOIL_WET;
   if (dry == wet) return 0; // avoid division by zero; instruct to calibrate
   // Ensure dry > wet in typical probes; if not, swap
   if (dry < wet) {
