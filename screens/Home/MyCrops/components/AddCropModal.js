@@ -8,95 +8,85 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Alert,
-  Platform
+  Image
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { CROP_TYPES, GROWTH_STAGES, HEALTH_STATUS, SOIL_TYPES } from '../utils/constants';
 
-// Farm location data with areas
-const FARM_LOCATIONS = {
-  'Sunshine Valley Farm': {
-    name: 'Sunshine Valley Farm',
-    areas: ['North Field (5 acres)', 'South Field (3 acres)', 'Greenhouse Complex', 'Orchard Section', 'Vegetable Beds']
+// Updated constants with reliable image URLs
+const CROP_TYPES = [
+  { 
+    name: 'Wheat', 
+    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=300&h=300&fit=crop', 
+    color: '#F59E0B' 
   },
-  'Riverbend Acres': {
-    name: 'Riverbend Acres', 
-    areas: ['Field A - Corn (8 acres)', 'Field B - Wheat (6 acres)', 'Experimental Plot', 'Herb Garden', 'High Tunnel']
+  { 
+    name: 'Pineapple', 
+    image: 'https://images.unsplash.com/photo-1572859730777-36d18a0e1d32?w=300&h=300&fit=crop', 
+    color: '#84CC16' 
   },
-  'Greenhaven Organic': {
-    name: 'Greenhaven Organic',
-    areas: ['Main Field (10 acres)', 'Greenhouse 1', 'Greenhouse 2', 'Raised Beds', 'Compost Area']
+  { 
+    name: 'Tomato', 
+    image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=300&h=300&fit=crop', 
+    color: '#EF4444' 
+  },
+  { 
+    name: 'Potato', 
+    image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=300&h=300&fit=crop', 
+    color: '#8B5CF6' 
+  },
+  { 
+    name: 'Carrot', 
+    image: 'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=300&h=300&fit=crop', 
+    color: '#F97316' 
   }
-};
+];
+
+const FARM_LOCATIONS = [
+  'North Field',
+  'South Field', 
+  'East Field',
+  'West Field',
+  'Greenhouse A',
+  'Greenhouse B',
+  'Orchard Section',
+  'Experimental Plot'
+];
+
+const HEALTH_STATUS_OPTIONS = [
+  {
+    value: 'excellent',
+    label: 'Excellent',
+    color: '#10B981',
+    icon: 'heart'
+  },
+  {
+    value: 'good',
+    label: 'Good', 
+    color: '#3B82F6',
+    icon: 'heart'
+  },
+  {
+    value: 'needs-attention',
+    label: 'Needs Attention',
+    color: '#f50b0bff',
+    icon: 'heart-broken'
+  }
+];
 
 const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
   const isEditing = !!editCrop;
   
-  // Date picker states
-  const [showPlantedDatePicker, setShowPlantedDatePicker] = useState(false);
-  const [showHarvestDatePicker, setShowHarvestDatePicker] = useState(false);
-  
-  // Dropdown states
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [showAreaDropdown, setShowAreaDropdown] = useState(false);
-  
   const [formData, setFormData] = useState({
     name: editCrop?.name || '',
-    type: editCrop?.type || CROP_TYPES.VEGETABLE,
-    plantedDate: editCrop?.plantedDate || new Date().toISOString().split('T')[0],
-    expectedHarvestDate: editCrop?.expectedHarvestDate || '',
-    growthStage: editCrop?.growthStage || GROWTH_STAGES.SEEDLING,
-    health: editCrop?.health || HEALTH_STATUS.GOOD.label,
-    location: editCrop?.location || '',
-    area: editCrop?.area || '',
-    soilType: editCrop?.soilType || SOIL_TYPES.LOAMY,
-    notes: editCrop?.notes || '',
-    image: editCrop?.image || '🌱'
+    type: editCrop?.type || '',
+    growthStage: editCrop?.growthStage || 50,
+    healthStatus: editCrop?.healthStatus || 'good',
+    farmLocation: editCrop?.farmLocation || '',
+    image: editCrop?.image || CROP_TYPES[0]?.image
   });
 
   const [errors, setErrors] = useState({});
-
-  const validateForm = () => {
-    const newErrors = {};
-    
-    if (!formData.name.trim()) newErrors.name = 'Crop name is required';
-    if (!formData.location.trim()) newErrors.location = 'Location is required';
-    if (!formData.area.trim()) newErrors.area = 'Area is required';
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSave = () => {
-    if (!validateForm()) return;
-    
-    onSave(formData);
-    handleClose();
-  };
-
-  const handleClose = () => {
-    setFormData({
-      name: '',
-      type: CROP_TYPES.VEGETABLE,
-      plantedDate: new Date().toISOString().split('T')[0],
-      expectedHarvestDate: '',
-      growthStage: GROWTH_STAGES.SEEDLING,
-      health: HEALTH_STATUS.GOOD.label,
-      location: '',
-      area: '',
-      soilType: SOIL_TYPES.LOAMY,
-      notes: '',
-      image: '🌱'
-    });
-    setErrors({});
-    setShowPlantedDatePicker(false);
-    setShowHarvestDatePicker(false);
-    setShowLocationDropdown(false);
-    setShowAreaDropdown(false);
-    onClose();
-  };
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
 
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -105,126 +95,233 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     }
   };
 
-  // Location and Area handlers
-  const handleLocationSelect = (location) => {
-    updateField('location', location);
-    updateField('area', ''); // Reset area when location changes
-    setShowLocationDropdown(false);
+  const getProgressBarColor = (percentage) => {
+    if (percentage < 20) return '#EF4444'; // Red
+    if (percentage < 50) return '#F59E0B'; // Orange
+    return '#10B981'; // Green
   };
 
-  const handleAreaSelect = (area) => {
-    updateField('area', area);
-    setShowAreaDropdown(false);
+  const handlePercentageSelect = (percentage) => {
+    updateField('growthStage', percentage);
   };
 
-  // Date handling functions
-  const handlePlantedDateChange = (event, selectedDate) => {
-    setShowPlantedDatePicker(false);
-    if (selectedDate) {
-      const formattedDate = selectedDate.toISOString().split('T')[0];
-      updateField('plantedDate', formattedDate);
+  const validateForm = () => {
+    const newErrors = {};
+    
+    if (!isEditing) {
+      // Only validate required fields when adding new crop
+      if (!formData.name.trim()) newErrors.name = 'Crop name is required';
+      if (!formData.type.trim()) newErrors.type = 'Crop type is required';
+      if (!formData.farmLocation.trim()) newErrors.farmLocation = 'Farm location is required';
     }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
-  const handleHarvestDateChange = (event, selectedDate) => {
-    setShowHarvestDatePicker(false);
-    if (selectedDate) {
-      const formattedDate = selectedDate.toISOString().split('T')[0];
-      updateField('expectedHarvestDate', formattedDate);
-    }
+  const handleSave = () => {
+    if (!validateForm()) return;
+    
+    const cropData = {
+      ...formData,
+      image: formData.image || CROP_TYPES.find(crop => crop.name === formData.type)?.image
+    };
+    
+    onSave(cropData);
+    handleClose();
   };
 
-  const formatDisplayDate = (dateString) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
+  const handleClose = () => {
+    setFormData({
+      name: '',
+      type: '',
+      growthStage: 50,
+      healthStatus: 'good',
+      farmLocation: '',
+      image: CROP_TYPES[0]?.image
     });
+    setErrors({});
+    setShowLocationDropdown(false);
+    onClose();
   };
 
-  const CropEmojiPicker = () => {
-    const emojis = ['🌱', '🌽', '🍅', '🥕', '🍓', '🥦'];
+  const handleCropTypeSelect = (cropType) => {
+    if (!isEditing) {
+      updateField('type', cropType.name);
+      updateField('image', cropType.image);
+    }
+  };
+
+  const handleLocationSelect = (location) => {
+    if (!isEditing) {
+      updateField('farmLocation', location);
+      setShowLocationDropdown(false);
+    }
+  };
+
+  const CropTypeGrid = () => {
+    if (isEditing) return null; // Hide in edit mode
     
     return (
-      <View style={styles.emojiSection}>
-        <Text style={styles.sectionLabel}>Select Emoji</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={styles.emojiContainer}>
-            {emojis.map(emoji => (
-              <TouchableOpacity
-                key={emoji}
-                style={[
-                  styles.emojiButton,
-                  formData.image === emoji && styles.emojiButtonSelected
-                ]}
-                onPress={() => updateField('image', emoji)}
-              >
-                <Text style={styles.emojiText}>{emoji}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </ScrollView>
+      <View style={styles.cropTypeSection}>
+        <Text style={styles.sectionLabel}>Select Crop Type</Text>
+        <View style={styles.cropTypeGrid}>
+          {CROP_TYPES.map((cropType) => (
+            <TouchableOpacity
+              key={cropType.name}
+              style={[
+                styles.cropTypeButton,
+                formData.type === cropType.name && styles.cropTypeButtonSelected
+              ]}
+              onPress={() => handleCropTypeSelect(cropType)}
+            >
+              <View style={styles.cropImageContainer}>
+                <Image 
+                  source={{ uri: cropType.image }} 
+                  style={styles.cropImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.cropImageOverlay} />
+                <Text style={styles.cropTypeName}>{cropType.name}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {errors.type && <Text style={styles.errorText}>{errors.type}</Text>}
       </View>
     );
   };
 
-  const PickerSection = ({ label, value, options, onValueChange }) => (
-    <View style={styles.pickerSection}>
-      <Text style={styles.sectionLabel}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.pickerContainer}>
-          {options.map(option => (
-            <TouchableOpacity
-              key={option}
-              style={[
-                styles.pickerOption,
-                value === option && styles.pickerOptionSelected
-              ]}
-              onPress={() => onValueChange(option)}
-            >
-              <Text style={[
-                styles.pickerOptionText,
-                value === option && styles.pickerOptionTextSelected
-              ]}>
-                {option}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
+  const HealthStatusGrid = () => (
+    <View style={styles.healthStatusSection}>
+      <Text style={styles.sectionLabel}>Health Status</Text>
+      <View style={styles.healthStatusGrid}>
+        {HEALTH_STATUS_OPTIONS.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            style={[
+              styles.healthStatusButton,
+              formData.healthStatus === option.value && styles.healthStatusButtonSelected
+            ]}
+            onPress={() => updateField('healthStatus', option.value)}
+          >
+            <MaterialCommunityIcons 
+              name={option.icon} 
+              size={20} 
+              color={option.color} 
+              style={styles.healthIcon}
+            />
+            <Text style={styles.healthStatusText}>{option.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
     </View>
   );
 
-  const DropdownField = ({ 
-    label, 
-    value, 
-    onPress, 
-    placeholder = "Select option",
-    showDropdown,
-    onCloseDropdown
-  }) => (
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity 
-        style={styles.dropdownInput}
-        onPress={onPress}
-      >
-        <Text style={[
-          styles.dropdownInputText,
-          !value && styles.dropdownInputPlaceholder
-        ]}>
-          {value || placeholder}
+  const GrowthStageSelector = () => {
+    const progressColor = getProgressBarColor(formData.growthStage);
+
+    return (
+      <View style={styles.growthStageSection}>
+        <View style={styles.growthStageHeader}>
+          <Text style={styles.sectionLabel}>Growth Stage</Text>
+          <Text style={[styles.growthStageValue, { color: progressColor }]}>
+            {formData.growthStage}%
+          </Text>
+        </View>
+
+        {/* Progress Bar */}
+        <View style={styles.progressBarContainer}>
+          <View style={styles.progressBarBackground}>
+            <View 
+              style={[
+                styles.progressBarFill,
+                { 
+                  width: `${formData.growthStage}%`,
+                  backgroundColor: progressColor
+                }
+              ]} 
+            />
+          </View>
+        </View>
+
+        {/* Percentage Buttons */}
+        <View style={styles.percentageButtonsContainer}>
+          <Text style={styles.percentageLabel}>Quick Select:</Text>
+          <View style={styles.percentageButtons}>
+            {[0, 25, 50, 75, 100].map((percentage) => (
+              <TouchableOpacity
+                key={percentage}
+                style={[
+                  styles.percentageButton,
+                  formData.growthStage === percentage && styles.percentageButtonSelected
+                ]}
+                onPress={() => handlePercentageSelect(percentage)}
+              >
+                <Text style={[
+                  styles.percentageButtonText,
+                  formData.growthStage === percentage && styles.percentageButtonTextSelected
+                ]}>
+                  {percentage}%
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <Text style={styles.sliderHint}>
+          Tap percentage buttons to set growth stage
         </Text>
-        <Ionicons 
-          name={showDropdown ? "chevron-up" : "chevron-down"} 
-          size={20} 
-          color="#4CAF50" 
-        />
-      </TouchableOpacity>
-    </View>
-  );
+      </View>
+    );
+  };
+
+  const DropdownField = () => {
+    if (isEditing) return null; // Hide in edit mode
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Farm Location</Text>
+          <TouchableOpacity 
+            style={[styles.dropdownInput, errors.farmLocation && styles.inputError]}
+            onPress={() => setShowLocationDropdown(true)}
+          >
+            <Text style={[
+              styles.dropdownInputText,
+              !formData.farmLocation && styles.dropdownInputPlaceholder
+            ]}>
+              {formData.farmLocation || "Select farm location"}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
+          </TouchableOpacity>
+          {errors.farmLocation && <Text style={styles.errorText}>{errors.farmLocation}</Text>}
+        </View>
+      </View>
+    );
+  };
+
+  const CropNameField = () => {
+    if (isEditing) return null; // Hide in edit mode
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Crop Name</Text>
+          <TextInput
+            style={[styles.input, errors.name && styles.inputError]}
+            value={formData.name}
+            onChangeText={(text) => updateField('name', text)}
+            placeholder="e.g., Wheat Field A"
+            onSubmitEditing={() => {}}
+            blurOnSubmit={false}
+            returnKeyType="next"
+          />
+          {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
+        </View>
+      </View>
+    );
+  };
 
   const DropdownModal = ({ 
     visible, 
@@ -237,12 +334,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     if (!visible) return null;
 
     return (
-      <Modal
-        visible={visible}
-        transparent
-        animationType="slide"
-        onRequestClose={onClose}
-      >
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <View style={styles.dropdownOverlay}>
           <View style={styles.dropdownContainer}>
             <View style={styles.dropdownHeader}>
@@ -251,7 +343,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
                 <Ionicons name="close" size={24} color="#2E2E2E" />
               </TouchableOpacity>
             </View>
-            
             <ScrollView style={styles.dropdownContent}>
               {options.map((option, index) => (
                 <TouchableOpacity
@@ -280,228 +371,63 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     );
   };
 
-  const DatePickerField = ({ 
-    label, 
-    value, 
-    onPress, 
-    placeholder = "Select date" 
-  }) => (
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity 
-        style={styles.dateInput}
-        onPress={onPress}
-      >
-        <Text style={[
-          styles.dateInputText,
-          !value && styles.dateInputPlaceholder
-        ]}>
-          {value ? formatDisplayDate(value) : placeholder}
-        </Text>
-        <Ionicons name="calendar" size={20} color="#4CAF50" />
-      </TouchableOpacity>
-    </View>
-  );
-
-  // Custom Date Picker Modal for better styling
-  const DatePickerModal = ({ visible, value, onChange, onClose, title }) => {
-    if (!visible) return null;
-
-    return (
-      <Modal
-        visible={visible}
-        transparent
-        animationType="slide"
-        onRequestClose={onClose}
-      >
-        <View style={styles.datePickerOverlay}>
-          <View style={styles.datePickerContainer}>
-            <View style={styles.datePickerHeader}>
-              <Text style={styles.datePickerTitle}>{title}</Text>
-              <TouchableOpacity onPress={onClose} style={styles.datePickerClose}>
-                <Ionicons name="close" size={24} color="#2E2E2E" />
-              </TouchableOpacity>
-            </View>
-            
-            <View style={styles.datePickerContent}>
-              <DateTimePicker
-                value={value ? new Date(value) : new Date()}
-                mode="date"
-                display="spinner"
-                onChange={onChange}
-                style={styles.datePicker}
-                textColor="#2E2E2E"
-                themeVariant="light"
-              />
-            </View>
-            
-            <View style={styles.datePickerActions}>
-              <TouchableOpacity 
-                style={styles.datePickerButton}
-                onPress={onClose}
-              >
-                <Text style={styles.datePickerButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.datePickerButton, styles.datePickerButtonPrimary]}
-                onPress={onClose}
-              >
-                <Text style={[styles.datePickerButtonText, styles.datePickerButtonPrimaryText]}>
-                  Select Date
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    );
-  };
-
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={handleClose}
-    >
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={styles.modalContainer}>
-        {/* Header */}
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
             <Ionicons name="close" size={24} color="#2E2E2E" />
           </TouchableOpacity>
           <Text style={styles.modalTitle}>
-            {isEditing ? 'Edit Crop' : 'Add New Crop'}
+            {isEditing ? 'Update Crop Status' : 'Add New Crop to Farm'}
           </Text>
-          <TouchableOpacity onPress={handleSave} style={styles.saveButton}>
-            <Text style={styles.saveButtonText}>Save</Text>
+          <TouchableOpacity
+            onPress={handleSave}
+            style={[
+              styles.saveButton,
+              (!isEditing && (!formData.name || !formData.type || !formData.farmLocation)) && styles.saveButtonDisabled
+            ]}
+            disabled={!isEditing && (!formData.name || !formData.type || !formData.farmLocation)}
+          >
+            <Text style={styles.saveButtonText}>
+              {isEditing ? 'Update' : 'Add Crop'}
+            </Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Basic Information */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Basic Information</Text>
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Crop Name *</Text>
-              <TextInput
-                style={[styles.input, errors.name && styles.inputError]}
-                value={formData.name}
-                onChangeText={(text) => updateField('name', text)}
-                placeholder="e.g., Tomatoes, Corn, Lettuce"
-              />
-              {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
-            </View>
-          </View>
+        <ScrollView 
+          style={styles.scrollContent} 
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Only show these fields when adding new crop */}
+          {!isEditing && (
+            <>
+              <CropNameField />
+              <CropTypeGrid />
+              <DropdownField />
+            </>
+          )}
 
-          {/* Emoji Picker */}
-          <CropEmojiPicker />
-
-          {/* Type & Growth */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Type & Growth</Text>
-            
-            <PickerSection
-              label="Crop Type"
-              value={formData.type}
-              options={Object.values(CROP_TYPES)}
-              onValueChange={(value) => updateField('type', value)}
-            />
-
-            <PickerSection
-              label="Growth Stage"
-              value={formData.growthStage}
-              options={Object.values(GROWTH_STAGES)}
-              onValueChange={(value) => updateField('growthStage', value)}
-            />
-
-            <PickerSection
-              label="Health Status"
-              value={formData.health}
-              options={Object.values(HEALTH_STATUS).map(status => status.label)}
-              onValueChange={(value) => updateField('health', value)}
-            />
-          </View>
-
-          {/* Location & Soil */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Location & Soil</Text>
-            
-            {/* Location Dropdown */}
-            <DropdownField
-              label="Farm Location *"
-              value={formData.location}
-              onPress={() => setShowLocationDropdown(true)}
-              placeholder="Select farm location"
-              showDropdown={showLocationDropdown}
-              onCloseDropdown={() => setShowLocationDropdown(false)}
-            />
-            {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
-
-            {/* Area Dropdown */}
-            <DropdownField
-              label="Field/Area *"
-              value={formData.area}
-              onPress={() => {
-                if (!formData.location) {
-                  Alert.alert('Select Location', 'Please select a farm location first');
-                  return;
-                }
-                setShowAreaDropdown(true);
-              }}
-              placeholder={formData.location ? "Select area" : "Select location first"}
-              showDropdown={showAreaDropdown}
-              onCloseDropdown={() => setShowAreaDropdown(false)}
-            />
-            {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
-
-            <PickerSection
-              label="Soil Type"
-              value={formData.soilType}
-              options={Object.values(SOIL_TYPES)}
-              onValueChange={(value) => updateField('soilType', value)}
-            />
-          </View>
-
-          {/* Notes */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Additional Notes</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={formData.notes}
-              onChangeText={(text) => updateField('notes', text)}
-              placeholder="Any additional notes about this crop..."
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-            />
-          </View>
+          {/* Always show these fields (for both add and edit) */}
+          <GrowthStageSelector />
+          <HealthStatusGrid />
 
           {/* Bottom Spacing */}
           <View style={{ height: 100 }} />
         </ScrollView>
 
-        {/* Location Dropdown Modal */}
-        <DropdownModal
-          visible={showLocationDropdown}
-          title="Select Farm Location"
-          options={Object.keys(FARM_LOCATIONS)}
-          selectedValue={formData.location}
-          onSelect={handleLocationSelect}
-          onClose={() => setShowLocationDropdown(false)}
-        />
-
-        {/* Area Dropdown Modal */}
-        <DropdownModal
-          visible={showAreaDropdown}
-          title={`Select Area in ${formData.location}`}
-          options={formData.location ? FARM_LOCATIONS[formData.location]?.areas || [] : []}
-          selectedValue={formData.area}
-          onSelect={handleAreaSelect}
-          onClose={() => setShowAreaDropdown(false)}
-        />
-
+        {/* Location Dropdown Modal - Only show when not editing */}
+        {!isEditing && (
+          <DropdownModal
+            visible={showLocationDropdown}
+            title="Select Farm Location"
+            options={FARM_LOCATIONS}
+            selectedValue={formData.farmLocation}
+            onSelect={handleLocationSelect}
+            onClose={() => setShowLocationDropdown(false)}
+          />
+        )}
       </View>
     </Modal>
   );
@@ -522,13 +448,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8E8E8',
     backgroundColor: 'white',
   },
-  closeButton: {
-    padding: 4,
+  closeButton: { 
+    padding: 4 
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2E2E2E',
+  modalTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#2E2E2E' 
   },
   saveButton: {
     paddingHorizontal: 16,
@@ -536,14 +462,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#4CAF50',
     borderRadius: 12,
   },
-  saveButtonText: {
-    color: 'white',
-    fontWeight: '600',
-    fontSize: 16,
+  saveButtonDisabled: { 
+    backgroundColor: '#C8E6C9' 
   },
-  scrollContent: {
-    flex: 1,
-    paddingHorizontal: 20,
+  saveButtonText: { 
+    color: 'white', 
+    fontWeight: '600', 
+    fontSize: 16 
+  },
+  scrollContent: { 
+    flex: 1, 
+    paddingHorizontal: 20 
   },
   section: {
     backgroundColor: 'white',
@@ -556,14 +485,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2E2E2E',
-    marginBottom: 16,
-  },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 0,
   },
   label: {
     fontSize: 14,
@@ -580,18 +503,81 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E8E8',
   },
-  inputError: {
-    borderColor: '#F44336',
+  inputError: { 
+    borderColor: '#F44336' 
   },
-  errorText: {
-    color: '#F44336',
+  errorText: { 
+    color: '#F44336', 
+    fontSize: 12, 
+    marginTop: 4 
+  },
+  cropTypeSection: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  sectionLabel: { 
+    fontSize: 14, 
+    fontWeight: '500', 
+    color: '#2E2E2E', 
+    marginBottom: 12 
+  },
+  cropTypeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  cropTypeButton: {
+    width: '47%',
+    aspectRatio: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#E8E8E8',
+  },
+  cropTypeButtonSelected: {
+    borderColor: '#4CAF50',
+    shadowColor: '#4CAF50',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  cropImageContainer: { 
+    width: '100%', 
+    height: '100%',
+    position: 'relative',
+  },
+  cropImage: { 
+    width: '100%', 
+    height: '100%',
+    backgroundColor: '#F8F8F8'
+  },
+  cropImageOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '40%',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  cropTypeName: {
+    position: 'absolute',
+    bottom: 8,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    color: 'white',
     fontSize: 12,
-    marginTop: 4,
+    fontWeight: '600',
   },
-  textArea: {
-    minHeight: 100,
-  },
-  // Dropdown Styles
   dropdownInput: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -602,16 +588,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E8E8',
   },
-  dropdownInputText: {
-    fontSize: 16,
-    color: '#2E2E2E',
+  dropdownInputText: { 
+    fontSize: 16, 
+    color: '#2E2E2E' 
   },
-  dropdownInputPlaceholder: {
-    color: '#9B9B9B',
+  dropdownInputPlaceholder: { 
+    color: '#9B9B9B' 
   },
   dropdownOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -667,91 +653,7 @@ const styles = StyleSheet.create({
     color: '#4CAF50',
     fontWeight: '500',
   },
-  // Date Input Styles
-  dateInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8F8F8',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-  },
-  dateInputText: {
-    fontSize: 16,
-    color: '#2E2E2E',
-  },
-  dateInputPlaceholder: {
-    color: '#9B9B9B',
-  },
-  // Date Picker Modal Styles
-  datePickerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  datePickerContainer: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  datePickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
-  },
-  datePickerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2E2E2E',
-  },
-  datePickerClose: {
-    padding: 4,
-  },
-  datePickerContent: {
-    padding: 20,
-  },
-  datePicker: {
-    backgroundColor: 'white',
-  },
-  datePickerActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    padding: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#E8E8E8',
-    gap: 12,
-  },
-  datePickerButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: '#F8F8F8',
-  },
-  datePickerButtonPrimary: {
-    backgroundColor: '#4CAF50',
-  },
-  datePickerButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#666',
-  },
-  datePickerButtonPrimaryText: {
-    color: 'white',
-  },
-  emojiSection: {
+  growthStageSection: {
     backgroundColor: 'white',
     borderRadius: 16,
     padding: 16,
@@ -762,59 +664,105 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  sectionLabel: {
+  growthStageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  growthStageValue: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  progressBarContainer: {
+    marginBottom: 16,
+  },
+  progressBarBackground: {
+    height: 8,
+    backgroundColor: '#E8E8E8',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 4,
+    transition: 'width 0.3s ease',
+  },
+  sliderHint: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  percentageButtonsContainer: {
+    marginTop: 8,
+  },
+  percentageLabel: {
     fontSize: 14,
     fontWeight: '500',
     color: '#2E2E2E',
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  emojiContainer: {
+  percentageButtons: {
     flexDirection: 'row',
-    gap: 8,
+    justifyContent: 'space-between',
   },
-  emojiButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: '#F8F8F8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  emojiButtonSelected: {
-    borderColor: '#4CAF50',
-    backgroundColor: '#E8F5E8',
-  },
-  emojiText: {
-    fontSize: 24,
-  },
-  pickerSection: {
-    marginBottom: 16,
-  },
-  pickerContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  pickerOption: {
-    paddingHorizontal: 16,
+  percentageButton: {
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: '#F8F8F8',
     borderWidth: 1,
     borderColor: '#E8E8E8',
   },
-  pickerOptionSelected: {
+  percentageButtonSelected: {
     backgroundColor: '#4CAF50',
     borderColor: '#4CAF50',
   },
-  pickerOptionText: {
-    fontSize: 14,
-    color: '#666',
+  percentageButtonText: {
+    fontSize: 12,
     fontWeight: '500',
+    color: '#666',
   },
-  pickerOptionTextSelected: {
+  percentageButtonTextSelected: {
     color: 'white',
+  },
+  healthStatusSection: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  healthStatusGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  healthStatusButton: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#E8E8E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  healthStatusButtonSelected: {
+    borderColor: '#4CAF50',
+    backgroundColor: '#E8F5E8',
+  },
+  healthIcon: {
+    marginBottom: 8,
+  },
+  healthStatusText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#2E2E2E',
+    textAlign: 'center',
   },
 });
 
