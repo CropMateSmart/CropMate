@@ -1,257 +1,294 @@
 // screens/MyCrops/components/CropCard.js
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Image 
+} from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { HEALTH_STATUS } from '../utils/constants';
 
 const CropCard = ({ 
   crop, 
-  viewMode = 'list', 
+  index = 0,
   onEdit, 
   onDelete, 
   onPress 
 }) => {
-  const healthConfig = HEALTH_STATUS[crop.health] || HEALTH_STATUS.GOOD;
+  const healthColors = {
+    excellent: '#10B981',
+    good: '#3B82F6',
+    'needs-attention': '#F59E0B',
+  };
 
-  if (viewMode === 'grid') {
+  const healthGlowColors = {
+    excellent: '#10B981',
+    good: '#3B82F6',  
+    'needs-attention': '#F59E0B',
+  };
+
+  const healthTextColors = {
+    excellent: '#059669',
+    good: '#1D4ED8',
+    'needs-attention': '#D97706',
+  };
+
+  const healthLabels = {
+    excellent: 'Excellent',
+    good: 'Good',
+    'needs-attention': 'Needs Attention',
+  };
+
+  const getProgressBarColor = (percentage) => {
+    if (percentage < 20) return '#EF4444';
+    if (percentage < 50) return '#F59E0B';
+    return '#10B981';
+  };
+
+  const ProgressBar = ({ value }) => {
+    const progressColor = getProgressBarColor(value);
+    
     return (
-      <View style={styles.gridCard}>
-        {/* Main card press area - covers entire card except action buttons */}
-        <TouchableOpacity 
-          style={styles.gridContent}
-          onPress={onPress}
-        >
-          <Text style={styles.gridEmoji}>{crop.image}</Text>
-          <Text style={styles.gridName} numberOfLines={1}>{crop.name}</Text>
-          <Text style={styles.gridType} numberOfLines={1}>{crop.type}</Text>
-          
-          <View style={[styles.healthBadge, { backgroundColor: healthConfig.color }]}>
-            <Text style={styles.healthText}>{healthConfig.label}</Text>
-          </View>
-          
-          <View style={styles.gridLocation}>
-            <Ionicons name="location" size={12} color="#7B7B7B" />
-            <Text style={styles.locationText} numberOfLines={1}>{crop.location}</Text>
-          </View>
-        </TouchableOpacity>
-        
-        {/* Action buttons - separate from main press area */}
-        <View style={styles.gridActions}>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={() => onEdit(crop)}
-          >
-            <Ionicons name="create-outline" size={16} color="#2196F3" />
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={() => onDelete(crop)}
-          >
-            <Ionicons name="trash-outline" size={16} color="#F44336" />
-          </TouchableOpacity>
+      <View style={styles.progressContainer}>
+        <View style={styles.progressBackground}>
+          <View 
+            style={[
+              styles.progressFill,
+              { 
+                width: `${value}%`,
+                backgroundColor: progressColor
+              }
+            ]} 
+          />
         </View>
       </View>
     );
-  }
+  };
 
-  // List view
+  const currentHealth = crop.healthStatus || crop.health;
+  const glowColor = healthGlowColors[currentHealth] || healthGlowColors.good;
+
   return (
-    <View style={styles.listCard}>
-      {/* Main card press area - covers most of the card */}
-      <TouchableOpacity 
-        style={styles.listContent}
-        onPress={onPress}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={styles.emoji}>{crop.image}</Text>
-          <View style={styles.titleSection}>
-            <Text style={styles.name}>{crop.name}</Text>
+    <TouchableOpacity 
+      style={styles.cardContainer}
+      onPress={onPress}
+      activeOpacity={0.9}
+    >
+      {/* Outer Glow Container */}
+      <View style={[
+        styles.glowContainer,
+        { 
+          shadowColor: glowColor,
+          backgroundColor: 'transparent'
+        }
+      ]}>
+        {/* Main Card Content */}
+        <View style={styles.card}>
+          {/* Image Section */}
+          <View style={styles.imageContainer}>
+            <Image 
+              source={{ uri: crop.imageUrl || crop.image }} 
+              style={styles.cropImage}
+              resizeMode="cover"
+            />
+            <View style={styles.healthBadgeContainer}>
+              <View 
+                style={[
+                  styles.healthBadge,
+                  { backgroundColor: healthColors[currentHealth] }
+                ]}
+              >
+                <Text style={styles.healthBadgeText}>
+                  {healthLabels[currentHealth]}
+                </Text>
+              </View>
+            </View>
           </View>
-          <View style={[styles.healthIndicator, { backgroundColor: healthConfig.color }]}>
-            <Ionicons name={healthConfig.icon} size={16} color="#FFFFFF" />
-            <Text style={styles.healthText}>{healthConfig.label}</Text>
+
+          {/* Content Section */}
+          <View style={styles.content}>
+            {/* Crop Name and Type - Name is hidden but preserved in structure */}
+            <View style={styles.titleSection}>
+              <View style={styles.titleRow}>
+                <MaterialCommunityIcons name="sprout" size={16} color="#4CAF50" />
+                <Text style={styles.cropName} numberOfLines={1}>
+                  {crop.name}
+                </Text>
+              </View>
+              {/* Hidden crop type - preserved for notifications but not visible */}
+              <Text style={styles.hiddenCropType} numberOfLines={1}>
+                {crop.type}
+              </Text>
+            </View>
+
+            {/* Location */}
+            <View style={styles.detailRow}>
+              <View style={styles.detailItem}>
+                <Ionicons name="location-outline" size={16} color="#666" />
+                <Text style={styles.detailText} numberOfLines={1}>
+                  {crop.farmLocation || crop.location}
+                </Text>
+              </View>
+            </View>
+
+            {/* Growth Stage */}
+            <View style={styles.growthSection}>
+              <View style={styles.growthHeader}>
+                <View style={styles.detailItem}>
+                  <MaterialCommunityIcons name="activity" size={16} color="#666" />
+                  <Text style={styles.detailText}>Growth Stage</Text>
+                </View>
+                <Text style={[styles.growthPercentage, { color: getProgressBarColor(crop.growthStage) }]}>
+                  {crop.growthStage}%
+                </Text>
+              </View>
+              <ProgressBar value={crop.growthStage} />
+            </View>
+
+            {/* Action Buttons */}
+            <View style={styles.actions}>
+              <TouchableOpacity 
+                style={styles.actionButton}
+                onPress={() => onEdit(crop)}
+              >
+                <Ionicons name="create-outline" size={18} color="#2196F3" />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.actionButton}
+                onPress={() => onDelete(crop)}
+              >
+                <Ionicons name="trash-outline" size={18} color="#F44336" />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-
-        <View style={styles.details}>
-          <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-              <MaterialCommunityIcons name="sprout" size={16} color="#666" />
-              <Text style={styles.detailText}>{crop.growthStage}</Text>
-            </View>
-            <View style={styles.detailItem}>
-              <MaterialCommunityIcons name="calendar" size={16} color="#666" />
-              <Text style={styles.detailText}>Harvest: {crop.expectedHarvestDate}</Text>
-            </View>
-          </View>
-          
-          <View style={styles.detailRow}>
-            <View style={styles.detailItem}>
-              <Ionicons name="location" size={16} color="#666" />
-              <Text style={styles.detailText}>{crop.location}</Text>
-            </View>
-            <View style={styles.detailItem}>
-              <MaterialCommunityIcons name="tape-measure" size={16} color="#666" />
-              <Text style={styles.detailText}>{crop.area}</Text>
-            </View>
-          </View>
-        </View>
-      </TouchableOpacity>
-
-      {/* Action buttons - separate from main press area */}
-      <View style={styles.actions}>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={() => onEdit(crop)}
-        >
-          <Ionicons name="create-outline" size={18} color="#2196F3" />
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={() => onDelete(crop)}
-        >
-          <Ionicons name="trash-outline" size={18} color="#F44336" />
-        </TouchableOpacity>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  // List View Styles
-  listCard: {
+  cardContainer: {
+    marginBottom: 16,
+  },
+  glowContainer: {
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
+    backgroundColor: 'transparent',
+  },
+  card: {
     backgroundColor: 'white',
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    overflow: 'hidden',
+    margin: 2, // Creates space for the glow to show around the edges
+  },
+  imageContainer: {
+    position: 'relative',
+    height: 160,
+  },
+  cropImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#F8F8F8',
+  },
+  healthBadgeContainer: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+  },
+  healthBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    elevation: 3,
   },
-  listContent: {
-    flex: 1,
+  healthBadgeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  emoji: {
-    fontSize: 32,
-    marginRight: 12,
+  content: {
+    padding: 16,
+    gap: 12,
   },
   titleSection: {
-    flex: 1,
+    gap: 2,
   },
-  name: {
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cropName: {
     fontSize: 18,
     fontWeight: '600',
     color: '#2E2E2E',
+    flex: 1,
   },
-
-  healthIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-  },
-  healthText: {
-    fontSize: 12,
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  details: {
-    gap: 8,
-    marginBottom: 12,
+  hiddenCropType: {
+    fontSize: 0,
+    height: 0,
+    opacity: 0,
+    marginLeft: 24,
   },
   detailRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   detailItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    gap: 6,
   },
   detailText: {
     fontSize: 14,
     color: '#666',
-    marginLeft: 6,
+  },
+  growthSection: {
+    gap: 8,
+  },
+  growthHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  growthPercentage: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  progressContainer: {
+    width: '100%',
+  },
+  progressBackground: {
+    height: 6,
+    backgroundColor: '#E8E8E8',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
   },
   actionButton: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#F5F5F5',
-  },
-
-  // Grid View Styles
-  gridCard: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    flex: 1,
-    margin: 4,
-    minWidth: 150,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  gridContent: {
-    alignItems: 'center',
-    width: '100%',
-    flex: 1, // Add this to make it take available space
-  },
-  gridEmoji: {
-    fontSize: 40,
-    marginBottom: 8,
-  },
-  gridName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2E2E2E',
-    textAlign: 'center',
-    marginBottom: 2,
-  },
-  gridType: {
-    fontSize: 12,
-    color: '#7B7B7B',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  healthBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  gridLocation: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  locationText: {
-    fontSize: 11,
-    color: '#7B7B7B',
-    flex: 1,
-  },
-  gridActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 8,
-    width: '100%',
+    backgroundColor: '#F8F8F8',
   },
 });
 

@@ -10,7 +10,8 @@ import {
   FlatList,
   Alert,
   RefreshControl,
-  Dimensions
+  Dimensions,
+  toLowerCase
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -116,26 +117,33 @@ const MyCropsScreen = ({ navigation }) => {
     }
   };
 
-  const handleEditCrop = async (cropData) => {
-    try {
-      await updateCrop(editingCrop.id, cropData);
+const handleEditCrop = async (cropData) => {
+  try {
+    // PRESERVE EXISTING CROP DATA AND ONLY UPDATE GROWTH STAGE & HEALTH STATUS
+    const updatedCrop = {
+      ...editingCrop, // Keep all existing crop data (name, location, type, image, etc.)
+      growthStage: cropData.growthStage, // Update growth stage
+      healthStatus: cropData.healthStatus // Update health status
+    };
 
-      console.log('DEBUG: Sending crop updated notification');
-      
-      // ADD NOTIFICATION FOR CROP UPDATED
-      addNotification(
-        '✏️ Crop Updated Successfully',
-        `${cropData.name} details have been updated`,
-        'info',
-        true
-      );
-      
-      Alert.alert('Success', 'Crop updated successfully!');
-      setEditingCrop(null);
-    } catch (error) {
-      Alert.alert('Error', 'Failed to update crop');
-    }
-  };
+    await updateCrop(editingCrop.id, updatedCrop);
+
+    console.log('DEBUG: Sending crop updated notification');
+    
+    // ADD NOTIFICATION FOR CROP UPDATED
+    addNotification(
+      '✏️ Crop Updated Successfully',
+      `${updatedCrop.name} details have been updated`,
+      'info',
+      true
+    );
+    
+    Alert.alert('Success', 'Crop updated successfully!');
+    setEditingCrop(null);
+  } catch (error) {
+    Alert.alert('Error', 'Failed to update crop');
+  }
+};
 
   const handleDeleteCrop = (crop) => {
     Alert.alert(
@@ -213,13 +221,13 @@ const MyCropsScreen = ({ navigation }) => {
     setEditingCrop(null);
   };
 
-  const handleSaveCrop = (cropData) => {
-    if (editingCrop) {
-      handleEditCrop(cropData);
-    } else {
-      handleAddCrop(cropData);
-    }
-  };
+const handleSaveCrop = (cropData) => {
+  if (editingCrop) {
+    handleEditCrop(cropData);
+  } else {
+    handleAddCrop(cropData);
+  }
+};
 
   // Render methods
   const renderCropGrid = () => (

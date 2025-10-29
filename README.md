@@ -53,3 +53,6 @@ npx expo install babel-preset-expo
 
 # Notification
 npm install react-native-toast-message
+
+# crops
+npx expo install lucide-react-native react-native-svg
