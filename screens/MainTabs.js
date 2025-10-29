@@ -27,6 +27,7 @@ import TermsPrivacyScreen from './Profile/TermsPrivacyScreen';
 import LanguageScreen from './Profile/LanguageScreen';
 import NotificationDetailScreen from './Home/notifications/components/NotificationDetailScreen';
 import DiseaseDetectionScreen from './Analysis/DiseaseDetection/DiseaseDetectionScreen';
+import SoilHealthScreen from './Analysis/SoilHealth/SoilHealthScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -99,11 +100,9 @@ function AnalysisStackScreen() {
     >
       <Stack.Screen name="AnalysisMain" component={AnalysisScreen} />
       <Stack.Screen name="DiseaseDetection" component={DiseaseDetectionScreen} />
-      {/* Add other analysis screens here as you create them:
-      <Stack.Screen name="YieldPrediction" component={YieldPredictionScreen} />
+      {/* <Stack.Screen name="YieldPrediction" component={YieldPredictionScreen} /> */}
       <Stack.Screen name="SoilHealth" component={SoilHealthScreen} />
-      <Stack.Screen name="IrrigationOptimization" component={IrrigationOptimizationScreen} />
-      */}
+      {/* <Stack.Screen name="IrrigationOptimization" component={IrrigationOptimizationScreen} /> */}
     </Stack.Navigator>
   );
 }
