@@ -1,3 +1,11 @@
+// //This file is still not the final and also someone is still working on it which means and here is what the person is doing exactly and didn't push yet "What you need to do:
+// - Before adding a crop you must display the registered saved farm based on the current user has so far from the list of farms in the settings 
+// - ⁠after selecting the farm now the user is going to select the crop type for the crop he needs to add(for the crop type look for the actual type of the crop exist in agriculture since there is a difference between crop name and crop type 
+// - ⁠the user can give the name of that crop 
+// - ⁠then the user must specify the size(area) of how maximum the crop has been planted, ensure it must not exceed the size of the current farm and ensure once a crop has been added it must deduct from the general size of the farm
+
+// That’s all and once confirmed it must save them locally on the device" so just on your side ensure to take the list of all the crops the user has registered so far and display based on the selected farm and display the crop of that specific farm
+
 // screens/MyCrops/components/AddCropModal.js
 import React, { useState } from 'react';
 import {
