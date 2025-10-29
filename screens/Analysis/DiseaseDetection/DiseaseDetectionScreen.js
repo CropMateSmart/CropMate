@@ -23,10 +23,9 @@ import DiseaseHistoryTab from './DiseaseHistoryTab';
 
 const DiseaseDetectionScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState('analysis'); // 'analysis' or 'history'
+  const [activeTab, setActiveTab] = useState('analysis');
   const [newHistoryEntry, setNewHistoryEntry] = useState(null);
   
-  // Analysis states
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
@@ -37,14 +36,13 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
   
   const { realTimeData, connectedDevice } = useDevice();
   
-  // Tool config
   const toolConfig = {
     id: 'disease',
     title: 'Disease Detection',
     description: 'AI-powered plant health analysis',
     color: '#47C14B',
     gradient: ['#47C14B', '#66BB6A'],
-    lightGradient: ['rgba(71, 193, 75, 0.25)', 'rgba(71, 193, 75, 0.05)'],
+    lightGradient: ['rgba(71, 193, 75, 0.6)', 'rgba(71, 193, 75, 0.27)'],
     icon: 'scan-helper',
   };
 
@@ -225,7 +223,6 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       
-      {/* Header with Gradient Background */}
       <LinearGradient
         colors={toolConfig.lightGradient}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
@@ -246,6 +243,15 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
           <View style={styles.headerTextContainer}>
             <Text style={styles.headerTitle}>{toolConfig.title}</Text>
             <Text style={styles.headerDescription}>{toolConfig.description}</Text>
+          </View>
+
+          <View style={styles.headerIconContainer}>
+            <MaterialCommunityIcons 
+              name="virus" 
+              size={54} 
+              color={toolConfig.color}
+              style={styles.headerIcon}
+            />
           </View>
         </View>
       </LinearGradient>
@@ -361,7 +367,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
                 activeOpacity={0.7}
               >
                 <LinearGradient
-                  colors={[`${toolConfig.color}15`, `${toolConfig.color}05`]}
+                  colors={[`${toolConfig.color}15`, `${toolConfig.color}18`]}
                   style={styles.optionGradient}
                 >
                   <View style={[styles.optionIcon, { backgroundColor: `${toolConfig.color}20` }]}>
@@ -471,16 +477,17 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: 'transparent',
+    
   },
   header: {
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingBottom: 10,
+    borderBottomLeftRadius: 70,
+    borderBottomRightRadius: 70,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowRadius: -80,
     elevation: 2,
   },
   headerContent: {
@@ -490,7 +497,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   backButton: {
-    marginRight: 16,
+    marginRight: 28,
+    marginLeft: 8,
+    marginTop: -12,
   },
   backButtonInner: {
     width: 40,
@@ -501,7 +510,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTextContainer: {
-    flex: 1,
+    marginTop: -15,
   },
   headerTitle: {
     fontSize: 24,
@@ -513,6 +522,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: 'rgba(0, 0, 0, 0.6)',
     marginTop: 4,
+  },
+  headerIcon: {
+  },
+  headerIconContainer: {
+    borderRadius: 20,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 30,
+    marginTop: -15,
+  },
+  headerIcon: {
+    opacity: 0.9,
   },
   tabBar: {
     flexDirection: 'row',
@@ -695,6 +717,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
+        backgroundColor:'aliceblue',
+
   },
   recentGradient: {
     padding: 16,
