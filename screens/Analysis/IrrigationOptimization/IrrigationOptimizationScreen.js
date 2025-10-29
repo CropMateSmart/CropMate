@@ -103,20 +103,21 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
     }
   };
 
-  const loadCropsForFarm = async (farmId) => {
+    const loadCropsForFarm = async (farmId) => {
     try {
-      const cropsKey = '@crops_data';
-      const storedCrops = await AsyncStorage.getItem(cropsKey);
-      
-      if (storedCrops) {
+        const cropsKey = '@crops_data';
+        const storedCrops = await AsyncStorage.getItem(cropsKey);
+        
+        if (storedCrops) {
         const allCrops = JSON.parse(storedCrops);
-        const farmCrops = allCrops.filter(crop => crop.farmLocation === selectedFarm?.name);
+        const farmCrops = allCrops.filter(crop => crop.farmId === farmId);
         setCrops(farmCrops);
-      }
+        }
     } catch (error) {
-      setCrops([]);
+        console.error('Error loading crops:', error);
+        setCrops([]);
     }
-  };
+    };
 
   const handleBack = () => {
     navigation.goBack();
@@ -544,13 +545,13 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
                         styles.cropName,
                         selectedCrop?.id === crop.id && { color: toolConfig.color }
                       ]} numberOfLines={1}>
-                        {crop.name}
+                        {crop.cropName}
                       </Text>
                       <View style={styles.cropDetails}>
                         <View style={styles.cropDetailItem}>
                           <MaterialCommunityIcons name="sprout" size={12} color="#9B9B9B" />
                           <Text style={styles.cropDetailText} numberOfLines={1}>
-                            {crop.type}
+                            {crop.cropType}
                           </Text>
                         </View>
                         <View style={styles.cropDetailItem}>

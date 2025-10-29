@@ -73,7 +73,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
         saveFarmsToStorage(farmsData);
       }, async (error) => {
         // If Firestore fails, load from storage
-        console.log('Loading farms from local storage');
         const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
         if (storedFarms) {
           setFarms(JSON.parse(storedFarms));
@@ -82,7 +81,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
 
       return () => unsubscribe();
     } catch (error) {
-      console.error('Error loading farms:', error);
       // Fallback to local storage
       const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
       if (storedFarms) {
@@ -95,7 +93,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
     try {
       await AsyncStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(farmsData));
     } catch (error) {
-      console.error('Error saving farms to storage:', error);
     }
   };
 
