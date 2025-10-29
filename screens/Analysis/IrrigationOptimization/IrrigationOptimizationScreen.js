@@ -97,7 +97,6 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
           setFarms(JSON.parse(storedFarms));
         }
       } catch (storageError) {
-        console.error('Error loading farms:', storageError);
       }
     } finally {
       setLoadingFarms(false);
@@ -115,7 +114,6 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
         setCrops(farmCrops);
       }
     } catch (error) {
-      console.error('Error loading crops:', error);
       setCrops([]);
     }
   };
