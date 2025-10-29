@@ -82,7 +82,6 @@ const SoilHealthScreen = ({ navigation, route }) => {
         }
       }
     } catch (error) {
-      console.error('Error loading farms:', error);
       // Try AsyncStorage as fallback
       try {
         const storedFarms = await AsyncStorage.getItem('@user_farms');
@@ -90,7 +89,6 @@ const SoilHealthScreen = ({ navigation, route }) => {
           setFarms(JSON.parse(storedFarms));
         }
       } catch (storageError) {
-        console.error('Error loading from storage:', storageError);
       }
     } finally {
       setLoadingFarms(false);
@@ -127,7 +125,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
           { text: 'Cancel', style: 'cancel' },
           { 
             text: 'Go to IoT', 
-            onPress: () => navigation.navigate('IoT') 
+            onPress: () => navigation.navigate('Profile', {screen: 'DeviceManagement'}) 
           },
         ]
       );
@@ -375,8 +373,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
                 </Text>
                 <TouchableOpacity 
                   style={styles.connectButton}
-                  onPress={() => navigation.navigate('IoT')}
-                >
+                    onPress={() => navigation.navigate('Profile', { screen: 'DeviceManagement'})}                >
                   <Text style={styles.connectButtonText}>Connect Device</Text>
                   <Ionicons name="arrow-forward" size={16} color="white" />
                 </TouchableOpacity>
@@ -625,7 +622,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 30,
+    marginLeft: 10,
     marginTop: -15,
   },
   headerIcon: {
