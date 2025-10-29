@@ -15,7 +15,7 @@ const ENDPOINTS = {
   // Analysis endpoints
   DISEASE_DETECTION: '/api/analyze',
   SOIL_ASSESSMENT: '/api/soil-assessment',
-  YIELD_PREDICTION: '/api/analyze',
+  YIELD_PREDICTION: '/api/yield-prediction', 
   IRRIGATION_OPTIMIZATION: '/api/irrigation-optimization',
 };
 
@@ -206,44 +206,36 @@ const ApiService = {
     }
   },
 
-  // Yield Prediction - Analyze crop image for yield
-  predictYield: async (imageUri, iotData = null) => {
+    // Yield Prediction - Analyze crop image for yield
+    predictYield: async (iotData, farmData, cropData) => {
     try {
-      const formData = new FormData();
-      formData.append('image', {
-        uri: imageUri,
-        type: 'image/jpeg',
-        name: 'crop_image.jpg',
-      });
-      
-      if (iotData) {
-        formData.append('iot_data', JSON.stringify(iotData));
-      }
-      
-      formData.append('analysis_type', 'yield');
-      
-      const response = await fetchWithTimeout(
+        const response = await fetchWithTimeout(
         buildUrl(ENDPOINTS.YIELD_PREDICTION),
         {
-          method: 'POST',
-          body: formData,
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
+            method: 'POST',
+            headers: {
+            'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+            iot_data: iotData,
+            farm_data: farmData,
+            crop_data: cropData,
+            }),
         }
-      );
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
+        );
+        
+        const data = await response.json();
+        
+        if (!response.ok) {
         throw new Error(data.message || 'Yield prediction failed');
-      }
-      
-      return data;
+        }
+        
+        return data;
     } catch (error) {
-      throw error;
+        console.error('Yield prediction error:', error);
+        throw error;
     }
-  },
+    },
 
   // Irrigation and Fertilizer
   optimizeIrrigation: async (iotData, farmData, cropData) => {

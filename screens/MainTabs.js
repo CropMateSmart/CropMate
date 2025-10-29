@@ -29,6 +29,7 @@ import NotificationDetailScreen from './Home/notifications/components/Notificati
 import DiseaseDetectionScreen from './Analysis/DiseaseDetection/DiseaseDetectionScreen';
 import SoilHealthScreen from './Analysis/SoilHealth/SoilHealthScreen';
 import IrrigationOptimizationScreen from './Analysis/IrrigationOptimization/IrrigationOptimizationScreen';
+import YieldPredictionScreen from './Analysis/YieldPrediction/YieldPredictionScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -101,7 +102,7 @@ function AnalysisStackScreen() {
     >
       <Stack.Screen name="AnalysisMain" component={AnalysisScreen} />
       <Stack.Screen name="DiseaseDetection" component={DiseaseDetectionScreen} />
-      {/* <Stack.Screen name="YieldPrediction" component={YieldPredictionScreen} /> */}
+      <Stack.Screen name="YieldPrediction" component={YieldPredictionScreen} />
       <Stack.Screen name="SoilHealth" component={SoilHealthScreen} />
       <Stack.Screen name="IrrigationOptimization" component={IrrigationOptimizationScreen} />
       </Stack.Navigator>
