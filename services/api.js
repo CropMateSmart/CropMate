@@ -1,8 +1,8 @@
 // services/api.js
 
 const API_CONFIG = {
-  BASE_URL: 'http://192.168.68.115:5000', // Change this IP address as needed
-  TIMEOUT: 30000, // 30 seconds
+  BASE_URL: 'http://192.168.68.115:5000', 
+  TIMEOUT: 30000,
 };
 
 // API Endpoints
@@ -16,7 +16,7 @@ const ENDPOINTS = {
   DISEASE_DETECTION: '/api/analyze',
   SOIL_ASSESSMENT: '/api/soil-assessment',
   YIELD_PREDICTION: '/api/analyze',
-  IRRIGATION_OPTIMIZATION: '/api/analyze',
+  IRRIGATION_OPTIMIZATION: '/api/irrigation-optimization',
 };
 
 // Helper function to create fetch with timeout
@@ -55,7 +55,7 @@ const ApiService = {
             'Accept': 'application/json',
           },
         },
-        5000 // 5 second timeout for health check
+        5000
       );
       
       if (!response.ok) {
@@ -173,7 +173,6 @@ const ApiService = {
       
       return data;
     } catch (error) {
-      console.error('Disease detection error:', error);
       throw error;
     }
   },
@@ -203,7 +202,6 @@ const ApiService = {
       
       return data;
     } catch (error) {
-      console.error('Soil assessment error:', error);
       throw error;
     }
   },
@@ -243,35 +241,25 @@ const ApiService = {
       
       return data;
     } catch (error) {
-      console.error('Yield prediction error:', error);
       throw error;
     }
   },
 
-  // Irrigation Optimization - Analyze for water management
-  optimizeIrrigation: async (imageUri, iotData = null) => {
+  // Irrigation and Fertilizer
+  optimizeIrrigation: async (iotData, farmData, cropData) => {
     try {
-      const formData = new FormData();
-      formData.append('image', {
-        uri: imageUri,
-        type: 'image/jpeg',
-        name: 'field_image.jpg',
-      });
-      
-      if (iotData) {
-        formData.append('iot_data', JSON.stringify(iotData));
-      }
-      
-      formData.append('analysis_type', 'irrigation');
-      
       const response = await fetchWithTimeout(
         buildUrl(ENDPOINTS.IRRIGATION_OPTIMIZATION),
         {
           method: 'POST',
-          body: formData,
           headers: {
-            'Content-Type': 'multipart/form-data',
+            'Content-Type': 'application/json',
           },
+          body: JSON.stringify({
+            iot_data: iotData,
+            farm_data: farmData,
+            crop_data: cropData,
+          }),
         }
       );
       
@@ -283,7 +271,6 @@ const ApiService = {
       
       return data;
     } catch (error) {
-      console.error('Irrigation optimization error:', error);
       throw error;
     }
   },

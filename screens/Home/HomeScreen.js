@@ -44,7 +44,6 @@ const HomeScreen = () => {
           description: `Soil moisture is low (${realTimeData.soil}%). Consider watering your crops.`,
           icon: "water",
           color: "#FF9800",
-          actionText: "View Details"
         });
       } else if (realTimeData.soil > 80) {
         insights.push({
@@ -52,7 +51,6 @@ const HomeScreen = () => {
           description: `Soil moisture is high (${realTimeData.soil}%). Reduce irrigation to prevent root rot.`,
           icon: "water-off",
           color: "#F44336",
-          actionText: "Adjust Schedule"
         });
       }
 
@@ -63,7 +61,6 @@ const HomeScreen = () => {
           description: `Temperature is ${realTimeData.temperature}°C. Monitor plant stress levels.`,
           icon: "thermometer",
           color: "#FF5722",
-          actionText: "Check Plants"
         });
       } else if (realTimeData.temperature < 10) {
         insights.push({
@@ -71,7 +68,6 @@ const HomeScreen = () => {
           description: `Temperature is ${realTimeData.temperature}°C. Protect sensitive crops from cold.`,
           icon: "thermometer",
           color: "#03A9F4",
-          actionText: "Take Action"
         });
       }
 
@@ -82,7 +78,6 @@ const HomeScreen = () => {
           description: `Humidity is ${realTimeData.humidity}%. Watch for fungal diseases.`,
           icon: "cloud",
           color: "#2196F3",
-          actionText: "Monitor"
         });
       }
     }
@@ -99,9 +94,8 @@ const HomeScreen = () => {
         {
           title: "Connect Your Device",
           description: "Connect an IoT device to get personalized farming insights",
-          icon: "hardware-chip",
+          icon: "chip",
           color: "#9B9B9B",
-          actionText: "Setup Device"
         }
       );
     }
