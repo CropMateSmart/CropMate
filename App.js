@@ -16,6 +16,7 @@ import AdminDashboard from './screens/Admin/AdminDashboard';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { useAuth } from './hooks/useAuth';
 import { DeviceProvider } from './context/DeviceContext';
+import AgronomistManagement from './screens/Admin/AgronomistManagement';
 
 const Stack = createNativeStackNavigator();
 
@@ -52,7 +53,10 @@ export default function App() {
                   </>
                 ) : userRole === 'admin' ? (
                   // Admin flow - skip onboarding, go directly to admin dashboard
-                  <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+                  <>
+                    <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+                    <Stack.Screen name="AgronomistManagement" component={AgronomistManagement} />
+                  </>                
                 ) : !onboardingCompleted ? (
                   // Farmer onboarding flow - unchanged
                   <>

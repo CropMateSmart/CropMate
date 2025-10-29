@@ -23,6 +23,7 @@ import { updateProfile } from 'firebase/auth';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import * as ImagePicker from 'expo-image-picker';
 import CONFIG from '../../config';
+import anonymous from '../../assets/Images/anonymous.png';
 
 const EditProfileScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
@@ -332,7 +333,7 @@ const EditProfileScreen = ({ navigation, route }) => {
         <View style={styles.profileImageSection}>
           <View style={styles.avatarContainer}>
             <Image
-              source={profileImage ? { uri: profileImage } : null}
+              source={profileImage ? { uri: profileImage } : anonymous}
               style={styles.avatar}
             />
             <TouchableOpacity 
@@ -744,6 +745,7 @@ const styles = StyleSheet.create({
     color: '#666',
     fontSize: 16,
     fontWeight: '500',
+    marginBottom: 40,
   },
   buttonDisabled: {
     opacity: 0.6,

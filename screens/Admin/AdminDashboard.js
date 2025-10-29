@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase';
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ navigation }) {
   
   const handleSignOut = async () => {
     Alert.alert(
@@ -44,7 +44,16 @@ export default function AdminDashboard() {
         <Text style={styles.welcomeText}>Welcome, Admin!</Text>
         
         {/* Your admin content here */}
-        <Text>Admin features will be added here...</Text>
+        <TouchableOpacity 
+        style={styles.card}
+        onPress={() => navigation.navigate('AgronomistManagement')}
+        >
+        <Ionicons name="people-outline" size={32} color="#1e6107" />
+        <Text style={styles.cardTitle}>Manage Agronomists</Text>
+        <Text style={styles.cardDescription}>
+            Add, edit, and delete agronomist profiles
+        </Text>
+        </TouchableOpacity>
       </View>
     </View>
   );

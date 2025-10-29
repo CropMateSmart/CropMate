@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useDevice } from '../../../context/DeviceContext';
 import { useNavigation } from '@react-navigation/native';
+import anonymous from '../../../assets/Images/anonymous.png';
 
 const ProfileHeader = ({ 
   profileImage, 
@@ -98,7 +99,7 @@ const ProfileHeader = ({
       <View style={styles.profileCard}>
         <View style={styles.avatarContainer}>
           <Image
-            source={profileImage ? { uri: profileImage } : null}
+            source={profileImage ? { uri: profileImage } : anonymous}
             style={styles.avatar}
           />
         </View>
