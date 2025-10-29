@@ -66,14 +66,25 @@ export const useCrops = () => {
 
   const getCropStats = () => {
     const total = crops.length;
-    const healthy = crops.filter(crop => 
-      crop.health === HEALTH_STATUS.EXCELLENT.label || crop.health === HEALTH_STATUS.GOOD.label
-    ).length;
-    const needsCare = crops.filter(crop => 
-      crop.health === HEALTH_STATUS.FAIR.label || crop.health === HEALTH_STATUS.POOR.label
-    ).length;
+    
+    // FIXED: Check both health and healthStatus for backward compatibility
+    const healthy = crops.filter(crop => {
+      const health = crop.healthStatus || crop.health;
+      return health === 'excellent' || 
+             health === 'good' ||
+             health === HEALTH_STATUS.EXCELLENT.label || 
+             health === HEALTH_STATUS.GOOD.label;
+    }).length;
+    
+    const needsCare = crops.filter(crop => {
+      const health = crop.healthStatus || crop.health;
+      return health === 'needs-attention' ||
+             health === HEALTH_STATUS.FAIR.label || 
+             health === HEALTH_STATUS.POOR.label;
+    }).length;
+
     const readyToHarvest = crops.filter(crop => 
-      crop.growthStage === 'Harvesting'
+      crop.growthStage === 'Harvesting' || crop.growthStage >= 90
     ).length;
 
     return { total, healthy, needsCare, readyToHarvest };
