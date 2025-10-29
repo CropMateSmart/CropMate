@@ -88,7 +88,6 @@ const IrrigationResultScreen = ({
         ]
       );
     } catch (error) {
-      console.error('Error saving result:', error);
       Alert.alert('Error', 'Failed to save result. Please try again.');
     } finally {
       setSaving(false);
@@ -199,21 +198,21 @@ const IrrigationResultScreen = ({
                   </>
                 )}
                 {cropData && (
-                  <>
+                <>
                     <View style={styles.divider} />
                     <View style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Crop:</Text>
-                      <Text style={styles.infoValue}>{cropData.name}</Text>
+                    <Text style={styles.infoLabel}>Crop:</Text>
+                    <Text style={styles.infoValue}>{cropData.crop_name || cropData.cropName}</Text>
                     </View>
                     <View style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Type:</Text>
-                      <Text style={styles.infoValue}>{cropData.type}</Text>
+                    <Text style={styles.infoLabel}>Type:</Text>
+                    <Text style={styles.infoValue}>{cropData.crop_type || cropData.cropType}</Text>
                     </View>
                     <View style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Growth Stage:</Text>
-                      <Text style={styles.infoValue}>{cropData.growthStage}%</Text>
+                    <Text style={styles.infoLabel}>Growth Stage:</Text>
+                    <Text style={styles.infoValue}>{cropData.growth_stage || cropData.growthStage}%</Text>
                     </View>
-                  </>
+                </>
                 )}
               </View>
             </View>

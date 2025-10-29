@@ -131,29 +131,38 @@ export const DeviceProvider = ({ children }) => {
 
   const attemptServerConnection = async (device) => {
     try {
-      // Use ThingSpeak API as fallback
+      // Fetch latest data from the channel (gets all fields at once)
       const response = await fetch(
-        `https://api.thingspeak.com/channels/3120646/fields/2.json?api_key=LQ5BDDZGONQ92JTQ&results=2`
+        `https://api.thingspeak.com/channels/3120646/feeds.json?api_key=LQ5BDDZGONQ92JTQ&results=1`
       );
       
       if (response.ok) {
         const data = await response.json();
-        // Transform ThingSpeak data to match our format
+        
+        // Check if we have valid data
         if (data.feeds && data.feeds.length > 0) {
           const latestFeed = data.feeds[data.feeds.length - 1];
+          
           setRealTimeData({
             device_id: device.id,
             temperature: parseFloat(latestFeed.field1) || 0,
             humidity: parseFloat(latestFeed.field2) || 0,
-            soil: parseFloat(latestFeed.field3) || 0,
+            soil_moisture: parseFloat(latestFeed.field3) || 0,
             timestamp: new Date(latestFeed.created_at).getTime()
           });
+          
+          console.log('✓ Server data fetched:', {
+            temp: latestFeed.field1,
+            humidity: latestFeed.field2,
+            soil: latestFeed.field3,
+            time: latestFeed.created_at
+          });
+          
+          return true;
         }
-        return true;
       }
       return false;
     } catch (error) {
-      console.error('Server connection failed:', error);
       return false;
     }
   };
