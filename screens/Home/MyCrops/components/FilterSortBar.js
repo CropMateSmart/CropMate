@@ -23,7 +23,6 @@ const FilterSortBar = ({
 
   const sortOptions = [
     { key: SORT_OPTIONS.NAME, label: 'Name', icon: 'text' },
-    { key: SORT_OPTIONS.PLANT_DATE, label: 'Plant Date', icon: 'calendar' },
     { key: SORT_OPTIONS.HEALTH, label: 'Health Status', icon: 'pulse' },
   ];
 

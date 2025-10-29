@@ -1,5 +1,5 @@
 // screens/MyCrops/components/AddCropModal.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,48 +8,65 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Image
+  Image,
+  Alert
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+//import { auth, firestore } from '../../../firebase';
+//import { collection, doc, getDocs, updateDoc, query } from 'firebase/firestore';
 
-// Updated constants with reliable image URLs
+// Updated constants with reliable image URLs and specific crop images
 const CROP_TYPES = [
   { 
-    name: 'Wheat', 
+    name: 'Cereal', 
     image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=300&h=300&fit=crop', 
-    color: '#F59E0B' 
+    color: '#F59E0B',
+    suggestions: [
+      { name: 'Durum Wheat', image: 'https://images.unsplash.com/photo-1591779051696-1c3fa1469a79?w=300&h=300&fit=crop' },
+      { name: 'Maize Corn', image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=300&fit=crop' },
+      { name: 'Barley', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' }
+    ]
   },
   { 
-    name: 'Pineapple', 
-    image: 'https://images.unsplash.com/photo-1572859730777-36d18a0e1d32?w=300&h=300&fit=crop', 
-    color: '#84CC16' 
+    name: 'Fruit', 
+    image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=300&h=300&fit=crop', 
+    color: '#84CC16',
+    suggestions: [
+      { name: 'Honeycrisp Apple', image: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=300&h=300&fit=crop' },
+      { name: 'Valencia Orange', image: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=300&h=300&fit=crop' },
+      { name: 'Chandler Strawberry', image: 'https://images.unsplash.com/photo-1464454709131-ffd692591ee5?w=300&h=300&fit=crop' }
+    ]
   },
   { 
-    name: 'Tomato', 
-    image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=300&h=300&fit=crop', 
-    color: '#EF4444' 
+    name: 'Vegetable', 
+    image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&h=300&fit=crop', 
+    color: '#EF4444',
+    suggestions: [
+      { name: 'Roma Tomato', image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=300&h=300&fit=crop' },
+      { name: 'Yellow Onion', image: 'https://images.unsplash.com/photo-1580201092675-a0a6a6cafbb1?w=300&h=300&fit=crop' },
+      { name: 'Carrot', image: 'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=300&h=300&fit=crop' }
+    ]
   },
   { 
-    name: 'Potato', 
-    image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=300&h=300&fit=crop', 
-    color: '#8B5CF6' 
+    name: 'Pulse', 
+    image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=300&h=300&fit=crop', 
+    color: '#8B5CF6',
+    suggestions: [
+      { name: 'Green Lentil', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' },
+      { name: 'Chickpea', image: 'https://images.unsplash.com/photo-1595459814515-30f1b05c5a25?w=300&h=300&fit=crop' },
+      { name: 'Black Turtle Bean', image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=300&fit=crop' }
+    ]
   },
   { 
-    name: 'Carrot', 
-    image: 'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=300&h=300&fit=crop', 
-    color: '#F97316' 
+    name: 'Oilseed', 
+    image: 'https://images.unsplash.com/photo-1597848212624-e6d4bd66d381?w=300&h=300&fit=crop', 
+    color: '#F97316',
+    suggestions: [
+      { name: 'Sunflower', image: 'https://images.unsplash.com/photo-1597848212624-e6d4bd66d381?w=300&h=300&fit=crop' },
+      { name: 'Canola', image: 'https://images.unsplash.com/photo-1595459814823-95fdd0b2218e?w=300&h=300&fit=crop' },
+      { name: 'Soybean', image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&h=300&fit=crop' }
+    ]
   }
-];
-
-const FARM_LOCATIONS = [
-  'North Field',
-  'South Field', 
-  'East Field',
-  'West Field',
-  'Greenhouse A',
-  'Greenhouse B',
-  'Orchard Section',
-  'Experimental Plot'
 ];
 
 const HEALTH_STATUS_OPTIONS = [
@@ -82,11 +99,82 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     growthStage: editCrop?.growthStage || 50,
     healthStatus: editCrop?.healthStatus || 'good',
     farmLocation: editCrop?.farmLocation || '',
+    hectares: editCrop?.hectares || 0,
     image: editCrop?.image || CROP_TYPES[0]?.image
   });
 
   const [errors, setErrors] = useState({});
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [showCropNameSuggestions, setShowCropNameSuggestions] = useState(false);
+  const [selectedCropType, setSelectedCropType] = useState(null);
+  const [farmLocations, setFarmLocations] = useState([]);
+  const [availableHectares, setAvailableHectares] = useState({});
+  const [loadingFarms, setLoadingFarms] = useState(true);
+
+  // Fetch user's farm data from FarmDetailsScreen collection
+  useEffect(() => {
+    if (visible && !isEditing) {
+      fetchUserFarms();
+    }
+  }, [visible, isEditing]);
+
+  const fetchUserFarms = async () => {
+    try {
+      const user = auth.currentUser;
+      if (!user) {
+        console.log('No user authenticated');
+        return;
+      }
+
+      // Fetch farms from the same collection used by FarmDetailsScreen
+      const farmsQuery = query(
+        collection(firestore, 'users', user.uid, 'farms')
+      );
+      
+      const querySnapshot = await getDocs(farmsQuery);
+      const farmsData = [];
+      const hectaresData = {};
+
+      querySnapshot.forEach((doc) => {
+        const farm = {
+          id: doc.id,
+          ...doc.data()
+        };
+        farmsData.push(farm);
+
+        // Parse hectares from the size field (e.g., "50 hectares" -> 50)
+        const sizeText = farm.size || '';
+        const sizeMatch = sizeText.match(/(\d+)/);
+        const totalHectares = sizeMatch ? parseInt(sizeMatch[1]) : 0;
+        
+        // Use existing usedHectares or initialize to 0
+        const usedHectares = farm.usedHectares || 0;
+        const availableHectares = totalHectares - usedHectares;
+
+        hectaresData[farm.name] = {
+          totalHectares,
+          usedHectares,
+          availableHectares,
+          farmId: doc.id, // Store farm ID for updates
+          farmData: farm // Store entire farm object
+        };
+      });
+
+      // Extract farm locations for dropdown
+      const locations = farmsData.map(farm => farm.name);
+      
+      setFarmLocations(locations);
+      setAvailableHectares(hectaresData);
+      
+    } catch (error) {
+      console.error('Error fetching user farms:', error);
+      // Fallback to empty arrays if fetch fails
+      setFarmLocations([]);
+      setAvailableHectares({});
+    } finally {
+      setLoadingFarms(false);
+    }
+  };
 
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -113,22 +201,81 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
       if (!formData.name.trim()) newErrors.name = 'Crop name is required';
       if (!formData.type.trim()) newErrors.type = 'Crop type is required';
       if (!formData.farmLocation.trim()) newErrors.farmLocation = 'Farm location is required';
+      if (!formData.hectares || formData.hectares <= 0) newErrors.hectares = 'Please enter a valid hectare amount';
+      
+      // Check if hectares exceed available space
+      if (formData.farmLocation && formData.hectares > 0) {
+        const available = availableHectares[formData.farmLocation]?.availableHectares || 0;
+        if (formData.hectares > available) {
+          newErrors.hectares = `Only ${available} hectares available at ${formData.farmLocation}. Please reduce the amount.`;
+        }
+      }
     }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validateForm()) return;
     
-    const cropData = {
-      ...formData,
-      image: formData.image || CROP_TYPES.find(crop => crop.name === formData.type)?.image
-    };
-    
-    onSave(cropData);
-    handleClose();
+    try {
+      // Update farm hectares in Firestore
+      if (!isEditing && formData.farmLocation && formData.hectares > 0) {
+        await updateFarmHectares(formData.farmLocation, formData.hectares);
+      }
+      
+      const cropData = {
+        ...formData,
+        image: formData.image || CROP_TYPES.find(crop => crop.name === formData.type)?.image,
+        createdAt: editCrop?.createdAt || new Date(),
+        updatedAt: new Date()
+      };
+      
+      onSave(cropData);
+      handleClose();
+    } catch (error) {
+      Alert.alert('Error', 'Failed to save crop. Please try again.');
+      console.error('Error saving crop:', error);
+    }
+  };
+
+  const updateFarmHectares = async (farmName, hectaresToUse) => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const farmData = availableHectares[farmName];
+      if (!farmData) {
+        console.error('Farm data not found for:', farmName);
+        return;
+      }
+
+      const farmRef = doc(firestore, 'users', user.uid, 'farms', farmData.farmId);
+      
+      const updatedUsedHectares = (farmData.usedHectares || 0) + hectaresToUse;
+      const updatedAvailableHectares = farmData.totalHectares - updatedUsedHectares;
+
+      await updateDoc(farmRef, {
+        usedHectares: updatedUsedHectares,
+        availableHectares: updatedAvailableHectares,
+        updatedAt: new Date()
+      });
+
+      // Update local state
+      setAvailableHectares(prev => ({
+        ...prev,
+        [farmName]: {
+          ...prev[farmName],
+          usedHectares: updatedUsedHectares,
+          availableHectares: updatedAvailableHectares
+        }
+      }));
+
+    } catch (error) {
+      console.error('Error updating farm hectares:', error);
+      throw error;
+    }
   };
 
   const handleClose = () => {
@@ -138,10 +285,13 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
       growthStage: 50,
       healthStatus: 'good',
       farmLocation: '',
+      hectares: 0,
       image: CROP_TYPES[0]?.image
     });
     setErrors({});
     setShowLocationDropdown(false);
+    setShowCropNameSuggestions(false);
+    setSelectedCropType(null);
     onClose();
   };
 
@@ -149,6 +299,16 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     if (!isEditing) {
       updateField('type', cropType.name);
       updateField('image', cropType.image);
+      setSelectedCropType(cropType);
+      setShowCropNameSuggestions(true);
+    }
+  };
+
+  const handleCropNameSelect = (cropSuggestion) => {
+    if (!isEditing) {
+      updateField('name', cropSuggestion.name);
+      updateField('image', cropSuggestion.image); // Set the specific crop image
+      setShowCropNameSuggestions(false);
     }
   };
 
@@ -159,12 +319,91 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     }
   };
 
+  const FarmLocationField = () => {
+    if (isEditing) return null; // Hide in edit mode
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Farm Location *</Text>
+          <TouchableOpacity 
+            style={[styles.dropdownInput, errors.farmLocation && styles.inputError]}
+            onPress={() => setShowLocationDropdown(true)}
+          >
+            <Text style={[
+              styles.dropdownInputText,
+              !formData.farmLocation && styles.dropdownInputPlaceholder
+            ]}>
+              {formData.farmLocation || "Select farm location"}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
+          </TouchableOpacity>
+          
+          {formData.farmLocation && availableHectares[formData.farmLocation] && (
+            <View style={styles.hectareDetails}>
+              <Text style={styles.hectareInfo}>
+                Available: {availableHectares[formData.farmLocation].availableHectares} hectares
+              </Text>
+              <Text style={styles.hectareSubInfo}>
+                Total: {availableHectares[formData.farmLocation].totalHectares} hectares • 
+                Used: {availableHectares[formData.farmLocation].usedHectares} hectares
+              </Text>
+            </View>
+          )}
+          
+          {farmLocations.length === 0 && !loadingFarms && (
+            <Text style={styles.noFarmsText}>
+              No farms found. Please add farms in Farm Details first.
+            </Text>
+          )}
+          
+          {errors.farmLocation && <Text style={styles.errorText}>{errors.farmLocation}</Text>}
+        </View>
+      </View>
+    );
+  };
+
+  const HectareInputField = () => {
+    if (isEditing) return null; // Hide in edit mode
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Hectares to Use *</Text>
+          <TextInput
+            style={[styles.input, errors.hectares && styles.inputError]}
+            value={formData.hectares.toString()}
+            onChangeText={(text) => {
+              const hectares = parseFloat(text) || 0;
+              updateField('hectares', hectares);
+            }}
+            placeholder="Enter hectares"
+            keyboardType="numeric"
+            returnKeyType="done"
+          />
+          {formData.farmLocation && availableHectares[formData.farmLocation] && (
+            <Text style={[
+              styles.hectareWarning,
+              formData.hectares > availableHectares[formData.farmLocation].availableHectares && styles.hectareWarningError
+            ]}>
+              {formData.hectares > availableHectares[formData.farmLocation].availableHectares 
+                ? `Exceeds available hectares by ${formData.hectares - availableHectares[formData.farmLocation].availableHectares}`
+                : `${availableHectares[formData.farmLocation].availableHectares - formData.hectares} hectares remaining`
+              }
+            </Text>
+          )}
+          {errors.hectares && <Text style={styles.errorText}>{errors.hectares}</Text>}
+        </View>
+      </View>
+    );
+  };
+
   const CropTypeGrid = () => {
     if (isEditing) return null; // Hide in edit mode
     
     return (
       <View style={styles.cropTypeSection}>
-        <Text style={styles.sectionLabel}>Select Crop Type</Text>
+        <Text style={styles.sectionLabel}>Select Crop Type *</Text>
         <View style={styles.cropTypeGrid}>
           {CROP_TYPES.map((cropType) => (
             <TouchableOpacity
@@ -180,6 +419,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
                   source={{ uri: cropType.image }} 
                   style={styles.cropImage}
                   resizeMode="cover"
+                  onError={(e) => console.log('Image load error:', cropType.name, e.nativeEvent.error)}
                 />
                 <View style={styles.cropImageOverlay} />
                 <Text style={styles.cropTypeName}>{cropType.name}</Text>
@@ -188,6 +428,35 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           ))}
         </View>
         {errors.type && <Text style={styles.errorText}>{errors.type}</Text>}
+      </View>
+    );
+  };
+
+  const CropNameField = () => {
+    if (isEditing) return null; // Hide in edit mode
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Crop Name *</Text>
+          <TouchableOpacity 
+            style={[styles.input, errors.name && styles.inputError]}
+            onPress={() => {
+              if (formData.type) {
+                setShowCropNameSuggestions(true);
+              }
+            }}
+          >
+            <Text style={[
+              styles.cropNameInputText,
+              !formData.name && styles.cropNameInputPlaceholder
+            ]}>
+              {formData.name || "Select crop name"}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
+          </TouchableOpacity>
+          {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
+        </View>
       </View>
     );
   };
@@ -276,53 +545,6 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     );
   };
 
-  const DropdownField = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.section}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Farm Location</Text>
-          <TouchableOpacity 
-            style={[styles.dropdownInput, errors.farmLocation && styles.inputError]}
-            onPress={() => setShowLocationDropdown(true)}
-          >
-            <Text style={[
-              styles.dropdownInputText,
-              !formData.farmLocation && styles.dropdownInputPlaceholder
-            ]}>
-              {formData.farmLocation || "Select farm location"}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color="#4CAF50" />
-          </TouchableOpacity>
-          {errors.farmLocation && <Text style={styles.errorText}>{errors.farmLocation}</Text>}
-        </View>
-      </View>
-    );
-  };
-
-  const CropNameField = () => {
-    if (isEditing) return null; // Hide in edit mode
-    
-    return (
-      <View style={styles.section}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Crop Name</Text>
-          <TextInput
-            style={[styles.input, errors.name && styles.inputError]}
-            value={formData.name}
-            onChangeText={(text) => updateField('name', text)}
-            placeholder="e.g., Wheat Field A"
-            onSubmitEditing={() => {}}
-            blurOnSubmit={false}
-            returnKeyType="next"
-          />
-          {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
-        </View>
-      </View>
-    );
-  };
-
   const DropdownModal = ({ 
     visible, 
     title, 
@@ -371,6 +593,54 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
     );
   };
 
+  const CropNameSuggestionsModal = () => {
+    if (!showCropNameSuggestions || !selectedCropType) return null;
+
+    return (
+      <Modal visible={showCropNameSuggestions} transparent animationType="slide" onRequestClose={() => setShowCropNameSuggestions(false)}>
+        <View style={styles.dropdownOverlay}>
+          <View style={styles.dropdownContainer}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>Select {selectedCropType.name} Variety</Text>
+              <TouchableOpacity onPress={() => setShowCropNameSuggestions(false)} style={styles.dropdownClose}>
+                <Ionicons name="close" size={24} color="#2E2E2E" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.dropdownContent}>
+              {selectedCropType.suggestions.map((cropSuggestion, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.dropdownOption,
+                    formData.name === cropSuggestion.name && styles.dropdownOptionSelected
+                  ]}
+                  onPress={() => handleCropNameSelect(cropSuggestion)}
+                >
+                  <View style={styles.cropSuggestionContent}>
+                    <Image 
+                      source={{ uri: cropSuggestion.image }} 
+                      style={styles.cropSuggestionImage}
+                      resizeMode="cover"
+                    />
+                    <Text style={[
+                      styles.dropdownOptionText,
+                      formData.name === cropSuggestion.name && styles.dropdownOptionTextSelected
+                    ]}>
+                      {cropSuggestion.name}
+                    </Text>
+                  </View>
+                  {formData.name === cropSuggestion.name && (
+                    <Ionicons name="checkmark" size={20} color="#4CAF50" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={styles.modalContainer}>
@@ -385,9 +655,9 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
             onPress={handleSave}
             style={[
               styles.saveButton,
-              (!isEditing && (!formData.name || !formData.type || !formData.farmLocation)) && styles.saveButtonDisabled
+              (!isEditing && (!formData.name || !formData.type || !formData.farmLocation || !formData.hectares)) && styles.saveButtonDisabled
             ]}
-            disabled={!isEditing && (!formData.name || !formData.type || !formData.farmLocation)}
+            disabled={!isEditing && (!formData.name || !formData.type || !formData.farmLocation || !formData.hectares)}
           >
             <Text style={styles.saveButtonText}>
               {isEditing ? 'Update' : 'Add Crop'}
@@ -403,9 +673,17 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
           {/* Only show these fields when adding new crop */}
           {!isEditing && (
             <>
-              <CropNameField />
+              {/* Farm Location First */}
+              <FarmLocationField />
+              
+              {/* Hectare Input */}
+              <HectareInputField />
+              
+              {/* Crop Type Selection */}
               <CropTypeGrid />
-              <DropdownField />
+              
+              {/* Crop Name Selection */}
+              <CropNameField />
             </>
           )}
 
@@ -419,14 +697,17 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop }) => {
 
         {/* Location Dropdown Modal - Only show when not editing */}
         {!isEditing && (
-          <DropdownModal
-            visible={showLocationDropdown}
-            title="Select Farm Location"
-            options={FARM_LOCATIONS}
-            selectedValue={formData.farmLocation}
-            onSelect={handleLocationSelect}
-            onClose={() => setShowLocationDropdown(false)}
-          />
+          <>
+            <DropdownModal
+              visible={showLocationDropdown}
+              title="Select Farm Location"
+              options={farmLocations}
+              selectedValue={formData.farmLocation}
+              onSelect={handleLocationSelect}
+              onClose={() => setShowLocationDropdown(false)}
+            />
+            <CropNameSuggestionsModal />
+          </>
         )}
       </View>
     </Modal>
@@ -495,6 +776,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: '#F8F8F8',
     borderRadius: 12,
     padding: 16,
@@ -510,6 +794,13 @@ const styles = StyleSheet.create({
     color: '#F44336', 
     fontSize: 12, 
     marginTop: 4 
+  },
+  cropNameInputText: { 
+    fontSize: 16, 
+    color: '#2E2E2E' 
+  },
+  cropNameInputPlaceholder: { 
+    color: '#9B9B9B' 
   },
   cropTypeSection: {
     backgroundColor: 'white',
@@ -648,10 +939,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#2E2E2E',
     flex: 1,
+    marginLeft: 12,
   },
   dropdownOptionTextSelected: {
     color: '#4CAF50',
     fontWeight: '500',
+  },
+  cropSuggestionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  cropSuggestionImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
   },
   growthStageSection: {
     backgroundColor: 'white',
@@ -763,6 +1065,34 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#2E2E2E',
     textAlign: 'center',
+  },
+  hectareDetails: {
+    marginTop: 4,
+  },
+  hectareInfo: {
+    fontSize: 12,
+    color: '#4CAF50',
+    fontWeight: '500',
+  },
+  hectareSubInfo: {
+    fontSize: 10,
+    color: '#666',
+    marginTop: 2,
+  },
+  hectareWarning: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  hectareWarningError: {
+    color: '#F44336',
+    fontWeight: '500',
+  },
+  noFarmsText: {
+    fontSize: 12,
+    color: '#FF6B6B',
+    marginTop: 4,
+    fontStyle: 'italic',
   },
 });
 
