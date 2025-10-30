@@ -106,8 +106,8 @@ export const SORT_OPTIONS = {
 };
 
 export const STORAGE_KEYS = {
-  CROPS_DATA: '@mycrops_data',
-  SYNC_QUEUE: '@mycrops_sync_queue'
+  CROPS_DATA: '@user_crops',
+  SYNC_QUEUE: '@crops_sync_queue'
 };
 
 // Helper to get all crop type examples

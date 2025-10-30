@@ -29,7 +29,7 @@ import ProfileMenuItem from './components/ProfileMenuItem';
 // Firebase imports
 import { auth } from '../../firebase';
 import { signOut } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, updateDoc, collection, query, getDocs } from 'firebase/firestore';
 import { firestore } from '../../firebase';
 
 // ADD THIS IMPORT
@@ -150,14 +150,30 @@ const ProfileScreen = () => {
   // Fetch farm count from user's farms collection
   const fetchFarmCount = async (userId) => {
     try {
-      // This would need to be implemented based on your Firestore structure
-      // For now, I'll set a placeholder - you'll need to adjust this
-      setFarmCount(1); // Default to 1, update based on actual data
+      const farmsQuery = query(collection(firestore, 'users', userId, 'farms'));
+      const querySnapshot = await getDocs(farmsQuery);
+      setFarmCount(querySnapshot.size);
     } catch (error) {
       console.error("Error fetching farm count:", error);
       setFarmCount(0);
     }
   };
+
+  useEffect(() => {
+  const user = auth.currentUser;
+  if (!user) return;
+
+  const farmsQuery = query(collection(firestore, 'users', user.uid, 'farms'));
+  
+  const unsubscribe = onSnapshot(farmsQuery, (snapshot) => {
+    setFarmCount(snapshot.size);
+  }, (error) => {
+    console.error("Error listening to farm count:", error);
+    setFarmCount(0);
+  });
+
+  return () => unsubscribe();
+  }, []);
 
   // Update active section based on scroll position
   useEffect(() => {
