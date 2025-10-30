@@ -96,7 +96,7 @@ const SubscriptionScreen = () => {
     },
     premium: {
       name: 'Premium',
-      price: billingCycle === 'monthly' ? 'R99' : 'R999',
+      price: billingCycle === 'monthly' ? 'R49' : 'R499',
       period: billingCycle === 'monthly' ? 'per month' : 'per year',
       description: 'Advanced farming tools',
       features: [
