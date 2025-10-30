@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { IRRIGATION_STATUS, GROWTH_STAGES } from '../utils/constants';
+
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 const CropSummaryModal = ({ visible, crop, onClose }) => {
@@ -67,35 +67,33 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
     }
   }, [visible]);
 
+  // Early return if no crop
   if (!crop) return null;
 
-const irrigationConfig = IRRIGATION_STATUS[crop.irrigationStatus?.toUpperCase() || 'ADEQUATE'] || IRRIGATION_STATUS.ADEQUATE;
-  const getGrowthProgress = () => {
-    const stages = Object.values(GROWTH_STAGES);
-    const currentIndex = stages.indexOf(crop.growthStage);
-    return ((currentIndex + 1) / stages.length) * 100;
+  // Format Firebase timestamp
+  const formatFirebaseDate = (timestamp) => {
+    if (!timestamp || !timestamp.seconds) return 'Not set';
+    try {
+      const date = new Date(timestamp.seconds * 1000);
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    } catch (error) {
+      return 'Date error';
+    }
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'Not set';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
+  // Get progress color based on growth stage
+  const getProgressColor = (percentage) => {
+    if (percentage < 20) return '#EF4444';
+    if (percentage < 50) return '#F59E0B';
+    if (percentage < 90) return '#10B981';
+    return '#047857';
   };
 
-  const getDaysUntilHarvest = () => {
-    if (!crop.expectedHarvestDate) return null;
-    const harvestDate = new Date(crop.expectedHarvestDate);
-    const today = new Date();
-    const diffTime = harvestDate - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };
-
-  const daysUntilHarvest = getDaysUntilHarvest();
+  const progressColor = getProgressColor(crop.growthStage);
 
   return (
     <Modal
@@ -119,9 +117,8 @@ const irrigationConfig = IRRIGATION_STATUS[crop.irrigationStatus?.toUpperCase() 
             ]}
           >
             <LinearGradient
-              colors={['rgba(76, 175, 80, 0.4)', 'rgba(76, 175, 80, 0.2)', 'rgba(76, 175, 80, 0.1)']}
+              colors={['rgba(76, 175, 80, 0.6)', 'rgba(76, 175, 80, 0.3)', 'rgba(76, 175, 80, 0.1)']}
               style={styles.gradient}
-              blurRadius={20}
             />
           </Animated.View>
           
@@ -139,129 +136,182 @@ const irrigationConfig = IRRIGATION_STATUS[crop.irrigationStatus?.toUpperCase() 
           >
             {/* White Content Card */}
             <View style={styles.contentCard}>
-              <TouchableOpacity 
-                style={styles.closeButton}
-                onPress={onClose}
+              {/* Header with gradient */}
+              <LinearGradient
+                colors={['#4CAF50', '#45a049']}
+                style={styles.headerGradient}
               >
-                <Ionicons name="close" size={24} color="#2E2E2E" />
-              </TouchableOpacity>
+                <TouchableOpacity 
+                  style={styles.closeButton}
+                  onPress={onClose}
+                >
+                  <Ionicons name="close" size={24} color="#FFFFFF" />
+                </TouchableOpacity>
+
+                <View style={styles.headerContent}>
+                  <View style={styles.cropIcon}>
+                    <MaterialCommunityIcons name="sprout" size={32} color="#FFFFFF" />
+                  </View>
+                  <View style={styles.titleContainer}>
+                    <Text style={styles.cropName}>{crop.cropName}</Text>
+                    <Text style={styles.cropType}>{crop.cropTypeName}</Text>
+                  </View>
+                </View>
+              </LinearGradient>
 
               <ScrollView 
                 style={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.scrollContentContainer}
               >
-                {/* Crop Image/Emoji Header */}
-                <View style={styles.headerSection}>
-                  <Text style={styles.cropEmoji}>{crop.image}</Text>
-                  <View style={styles.titleContainer}>
-                    <Text style={styles.cropName}>{crop.name}</Text>
-                   
+                {/* Quick Stats Cards */}
+                <View style={styles.statsCards}>
+                  <View style={[styles.statCard, { backgroundColor: '#E8F5E8' }]}>
+                    <MaterialCommunityIcons name="chart-line" size={24} color={progressColor} />
+                    <Text style={styles.statCardValue}>{crop.growthStage}%</Text>
+                    <Text style={styles.statCardLabel}>Growth</Text>
                   </View>
-                  <View style={[styles.healthBadge, { backgroundColor: irrigationConfig.color }]}>
-                    <Ionicons name={irrigationConfig.icon} size={16} color="#FFFFFF" />
-                    <Text style={styles.healthText}>{irrigationConfig.label}</Text>
+                  <View style={[styles.statCard, { backgroundColor: '#E3F2FD' }]}>
+                    <MaterialCommunityIcons name="texture-box" size={24} color="#2196F3" />
+                    <Text style={styles.statCardValue}>{crop.area}</Text>
+                    <Text style={styles.statCardLabel}>Hectares</Text>
                   </View>
-                </View>
-
-                {/* Quick Stats */}
-                <View style={styles.statsSection}>
-                  <View style={styles.statItem}>
-                    <MaterialCommunityIcons name="sprout" size={20} color="#4CAF50" />
-                    <Text style={styles.statValue}>{crop.growthStage}</Text>
-                    <Text style={styles.statLabel}>Growth Stage</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <MaterialCommunityIcons name="calendar" size={20} color="#4CAF50" />
-                    <Text style={styles.statValue}>
-                      {daysUntilHarvest ? `${daysUntilHarvest}d` : 'N/A'}
-                    </Text>
-                    <Text style={styles.statLabel}>To Harvest</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <MaterialCommunityIcons name="tape-measure" size={20} color="#4CAF50" />
-                    <Text style={styles.statValue}>{crop.area}</Text>
-                    <Text style={styles.statLabel}>Area</Text>
+                  <View style={[styles.statCard, { backgroundColor: '#FFF3E0' }]}>
+                    <MaterialCommunityIcons name="farm" size={24} color="#FF9800" />
+                    <Text style={styles.statCardValue}>{crop.farmName}</Text>
+                    <Text style={styles.statCardLabel}>Farm</Text>
                   </View>
                 </View>
 
-                {/* Growth Progress */}
+                {/* Growth Progress Section */}
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Growth Progress</Text>
+                  <View style={styles.sectionHeader}>
+                    <MaterialCommunityIcons name="progress-clock" size={20} color="#4CAF50" />
+                    <Text style={styles.sectionTitle}>Growth Progress</Text>
+                  </View>
                   <View style={styles.progressContainer}>
+                    <View style={styles.progressHeader}>
+                      <Text style={styles.progressLabel}>Current Stage</Text>
+                      <Text style={[styles.progressPercentage, { color: progressColor }]}>
+                        {crop.growthStage}%
+                      </Text>
+                    </View>
                     <View style={styles.progressBar}>
                       <View 
                         style={[
                           styles.progressFill,
-                          { width: `${getGrowthProgress()}%`, backgroundColor: irrigationConfig.color }
+                          { 
+                            width: `${Math.min(crop.growthStage, 100)}%`,
+                            backgroundColor: progressColor
+                          }
                         ]} 
                       />
                     </View>
-                    <Text style={styles.progressText}>
-                      {Math.round(getGrowthProgress())}% complete
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Location & Details */}
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Location & Details</Text>
-                  <View style={styles.detailGrid}>
-                    <View style={styles.detailItem}>
-                      <Ionicons name="business" size={18} color="#666" />
-                      <Text style={styles.detailLabel}>Farm</Text>
-                      <Text style={styles.detailValue}>{crop.location}</Text>
-                    </View>
-                    <View style={styles.detailItem}>
-                      <MaterialCommunityIcons name="sprout" size={18} color="#666" />
-                      <Text style={styles.detailLabel}>Type</Text>
-                      <Text style={styles.detailValue}>{crop.type}</Text>
-                    </View>
-                    <View style={styles.detailItem}>
-                      <MaterialCommunityIcons name="soil" size={18} color="#666" />
-                      <Text style={styles.detailLabel}>Soil</Text>
-                      <Text style={styles.detailValue}>{crop.soilType}</Text>
-                    </View>
-                    <View style={styles.detailItem}>
-                      <Ionicons name="location" size={18} color="#666" />
-                      <Text style={styles.detailLabel}>Field</Text>
-                      <Text style={styles.detailValue}>{crop.area}</Text>
+                    <View style={styles.progressStages}>
+                      <Text style={styles.progressStageText}>Planted</Text>
+                      <Text style={styles.progressStageText}>Growing</Text>
+                      <Text style={styles.progressStageText}>Mature</Text>
+                      <Text style={styles.progressStageText}>Ready</Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Dates */}
+                {/* Crop Details Section */}
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Important Dates</Text>
-                  <View style={styles.dateItem}>
-                    <MaterialCommunityIcons name="calendar-arrow-right" size={20} color="#4CAF50" />
-                    <View style={styles.dateTextContainer}>
-                      <Text style={styles.dateLabel}>Planted On</Text>
-                      <Text style={styles.dateValue}>{formatDate(crop.plantedDate)}</Text>
+                  <View style={styles.sectionHeader}>
+                    <MaterialCommunityIcons name="information" size={20} color="#4CAF50" />
+                    <Text style={styles.sectionTitle}>Crop Details</Text>
+                  </View>
+                  <View style={styles.detailsGrid}>
+                    <View style={styles.detailItem}>
+                      <View style={styles.detailIcon}>
+                        <MaterialCommunityIcons name="sprout" size={18} color="#666" />
+                      </View>
+                      <View style={styles.detailContent}>
+                        <Text style={styles.detailLabel}>Crop Type</Text>
+                        <Text style={styles.detailValue}>{crop.cropTypeName}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <View style={styles.detailIcon}>
+                        <MaterialCommunityIcons name="tag" size={18} color="#666" />
+                      </View>
+                      <View style={styles.detailContent}>
+                        <Text style={styles.detailLabel}>Category</Text>
+                        <Text style={styles.detailValue}>{crop.cropType}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <View style={styles.detailIcon}>
+                        <Ionicons name="business" size={18} color="#666" />
+                      </View>
+                      <View style={styles.detailContent}>
+                        <Text style={styles.detailLabel}>Farm Name</Text>
+                        <Text style={styles.detailValue}>{crop.farmName}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <View style={styles.detailIcon}>
+                        <Ionicons name="location" size={18} color="#666" />
+                      </View>
+                      <View style={styles.detailContent}>
+                        <Text style={styles.detailLabel}>Farm ID</Text>
+                        <Text style={styles.detailValue} numberOfLines={1} ellipsizeMode="middle">
+                          {crop.farmId?.substring(0, 8)}...
+                        </Text>
+                      </View>
                     </View>
                   </View>
-                  <View style={styles.dateItem}>
-                    <MaterialCommunityIcons name="calendar-check" size={20} color="#FF9800" />
-                    <View style={styles.dateTextContainer}>
-                      <Text style={styles.dateLabel}>Expected Harvest</Text>
-                      <Text style={styles.dateValue}>
-                        {crop.expectedHarvestDate ? formatDate(crop.expectedHarvestDate) : 'Not set'}
+                </View>
+
+                {/* Timeline Section */}
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <MaterialCommunityIcons name="timeline" size={20} color="#4CAF50" />
+                    <Text style={styles.sectionTitle}>Timeline</Text>
+                  </View>
+                  <View style={styles.timeline}>
+                    <View style={styles.timelineItem}>
+                      <View style={[styles.timelineDot, { backgroundColor: '#4CAF50' }]} />
+                      <View style={styles.timelineContent}>
+                        <Text style={styles.timelineLabel}>Created</Text>
+                        <Text style={styles.timelineValue}>{formatFirebaseDate(crop.createdAt)}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.timelineItem}>
+                      <View style={[styles.timelineDot, { backgroundColor: '#FF9800' }]} />
+                      <View style={styles.timelineContent}>
+                        <Text style={styles.timelineLabel}>Last Updated</Text>
+                        <Text style={styles.timelineValue}>{formatFirebaseDate(crop.updatedAt)}</Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Technical Info Section */}
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <MaterialCommunityIcons name="code-tags" size={20} color="#4CAF50" />
+                    <Text style={styles.sectionTitle}>Technical Information</Text>
+                  </View>
+                  <View style={styles.techInfo}>
+                    <View style={styles.techRow}>
+                      <Text style={styles.techLabel}>Crop ID:</Text>
+                      <Text style={styles.techValue} numberOfLines={1} ellipsizeMode="middle">
+                        {crop.id}
+                      </Text>
+                    </View>
+                    <View style={styles.techRow}>
+                      <Text style={styles.techLabel}>Firebase ID:</Text>
+                      <Text style={styles.techValue} numberOfLines={1} ellipsizeMode="middle">
+                        {crop.firebaseId}
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Notes */}
-                {crop.notes && (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Farmer's Notes</Text>
-                    <View style={styles.notesContainer}>
-                      <Text style={styles.notesText}>{crop.notes}</Text>
-                    </View>
-                  </View>
-                )}
-
                 {/* Bottom spacing */}
-                <View style={{ height: 40 }} />
+                <View style={{ height: 20 }} />
               </ScrollView>
             </View>
           </Animated.View>
@@ -274,7 +324,7 @@ const irrigationConfig = IRRIGATION_STATUS[crop.irrigationStatus?.toUpperCase() 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   backgroundTouchable: {
     flex: 1,
@@ -289,18 +339,22 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     width: '90%',
-    maxWidth: 500,
+    maxWidth: 400,
     maxHeight: '85%',
   },
   contentCard: {
     backgroundColor: 'white',
-    borderRadius: 24,
+    borderRadius: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 10,
     overflow: 'hidden',
+  },
+  headerGradient: {
+    padding: 24,
+    paddingTop: 40,
   },
   closeButton: {
     position: 'absolute',
@@ -310,91 +364,105 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  scrollContent: {
-    flex: 1,
-  },
-  headerSection: {
+  headerContent: {
     alignItems: 'center',
-    padding: 24,
-    paddingTop: 32,
-    backgroundColor: '#F8FCF8',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8F5E8',
   },
-  cropEmoji: {
-    fontSize: 64,
+  cropIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 16,
   },
   titleContainer: {
     alignItems: 'center',
-    marginBottom: 16,
   },
   cropName: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '700',
-    color: '#2E2E2E',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  cropType: {
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.9)',
     textAlign: 'center',
   },
-  healthBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 6,
-  },
-  healthText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  statsSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: 20,
-    backgroundColor: '#F0F7F0',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8F5E8',
-  },
-  statItem: {
-    alignItems: 'center',
+  scrollContent: {
     flex: 1,
   },
-  statValue: {
-    fontSize: 16,
-    fontWeight: '600',
+  scrollContentContainer: {
+    padding: 20,
+  },
+  statsCards: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  statCard: {
+    flex: 1,
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 12,
+    marginHorizontal: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  statCardValue: {
+    fontSize: 18,
+    fontWeight: '700',
     color: '#2E2E2E',
     marginTop: 8,
     marginBottom: 4,
-    textAlign: 'center',
   },
-  statLabel: {
+  statCardLabel: {
     fontSize: 12,
     color: '#7B7B7B',
-    textAlign: 'center',
+    fontWeight: '500',
   },
   section: {
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    marginBottom: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#2E2E2E',
-    marginBottom: 16,
+    marginLeft: 8,
   },
   progressContainer: {
+    backgroundColor: '#F8F9FA',
+    padding: 16,
+    borderRadius: 12,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 12,
+  },
+  progressLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666',
+  },
+  progressPercentage: {
+    fontSize: 16,
+    fontWeight: '700',
   },
   progressBar: {
     width: '100%',
@@ -408,25 +476,45 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 4,
   },
-  progressText: {
-    fontSize: 14,
-    color: '#7B7B7B',
+  progressStages: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  progressStageText: {
+    fontSize: 10,
+    color: '#9B9B9B',
     fontWeight: '500',
   },
-  detailGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -8,
+  detailsGrid: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 16,
   },
   detailItem: {
-    width: '50%',
-    paddingHorizontal: 8,
-    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+  },
+  detailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+  },
+  detailIcon: {
+    width: 32,
+    alignItems: 'center',
+  },
+  detailContent: {
+    flex: 1,
+    marginLeft: 12,
   },
   detailLabel: {
     fontSize: 12,
     color: '#7B7B7B',
-    marginTop: 4,
     marginBottom: 2,
   },
   detailValue: {
@@ -434,34 +522,55 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#2E2E2E',
   },
-  dateItem: {
+  timeline: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 16,
+  },
+  timelineItem: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
   },
-  dateTextContainer: {
+  timelineDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  timelineContent: {
     marginLeft: 12,
     flex: 1,
   },
-  dateLabel: {
-    fontSize: 14,
+  timelineLabel: {
+    fontSize: 12,
     color: '#7B7B7B',
     marginBottom: 2,
   },
-  dateValue: {
-    fontSize: 16,
+  timelineValue: {
+    fontSize: 14,
     fontWeight: '500',
     color: '#2E2E2E',
   },
-  notesContainer: {
-    backgroundColor: '#F8F8F8',
+  techInfo: {
+    backgroundColor: '#F8F9FA',
     borderRadius: 12,
     padding: 16,
   },
-  notesText: {
-    fontSize: 14,
+  techRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  techLabel: {
+    fontSize: 12,
+    color: '#7B7B7B',
+    width: 80,
+  },
+  techValue: {
+    fontSize: 12,
     color: '#2E2E2E',
-    lineHeight: 20,
+    fontFamily: 'monospace',
+    flex: 1,
   },
 });
 
