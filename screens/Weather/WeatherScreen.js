@@ -19,17 +19,31 @@ import { collection, onSnapshot, query } from 'firebase/firestore';
 import { fetchWeatherData } from '../../services/weatherService';
 import { useNotifications } from '../../context/NotificationsContext';
 
+// FIX: Module-level state to persist across component instances
+let persistentWeatherState = {
+  previousData: null,
+  hasNotified: {
+    highTemp: false,
+    lowTemp: false,
+    heavyRain: false,
+    strongWind: false,
+    highHumidity: false,
+    storm: false
+  }
+};
+
 const WeatherScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { addWeatherAlert, addCriticalAlert, generateWeatherAlertsFromData } = useNotifications(); // ADDED: addCriticalAlert and generateWeatherAlertsFromData
+  const { addWeatherAlert, addCriticalAlert, generateWeatherAlertsFromData } = useNotifications();
   const [farms, setFarms] = useState([]);
   const [selectedFarm, setSelectedFarm] = useState(null);
   const [showFarmSelector, setShowFarmSelector] = useState(false);
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const highTempNotifiedRef = useRef(false);
-  const lowTempNotifiedRef = useRef(false);
+
+  // FIX: Use refs that persist across re-renders
+  const notificationStateRef = useRef({ ...persistentWeatherState });
 
   // Fetch user's farms
   useEffect(() => {
@@ -57,11 +71,40 @@ const WeatherScreen = ({ navigation }) => {
     return unsubscribe;
   }, []);
 
-  // ADDED: Enhanced temperature alert system that works with both systems
+  // FIX: Check if weather data has significantly changed
+  const hasWeatherChanged = (newData, oldData) => {
+    if (!oldData) return true; // First time, always trigger
+    
+    const significantChanges = {
+      temperature: Math.abs(newData.temperature - oldData.temperature) >= 2, // 2°C change
+      condition: newData.condition !== oldData.condition,
+      windSpeed: Math.abs(newData.windSpeed - oldData.windSpeed) >= 10, // 10 km/h change
+      precipitation: Math.abs(newData.precipitation - oldData.precipitation) >= 10, // 10mm change
+      humidity: Math.abs(newData.humidity - oldData.humidity) >= 10, // 10% change
+    };
+
+    return Object.values(significantChanges).some(change => change);
+  };
+
+  // FIX: Enhanced temperature alert system with change detection
   const checkTemperatureAlerts = (weatherData) => {
     if (!weatherData) return;
 
     const { temperature, condition, windSpeed, precipitation, humidity } = weatherData;
+    const state = notificationStateRef.current;
+
+    // Check if weather data has significantly changed
+    const weatherChanged = hasWeatherChanged(weatherData, state.previousData);
+    
+    if (!weatherChanged) {
+      console.log('DEBUG: Weather data unchanged, skipping alert check');
+      return;
+    }
+
+    console.log('DEBUG: Weather data changed, checking alerts');
+
+    // Update previous data
+    state.previousData = { ...weatherData };
 
     // NEW: Use the advanced weather alert generator for AlertsScreen
     if (generateWeatherAlertsFromData) {
@@ -69,7 +112,9 @@ const WeatherScreen = ({ navigation }) => {
     }
 
     // KEEP EXISTING: Legacy notification system for NotificationsScreen
-    if (temperature > 28 && !highTempNotifiedRef.current) {
+    if (temperature > 28 && !state.hasNotified.highTemp) {
+      console.log('DEBUG: Sending high temperature notification');
+      
       // EXISTING: Goes to Notifications
       addWeatherAlert(
         `High temperature warning: ${temperature}°C. Consider shading and extra irrigation for your crops.`,
@@ -86,10 +131,12 @@ const WeatherScreen = ({ navigation }) => {
         );
       }
       
-      highTempNotifiedRef.current = true;
-      lowTempNotifiedRef.current = false;
+      state.hasNotified.highTemp = true;
+      state.hasNotified.lowTemp = false;
     } 
-    else if (temperature < 10 && !lowTempNotifiedRef.current) {
+    else if (temperature < 10 && !state.hasNotified.lowTemp) {
+      console.log('DEBUG: Sending low temperature notification');
+      
       // EXISTING: Goes to Notifications
       addWeatherAlert(
         `Low temperature alert: ${temperature}°C. Protect sensitive crops from cold damage.`,
@@ -106,57 +153,100 @@ const WeatherScreen = ({ navigation }) => {
         );
       }
       
-      lowTempNotifiedRef.current = true;
-      highTempNotifiedRef.current = false;
+      state.hasNotified.lowTemp = true;
+      state.hasNotified.highTemp = false;
     }
-    // Reset flags when temperature is in normal range
+    // Reset flags when temperature returns to normal range
     else if (temperature >= 10 && temperature <= 28) {
-      highTempNotifiedRef.current = false;
-      lowTempNotifiedRef.current = false;
+      if (state.hasNotified.highTemp || state.hasNotified.lowTemp) {
+        console.log('DEBUG: Temperature returned to normal, resetting notification state');
+      }
+      state.hasNotified.highTemp = false;
+      state.hasNotified.lowTemp = false;
     }
 
     // NEW: Additional alert conditions for other extreme weather
     if (addCriticalAlert) {
       // Heavy rain alerts
-      if (precipitation > 50) {
+      if (precipitation > 50 && !state.hasNotified.heavyRain) {
+        console.log('DEBUG: Sending heavy rain notification');
         addCriticalAlert(
           'Heavy Rain Warning',
           `Heavy rainfall (${precipitation}mm) expected. Risk of flooding and soil erosion.`,
           'critical',
           'weather'
         );
+        state.hasNotified.heavyRain = true;
+      } else if (precipitation <= 50 && state.hasNotified.heavyRain) {
+        console.log('DEBUG: Rain level normalized, resetting heavy rain notification');
+        state.hasNotified.heavyRain = false;
       }
       
       // Strong wind alerts
-      if (windSpeed > 50) {
+      if (windSpeed > 50 && !state.hasNotified.strongWind) {
+        console.log('DEBUG: Sending strong wind notification');
         addCriticalAlert(
           'Storm Warning',
           `Very strong winds (${windSpeed} km/h). Secure equipment and structures.`,
           'critical',
           'weather'
         );
+        state.hasNotified.strongWind = true;
+      } else if (windSpeed <= 50 && state.hasNotified.strongWind) {
+        console.log('DEBUG: Wind speed normalized, resetting strong wind notification');
+        state.hasNotified.strongWind = false;
       }
       
       // Extreme humidity alerts
-      if (humidity > 90) {
+      if (humidity > 90 && !state.hasNotified.highHumidity) {
+        console.log('DEBUG: Sending high humidity notification');
         addCriticalAlert(
           'High Humidity Alert',
           `Very high humidity (${humidity}%). High risk of fungal diseases.`,
           'high',
           'weather'
         );
+        state.hasNotified.highHumidity = true;
+      } else if (humidity <= 90 && state.hasNotified.highHumidity) {
+        console.log('DEBUG: Humidity normalized, resetting high humidity notification');
+        state.hasNotified.highHumidity = false;
       }
       
       // Storm condition alerts
-      if (condition?.toLowerCase().includes('storm')) {
+      if (condition?.toLowerCase().includes('storm') && !state.hasNotified.storm) {
+        console.log('DEBUG: Sending storm notification');
         addCriticalAlert(
           'Thunderstorm Alert',
           'Thunderstorms expected. Secure equipment and prepare for power outages.',
           'critical',
           'weather'
         );
+        state.hasNotified.storm = true;
+      } else if (!condition?.toLowerCase().includes('storm') && state.hasNotified.storm) {
+        console.log('DEBUG: Storm condition cleared, resetting storm notification');
+        state.hasNotified.storm = false;
       }
     }
+
+    // Update persistent state
+    persistentWeatherState = { ...state };
+  };
+
+  // FIX: Reset notifications when farm changes
+  const resetNotificationState = () => {
+    notificationStateRef.current = {
+      previousData: null,
+      hasNotified: {
+        highTemp: false,
+        lowTemp: false,
+        heavyRain: false,
+        strongWind: false,
+        highHumidity: false,
+        storm: false
+      }
+    };
+    persistentWeatherState = { ...notificationStateRef.current };
+    console.log('DEBUG: Notification state reset for new farm');
   };
 
   // Real weather API call - UPDATED TO USE BOTH ALERT SYSTEMS
@@ -179,10 +269,31 @@ const WeatherScreen = ({ navigation }) => {
   };
 
   const handleFarmSelect = (farm) => {
+    // FIX: Reset notification state when switching farms
+    resetNotificationState();
     setSelectedFarm(farm);
     setShowFarmSelector(false);
     fetchRealWeatherData(farm.location);
   };
+
+  // FIX: Initialize notification state from persistent storage
+  useEffect(() => {
+    // Restore persistent state when component mounts
+    notificationStateRef.current = { ...persistentWeatherState };
+    console.log('DEBUG: Notification state restored from persistent storage');
+  }, []);
+
+  // FIX: Fetch fresh data when screen comes into focus
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      console.log('WeatherScreen focused - fetching fresh weather data');
+      if (selectedFarm) {
+        fetchRealWeatherData(selectedFarm.location);
+      }
+    });
+
+    return unsubscribe;
+  }, [navigation, selectedFarm]);
 
   const getWeatherIcon = (condition) => {
     const conditionIcons = {
@@ -469,7 +580,8 @@ const WeatherScreen = ({ navigation }) => {
   );
 };
 
-// ... (keep ALL your existing styles EXACTLY the same - no changes needed)
+// ... (keep ALL your existing styles EXACTLY the same)
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
