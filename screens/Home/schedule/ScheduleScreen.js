@@ -22,19 +22,22 @@ import ScheduleModal from './components/ScheduleModal';
 // Storage
 import { saveSchedule, getSchedules, setupSchedulesListener } from './utils/storage';
 
-// NOTIFICATIONS
+// NOTIFICATIONS & CROPS
 import { useNotifications } from '../../../context/NotificationsContext';
+import { useCrops } from '../MyCrops/hooks/useCrops'; // Import crops hook
 
 const ScheduleScreen = () => {
   const navigation = useNavigation();
   const { addCropScheduleNotification } = useNotifications();
+  const { crops } = useCrops(); // Get crops from MyCrops
+  
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [schedules, setSchedules] = useState([]);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [activeTab, setActiveTab] = useState('calendar');
   const [isOnline, setIsOnline] = useState(true);
-  const [isSaving, setIsSaving] = useState(false); // Add loading state
+  const [isSaving, setIsSaving] = useState(false);
   
   const unsubscribeRef = useRef(null);
 
@@ -315,7 +318,7 @@ const ScheduleScreen = () => {
         <Ionicons name="add" size={28} color="#ffffff" />
       </TouchableOpacity>
 
-      {/* Schedule Modal - pass the isSaving state to disable form while saving */}
+      {/* Schedule Modal - pass crops and isSaving state */}
       <ScheduleModal
         visible={isModalVisible}
         onClose={() => {
@@ -327,7 +330,8 @@ const ScheduleScreen = () => {
         onSave={handleSaveSchedule}
         initialData={selectedSchedule}
         selectedDate={selectedDate}
-        isSaving={isSaving} // Pass loading state to modal
+        isSaving={isSaving}
+        crops={crops} // Pass crops to modal for selection
       />
     </View>
   );
