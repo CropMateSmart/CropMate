@@ -21,10 +21,10 @@ const FARM_STORAGE_KEY = '@user_farms';
 const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }) => {
   const isEditing = !!editCrop;
   
-  // Step management
-  const [currentStep, setCurrentStep] = useState(1); // 1: Farm, 2: Type, 3: Details
+  // Step management - Start at step 3 if editing
+  const [currentStep, setCurrentStep] = useState(isEditing ? 3 : 1);
   
-  // Form data
+  // Form data - Pre-fill with editCrop data if available
   const [formData, setFormData] = useState({
     farmId: editCrop?.farmId || '',
     farmName: editCrop?.farmName || '',
@@ -46,16 +46,33 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
     loadFarms();
   }, []);
 
-  // Reset form when modal opens/closes
+  // Reset form when modal opens/closes OR when editCrop changes
   useEffect(() => {
-    if (visible && !isEditing) {
-      resetForm();
-    } else if (visible && isEditing) {
-      setCurrentStep(3); // Go directly to details for editing
-      const farm = farms.find(f => f.id === editCrop.farmId);
-      setSelectedFarm(farm);
+    if (visible) {
+      if (isEditing) {
+        // Pre-fill form with editCrop data
+        setFormData({
+          farmId: editCrop.farmId || '',
+          farmName: editCrop.farmName || '',
+          cropType: editCrop.cropType || '',
+          cropTypeName: editCrop.cropTypeName || '',
+          cropName: editCrop.cropName || '',
+          area: editCrop.area || '',
+          growthStage: editCrop.growthStage || 0,
+        });
+        
+        // Find and set the selected farm
+        const farm = farms.find(f => f.id === editCrop.farmId);
+        if (farm) {
+          setSelectedFarm(farm);
+        }
+        
+        setCurrentStep(3); // Go directly to details for editing
+      } else {
+        resetForm();
+      }
     }
-  }, [visible]);
+  }, [visible, editCrop, farms]);
 
   const loadFarms = async () => {
     try {
@@ -71,11 +88,28 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
         }));
         setFarms(farmsData);
         saveFarmsToStorage(farmsData);
+
+        // If editing, set selected farm after farms load
+        if (isEditing && editCrop?.farmId) {
+          const farm = farmsData.find(f => f.id === editCrop.farmId);
+          if (farm) {
+            setSelectedFarm(farm);
+          }
+        }
       }, async (error) => {
         // If Firestore fails, load from storage
         const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
         if (storedFarms) {
-          setFarms(JSON.parse(storedFarms));
+          const farmsData = JSON.parse(storedFarms);
+          setFarms(farmsData);
+
+          // If editing, set selected farm after farms load
+          if (isEditing && editCrop?.farmId) {
+            const farm = farmsData.find(f => f.id === editCrop.farmId);
+            if (farm) {
+              setSelectedFarm(farm);
+            }
+          }
         }
       });
 
@@ -84,7 +118,16 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
       // Fallback to local storage
       const storedFarms = await AsyncStorage.getItem(FARM_STORAGE_KEY);
       if (storedFarms) {
-        setFarms(JSON.parse(storedFarms));
+        const farmsData = JSON.parse(storedFarms);
+        setFarms(farmsData);
+
+        // If editing, set selected farm after farms load
+        if (isEditing && editCrop?.farmId) {
+          const farm = farmsData.find(f => f.id === editCrop.farmId);
+          if (farm) {
+            setSelectedFarm(farm);
+          }
+        }
       }
     }
   };
@@ -93,6 +136,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
     try {
       await AsyncStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(farmsData));
     } catch (error) {
+      console.error('Error saving farms to storage:', error);
     }
   };
 
@@ -114,7 +158,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
 
   const calculateUsedArea = (farmId) => {
     return existingCrops
-      .filter(crop => crop.farmId === farmId)
+      .filter(crop => crop.farmId === farmId && crop.id !== (editCrop?.id)) // Exclude current crop when editing
       .reduce((total, crop) => total + (parseFloat(crop.area) || 0), 0);
   };
 
@@ -129,7 +173,7 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
   const handleFarmSelect = (farm) => {
     const available = calculateAvailableArea(farm);
     
-    if (available <= 0) {
+    if (available <= 0 && !isEditing) {
       Alert.alert('Farm Full', 'This farm has no available space for new crops.');
       return;
     }
@@ -190,7 +234,10 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
 
     const cropData = {
       ...formData,
-      area: parseFloat(formData.area).toString()
+      area: parseFloat(formData.area).toString(),
+      // Ensure farm data is included
+      farmId: selectedFarm?.id || formData.farmId,
+      farmName: selectedFarm?.name || formData.farmName
     };
 
     onSave(cropData);
@@ -218,11 +265,23 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
     type.examples.some(ex => ex.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  // Get current crop type for display
+  const getCurrentCropType = () => {
+    return Object.values(CROP_TYPES).find(type => type.id === formData.cropType);
+  };
+
   // Render Step 1: Farm Selection
   const renderFarmSelection = () => (
     <View style={styles.stepContainer}>
-      <Text style={styles.stepTitle}>Select Farm</Text>
-      <Text style={styles.stepDescription}>Choose which farm to add your crop to</Text>
+      <Text style={styles.stepTitle}>
+        {isEditing ? 'Change Farm' : 'Select Farm'}
+      </Text>
+      <Text style={styles.stepDescription}>
+        {isEditing ? 
+          `Currently: ${editCrop.farmName}` : 
+          'Choose which farm to add your crop to'
+        }
+      </Text>
 
       {farms.length === 0 ? (
         <View style={styles.emptyState}>
@@ -241,22 +300,34 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
             const availableArea = totalSize - usedArea;
             const usagePercent = totalSize > 0 ? (usedArea / totalSize) * 100 : 0;
 
+            const isCurrentFarm = isEditing && farm.id === editCrop.farmId;
+
             return (
               <TouchableOpacity
                 key={farm.id}
                 style={[
                   styles.farmCard,
-                  availableArea <= 0 && styles.farmCardDisabled
+                  availableArea <= 0 && !isEditing && styles.farmCardDisabled,
+                  isCurrentFarm && styles.currentFarmCard
                 ]}
                 onPress={() => handleFarmSelect(farm)}
-                disabled={availableArea <= 0}
+                disabled={availableArea <= 0 && !isEditing}
               >
                 <View style={styles.farmCardHeader}>
                   <View style={styles.farmCardTitle}>
-                    <Ionicons name="business" size={20} color="#4CAF50" />
+                    <Ionicons 
+                      name="business" 
+                      size={20} 
+                      color={isCurrentFarm ? "#4CAF50" : "#4CAF50"} 
+                    />
                     <Text style={styles.farmName}>{farm.name}</Text>
+                    {isCurrentFarm && (
+                      <View style={styles.currentBadge}>
+                        <Text style={styles.currentBadgeText}>CURRENT</Text>
+                      </View>
+                    )}
                   </View>
-                  {availableArea <= 0 && (
+                  {availableArea <= 0 && !isEditing && (
                     <View style={styles.fullBadge}>
                       <Text style={styles.fullBadgeText}>FULL</Text>
                     </View>
@@ -317,74 +388,115 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
   );
 
   // Render Step 2: Crop Type Selection
-  const renderCropTypeSelection = () => (
-    <View style={styles.stepContainer}>
-      <Text style={styles.stepTitle}>Select Crop Type</Text>
-      <Text style={styles.stepDescription}>
-        Selected Farm: <Text style={styles.highlight}>{selectedFarm?.name}</Text>
-      </Text>
+  const renderCropTypeSelection = () => {
+    const currentCropType = getCurrentCropType();
 
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color="#9B9B9B" style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search crop types..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholderTextColor="#9B9B9B"
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={20} color="#9B9B9B" />
-          </TouchableOpacity>
+    return (
+      <View style={styles.stepContainer}>
+        <Text style={styles.stepTitle}>
+          {isEditing ? 'Change Crop Type' : 'Select Crop Type'}
+        </Text>
+        <Text style={styles.stepDescription}>
+          Selected Farm: <Text style={styles.highlight}>{selectedFarm?.name}</Text>
+          {isEditing && currentCropType && (
+            <Text>
+              {' • '}Current: <Text style={styles.highlight}>{currentCropType.name}</Text>
+            </Text>
+          )}
+        </Text>
+
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <Ionicons name="search" size={20} color="#9B9B9B" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search crop types..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor="#9B9B9B"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={20} color="#9B9B9B" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Current Crop Type Display (for editing) */}
+        {isEditing && currentCropType && (
+          <View style={styles.currentCropTypeContainer}>
+            <Text style={styles.currentCropTypeLabel}>Current Crop Type:</Text>
+            <View style={styles.currentCropTypeCard}>
+              <View style={[styles.cropTypeIconContainer, { backgroundColor: currentCropType.color + '20' }]}>
+                <MaterialCommunityIcons name={currentCropType.icon} size={24} color={currentCropType.color} />
+              </View>
+              <View style={styles.currentCropTypeInfo}>
+                <Text style={styles.currentCropTypeName}>{currentCropType.name}</Text>
+                <Text style={styles.currentCropTypeDescription}>{currentCropType.description}</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Crop Types Horizontal Scroll */}
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          style={styles.cropTypeScroll}
+          contentContainerStyle={styles.cropTypeScrollContent}
+        >
+          {filteredCropTypes.map((type) => {
+            const isCurrentType = isEditing && type.id === formData.cropType;
+            return (
+              <TouchableOpacity
+                key={type.id}
+                style={[
+                  styles.cropTypeCard,
+                  isCurrentType && styles.currentCropTypeCardHighlight
+                ]}
+                onPress={() => handleCropTypeSelect(type)}
+              >
+                <View style={[styles.cropTypeIconContainer, { backgroundColor: type.color + '20' }]}>
+                  <MaterialCommunityIcons name={type.icon} size={32} color={type.color} />
+                </View>
+                <Text style={styles.cropTypeName}>{type.name}</Text>
+                <Text style={styles.cropTypeDescription} numberOfLines={2}>
+                  {type.description}
+                </Text>
+                {isCurrentType && (
+                  <View style={styles.currentTypeBadge}>
+                    <Text style={styles.currentTypeBadgeText}>CURRENT</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {filteredCropTypes.length === 0 && (
+          <View style={styles.noResults}>
+            <Ionicons name="search-outline" size={48} color="#E0E0E0" />
+            <Text style={styles.noResultsText}>No crop types found</Text>
+          </View>
         )}
       </View>
-
-      {/* Crop Types Horizontal Scroll */}
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        style={styles.cropTypeScroll}
-        contentContainerStyle={styles.cropTypeScrollContent}
-      >
-        {filteredCropTypes.map((type) => (
-          <TouchableOpacity
-            key={type.id}
-            style={styles.cropTypeCard}
-            onPress={() => handleCropTypeSelect(type)}
-          >
-            <View style={[styles.cropTypeIconContainer, { backgroundColor: type.color + '20' }]}>
-              <MaterialCommunityIcons name={type.icon} size={32} color={type.color} />
-            </View>
-            <Text style={styles.cropTypeName}>{type.name}</Text>
-            <Text style={styles.cropTypeDescription} numberOfLines={2}>
-              {type.description}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      {filteredCropTypes.length === 0 && (
-        <View style={styles.noResults}>
-          <Ionicons name="search-outline" size={48} color="#E0E0E0" />
-          <Text style={styles.noResultsText}>No crop types found</Text>
-        </View>
-      )}
-    </View>
-  );
+    );
+  };
 
   // Render Step 3: Crop Details
   const renderCropDetails = () => {
     const availableArea = selectedFarm ? calculateAvailableArea(selectedFarm) : 0;
     const currentCropArea = isEditing ? (parseFloat(editCrop.area) || 0) : 0;
     const maxArea = isEditing ? availableArea + currentCropArea : availableArea;
+    const currentCropType = getCurrentCropType();
 
     return (
       <View style={styles.stepContainer}>
-        <Text style={styles.stepTitle}>Crop Details</Text>
+        <Text style={styles.stepTitle}>
+          {isEditing ? 'Edit Crop Details' : 'Crop Details'}
+        </Text>
         <Text style={styles.stepDescription}>
-          {selectedFarm?.name} • {Object.values(CROP_TYPES).find(t => t.id === formData.cropType)?.name}
+          {selectedFarm?.name} • {currentCropType?.name || formData.cropTypeName}
         </Text>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.detailsScroll}>
@@ -425,6 +537,11 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
             </View>
             <Text style={styles.helperText}>
               Available: {maxArea.toFixed(2)} hectares
+              {isEditing && (
+                <Text style={styles.helperNote}>
+                  {' '}(including current crop area)
+                </Text>
+              )}
             </Text>
             {errors.area && <Text style={styles.errorText}>{errors.area}</Text>}
           </View>
@@ -877,6 +994,75 @@ const styles = StyleSheet.create({
     color: '#9B9B9B',
     textAlign: 'center',
     lineHeight: 20,
+  },
+    currentFarmCard: {
+    borderColor: '#4CAF50',
+    borderWidth: 2,
+  },
+  currentBadge: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
+  currentBadgeText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  currentCropTypeContainer: {
+    marginBottom: 16,
+  },
+  currentCropTypeLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666',
+    marginBottom: 8,
+  },
+  currentCropTypeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  currentCropTypeInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  currentCropTypeName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E2E2E',
+    marginBottom: 4,
+  },
+  currentCropTypeDescription: {
+    fontSize: 12,
+    color: '#9B9B9B',
+  },
+  currentCropTypeCardHighlight: {
+    borderColor: '#4CAF50',
+    borderWidth: 2,
+  },
+  currentTypeBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  currentTypeBadgeText: {
+    color: 'white',
+    fontSize: 8,
+    fontWeight: '700',
+  },
+  helperNote: {
+    color: '#666',
+    fontStyle: 'italic',
   },
 });
 

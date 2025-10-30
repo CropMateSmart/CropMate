@@ -45,7 +45,16 @@ const MyCropsScreen = ({ navigation }) => {
   const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Hooks
-  const { crops, loading, addCrop, updateCrop, deleteCrop, getCropStats, refreshCrops } = useCrops();
+  const { 
+    crops, 
+    loading, 
+    isOnline, 
+    addCrop, 
+    updateCrop, 
+    deleteCrop, 
+    syncAllCrops,
+    getCropStats 
+  } = useCrops();
 
   // Filter and sort crops
   const filteredAndSortedCrops = crops
@@ -182,6 +191,13 @@ const MyCropsScreen = ({ navigation }) => {
     }
   };
 
+  const handleSyncPress = async () => {
+    const synced = await syncAllCrops();
+    if (synced) {
+      Alert.alert('Success', `Synced ${synced} operations`);
+    }
+  };
+
   // Render methods
   const renderCropGrid = () => (
     <View style={styles.gridContainer}>
@@ -258,6 +274,15 @@ const MyCropsScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+      {!isOnline && (
+        <View style={styles.offlineBanner}>
+          <Text>You're offline. Changes will sync when you're back online.</Text>
+          <TouchableOpacity onPress={handleSyncPress}>
+            <Text>Sync Now</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       
       {/* Top Gradient Overlay */}
       <LinearGradient
@@ -301,7 +326,6 @@ const MyCropsScreen = ({ navigation }) => {
           refreshControl={
             <RefreshControl
               refreshing={loading}
-              onRefresh={refreshCrops}
               colors={['#47C14B']}
               tintColor="#47C14B"
             />
@@ -337,9 +361,12 @@ const MyCropsScreen = ({ navigation }) => {
       {/* Add/Edit Modal */}
       <AddCropModal
         visible={showAddModal}
-        onClose={handleModalClose}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingCrop(null);
+        }}
         onSave={handleSaveCrop}
-        editCrop={editingCrop}
+        editCrop={editingCrop} // This will pre-fill the form
         existingCrops={crops}
       />
 
