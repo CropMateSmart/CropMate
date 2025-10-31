@@ -4,10 +4,37 @@ import {
   View, 
   Text, 
   TouchableOpacity, 
-  StyleSheet 
+  StyleSheet,
+  Image
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { CROP_TYPES } from '../utils/constants';
+
+// Import crop images
+import cerealsImage from '../CropImages/Cereals.jpeg';
+import vegetablesImage from '../CropImages/Vegetables.jpeg';
+import fruitsImage from '../CropImages/fruits.jpeg';
+import legumesImage from '../CropImages/Legumes.jpeg';
+import rootCropsImage from '../CropImages/Root_Crops.jpeg';
+import oilseedsImage from '../CropImages/Oilseeds.png';
+import fiberCropsImage from '../CropImages/Fiber.png';
+import sugarCropsImage from '../CropImages/Sugar.jpeg';
+import forageCropsImage from '../CropImages/Forage.png';
+import herbsSpicesImage from '../CropImages/Basil.jpeg';
+
+// Map crop types to their images
+const CROP_IMAGES = {
+  cereals: cerealsImage,
+  vegetables: vegetablesImage,
+  fruits: fruitsImage,
+  legumes: legumesImage,
+  root_crops: rootCropsImage,
+  oilseeds: oilseedsImage,
+  fiber_crops: fiberCropsImage,
+  sugar_crops: sugarCropsImage,
+  forage_crops: forageCropsImage,
+  herbs_spices: herbsSpicesImage,
+};
 
 const CropCard = ({ 
   crop, 
@@ -28,6 +55,7 @@ const CropCard = ({
 
   const cropTypeInfo = getCropTypeInfo();
   const glowColor = cropTypeInfo.color;
+  const cropImage = CROP_IMAGES[crop.cropType];
 
   const ProgressBar = ({ value }) => {
     const progressColor = getProgressBarColor(value);
@@ -65,26 +93,45 @@ const CropCard = ({
       ]}>
         {/* Main Card Content */}
         <View style={styles.card}>
-          {/* Header with Crop Type Badge */}
-          <View style={styles.headerSection}>
-            <View style={[styles.cropTypeBadge, { backgroundColor: cropTypeInfo.color + '20' }]}>
-              <MaterialCommunityIcons 
-                name={cropTypeInfo.icon} 
-                size={16} 
-                color={cropTypeInfo.color} 
+          {/* Crop Image Section */}
+          <View style={styles.imageSection}>
+            {cropImage ? (
+              <Image 
+                source={cropImage} 
+                style={styles.cropImage}
+                resizeMode="cover"
               />
-              <Text style={[styles.cropTypeBadgeText, { color: cropTypeInfo.color }]}>
-                {cropTypeInfo.name}
-              </Text>
-            </View>
+            ) : (
+              <View style={[styles.imagePlaceholder, { backgroundColor: cropTypeInfo.color + '20' }]}>
+                <MaterialCommunityIcons 
+                  name={cropTypeInfo.icon} 
+                  size={32} 
+                  color={cropTypeInfo.color} 
+                />
+              </View>
+            )}
           </View>
 
           {/* Content Section */}
           <View style={styles.content}>
+            {/* Header with Crop Type Badge */}
+            <View style={styles.headerSection}>
+              <View style={[styles.cropTypeBadge, { backgroundColor: cropTypeInfo.color + '20' }]}>
+                <MaterialCommunityIcons 
+                  name={cropTypeInfo.icon} 
+                  size={14} 
+                  color={cropTypeInfo.color} 
+                />
+                <Text style={[styles.cropTypeBadgeText, { color: cropTypeInfo.color }]}>
+                  {cropTypeInfo.name}
+                </Text>
+              </View>
+            </View>
+
             {/* Crop Name */}
             <View style={styles.titleSection}>
               <View style={styles.titleRow}>
-                <MaterialCommunityIcons name="sprout" size={18} color="#4CAF50" />
+                <MaterialCommunityIcons name="sprout" size={16} color="#4CAF50" />
                 <Text style={styles.cropName} numberOfLines={1}>
                   {crop.cropName}
                 </Text>
@@ -99,9 +146,9 @@ const CropCard = ({
                   {crop.farmName}
                 </Text>
               </View>
-              <View style={styles.infoRow}>
+              <View style={styles.areaContainer}>
                 <MaterialCommunityIcons name="texture-box" size={14} color="#666" />
-                <Text style={styles.infoText}>
+                <Text style={styles.areaText}>
                   {crop.area} ha
                 </Text>
               </View>
@@ -163,30 +210,40 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     margin: 2,
   },
-  headerSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F5F5F5',
+  imageSection: {
+    height: 180,
+    width: '100%',
   },
-  cropTypeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    gap: 6,
+  cropImage: {
+    width: '100%',
+    height: '100%',
   },
-  cropTypeBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+  imagePlaceholder: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     padding: 16,
     gap: 12,
+  },
+  headerSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cropTypeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+  },
+  cropTypeBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   titleSection: {
     gap: 4,
@@ -194,10 +251,10 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   cropName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     color: '#2E2E2E',
     flex: 1,
@@ -205,7 +262,7 @@ const styles = StyleSheet.create({
   infoSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    alignItems: 'center',
   },
   infoRow: {
     flexDirection: 'row',
@@ -216,7 +273,16 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 13,
     color: '#666',
-    flex: 1,
+  },
+  areaContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  areaText: {
+    fontSize: 13,
+    color: '#666',
+    fontWeight: '600',
   },
   growthSection: {
     gap: 8,

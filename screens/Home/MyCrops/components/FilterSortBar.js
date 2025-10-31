@@ -16,14 +16,15 @@ const FilterSortBar = ({
 
   const filterOptions = [
     { key: FILTER_OPTIONS.ALL, label: 'All Crops', icon: 'leaf' },
-    { key: FILTER_OPTIONS.NEEDS_CARE, label: 'Needs Care', icon: 'alert-circle' },
-    { key: 'vegetable', label: 'Vegetables', icon: 'nutrition' },
-    { key: 'fruit', label: 'Fruits', icon: 'apple' },
+    { key: 'early_stage', label: 'Early Stage', icon: 'flower' },
+    { key: 'late_stage', label: 'Late Stage', icon: 'leaf' },
   ];
 
   const sortOptions = [
     { key: SORT_OPTIONS.NAME, label: 'Name', icon: 'text' },
-    { key: SORT_OPTIONS.HEALTH, label: 'Health Status', icon: 'pulse' },
+    { key: SORT_OPTIONS.AREA, label: 'Highest Hectares', icon: 'resize' },
+    { key: 'lowest_area', label: 'Lowest Hectares', icon: 'resize' },
+    { key: SORT_OPTIONS.GROWTH, label: 'Growth Stage', icon: 'trending-up' },
   ];
 
   const FilterModal = () => (

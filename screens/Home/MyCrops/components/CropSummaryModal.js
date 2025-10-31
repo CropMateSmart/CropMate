@@ -152,10 +152,16 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
                   <View style={styles.cropIcon}>
                     <MaterialCommunityIcons name="sprout" size={32} color="#FFFFFF" />
                   </View>
-                  <View style={styles.titleContainer}>
-                    <Text style={styles.cropName}>{crop.cropName}</Text>
-                    <Text style={styles.cropType}>{crop.cropTypeName}</Text>
-                  </View>
+<View style={styles.titleContainer}>
+  <Text style={styles.cropName}>{crop.cropName}</Text>
+  <Text style={styles.cropType}>{crop.cropTypeName}</Text>
+  {/* crop summary sentence */}
+  <Text style={styles.summarySentence}>
+    Thriving at <Text style={styles.boldText}>{crop.farmName}</Text> with{' '}
+    <Text style={styles.boldText}>{crop.growthStage || 0}%</Text> growth progress 
+    across <Text style={styles.boldText}>{crop.area || 0} hectares</Text> of land.
+  </Text>
+</View>
                 </View>
               </LinearGradient>
 
@@ -572,6 +578,19 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     flex: 1,
   },
+
+  summarySentence: {
+  color: 'rgba(255, 255, 255, 0.9)',
+  fontSize: 14,
+  textAlign: 'center',
+  lineHeight: 20,
+  marginTop: 12,
+  fontWeight: '400',
+},
+boldText: {
+  fontWeight: '700',
+  color: '#FFFFFF',
+},
 });
 
 export default CropSummaryModal;
