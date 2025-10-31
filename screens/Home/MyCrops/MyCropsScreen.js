@@ -18,7 +18,6 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 // Components
 import SearchBar from './components/SearchBar';
 import FilterSortBar from './components/FilterSortBar';
-import ViewToggle from './components/ViewToggle';
 import CropCard from './components/CropCard';
 import AddCropModal from './components/AddCropModal';
 import CropStats from './components/CropStats';
@@ -38,7 +37,6 @@ const MyCropsScreen = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(FILTER_OPTIONS.ALL);
   const [activeSort, setActiveSort] = useState(SORT_OPTIONS.NAME);
-  const [viewMode, setViewMode] = useState('list');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCrop, setEditingCrop] = useState(null);
   const [selectedCrop, setSelectedCrop] = useState(null);
@@ -67,10 +65,12 @@ const MyCropsScreen = ({ navigation }) => {
       const matchesSearch = cropName.toLowerCase().includes(searchTerm) ||
                            farmName.toLowerCase().includes(searchTerm);
       
-      // Filter by farm or type
+      // Filter by stage or type
       const matchesFilter = activeFilter === FILTER_OPTIONS.ALL ? true :
                            activeFilter === FILTER_OPTIONS.BY_FARM ? true :
                            activeFilter === FILTER_OPTIONS.BY_TYPE ? true :
+                           activeFilter === 'early_stage' ? (crop?.growthStage || 0) < 50 :
+                           activeFilter === 'late_stage' ? (crop?.growthStage || 0) >= 50 :
                            crop?.cropType === activeFilter;
 
       return matchesSearch && matchesFilter;
@@ -87,6 +87,9 @@ const MyCropsScreen = ({ navigation }) => {
           
         case SORT_OPTIONS.AREA:
           return (parseFloat(b?.area) || 0) - (parseFloat(a?.area) || 0);
+          
+        case 'lowest_area':
+          return (parseFloat(a?.area) || 0) - (parseFloat(b?.area) || 0);
           
         case SORT_OPTIONS.GROWTH:
           return (b?.growthStage || 0) - (a?.growthStage || 0);
@@ -199,28 +202,6 @@ const MyCropsScreen = ({ navigation }) => {
   };
 
   // Render methods
-  const renderCropGrid = () => (
-    <View style={styles.gridContainer}>
-      <FlatList
-        data={filteredAndSortedCrops}
-        renderItem={({ item }) => (
-          <CropCard
-            crop={item}
-            viewMode="grid"
-            onEdit={handleEditPress}
-            onDelete={handleDeleteCrop}
-            onPress={() => handleCropPress(item)}
-          />
-        )}
-        keyExtractor={item => item.id}
-        numColumns={2}
-        scrollEnabled={false}
-        showsVerticalScrollIndicator={false}
-        key="grid"
-      />
-    </View>
-  );
-
   const renderCropList = () => (
     <View style={styles.listContainer}>
       <FlatList
@@ -268,7 +249,7 @@ const MyCropsScreen = ({ navigation }) => {
       return renderEmptyState();
     }
     
-    return viewMode === 'grid' ? renderCropGrid() : renderCropList();
+    return renderCropList();
   };
 
   return (
@@ -308,7 +289,6 @@ const MyCropsScreen = ({ navigation }) => {
         </View>
         
         <View style={styles.headerRight}>
-          <ViewToggle currentView={viewMode} onViewChange={setViewMode} />
           <TouchableOpacity 
             style={styles.addButton}
             onPress={() => setShowAddModal(true)}
@@ -350,7 +330,7 @@ const MyCropsScreen = ({ navigation }) => {
             cropCount={filteredAndSortedCrops.length}
           />
 
-          {/* Crops List/Grid */}
+          {/* Crops List */}
           {renderContent()}
 
           {/* Bottom spacing */}
@@ -460,9 +440,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 18,
     paddingTop: 16,
-  },
-  gridContainer: {
-    marginBottom: 16,
   },
   listContainer: {
     marginBottom: 16,

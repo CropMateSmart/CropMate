@@ -1,4 +1,18 @@
 // screens/MyCrops/utils/constants.js
+import React from 'react';
+
+// Import all crop images
+import cerealsImage from '../CropImages/Cereals.jpeg';
+import vegetablesImage from '../CropImages/Vegetables.jpeg';
+import fruitsImage from '../CropImages/fruits.jpeg';
+import legumesImage from '../CropImages/Legumes.jpeg';
+import rootCropsImage from '../CropImages/Root_Crops.jpeg';
+import oilseedsImage from '../CropImages/Oilseeds.png';
+import fiberCropsImage from '../CropImages/Fiber.png';
+import sugarCropsImage from '../CropImages/Sugar.jpeg';
+import forageCropsImage from '../CropImages/Forage.png';
+import herbsSpicesImage from '../CropImages/Basil.jpeg';
+
 export const CROP_TYPES = {
   CEREALS: {
     id: 'cereals',
@@ -6,7 +20,8 @@ export const CROP_TYPES = {
     icon: 'grain',
     color: '#F59E0B',
     description: 'Wheat, Rice, Maize, Barley, Oats',
-    examples: ['Wheat', 'Rice', 'Maize', 'Barley', 'Oats', 'Sorghum', 'Millet']
+    examples: ['Wheat', 'Rice', 'Maize'],
+    image: cerealsImage
   },
   VEGETABLES: {
     id: 'vegetables',
@@ -14,7 +29,8 @@ export const CROP_TYPES = {
     icon: 'carrot',
     color: '#10B981',
     description: 'Tomatoes, Lettuce, Cabbage, etc.',
-    examples: ['Tomato', 'Potato', 'Onion', 'Carrot', 'Lettuce', 'Cabbage', 'Spinach', 'Pepper']
+    examples: ['Tomato', 'Potato', 'Onion'],
+    image: vegetablesImage
   },
   FRUITS: {
     id: 'fruits',
@@ -22,7 +38,8 @@ export const CROP_TYPES = {
     icon: 'fruit-cherries',
     color: '#EF4444',
     description: 'Apples, Oranges, Grapes, etc.',
-    examples: ['Apple', 'Orange', 'Grape', 'Banana', 'Mango', 'Pineapple', 'Strawberry']
+    examples: ['Apple', 'Orange', 'Grape'],
+    image: fruitsImage
   },
   LEGUMES: {
     id: 'legumes',
@@ -30,15 +47,17 @@ export const CROP_TYPES = {
     icon: 'soy-sauce',
     color: '#8B5CF6',
     description: 'Beans, Peas, Lentils, Soybeans',
-    examples: ['Soybeans', 'Beans', 'Peas', 'Lentils', 'Chickpeas', 'Peanuts']
+    examples: ['Soybeans', 'Beans', 'Peas'],
+    image: legumesImage
   },
   ROOT_CROPS: {
     id: 'root_crops',
     name: 'Root Crops',
-    icon: 'potato',
+    icon: 'sprout',
     color: '#F97316',
     description: 'Potatoes, Cassava, Sweet Potato',
-    examples: ['Potato', 'Sweet Potato', 'Cassava', 'Yam', 'Beetroot', 'Turnip']
+    examples: ['Potato', 'Sweet Potato', 'Cassava'],
+    image: rootCropsImage
   },
   OILSEEDS: {
     id: 'oilseeds',
@@ -46,7 +65,8 @@ export const CROP_TYPES = {
     icon: 'seed',
     color: '#FBBF24',
     description: 'Sunflower, Canola, Sesame',
-    examples: ['Sunflower', 'Canola', 'Sesame', 'Flax', 'Safflower']
+    examples: ['Sunflower', 'Canola', 'Sesame'],
+    image: oilseedsImage
   },
   FIBER_CROPS: {
     id: 'fiber_crops',
@@ -54,7 +74,8 @@ export const CROP_TYPES = {
     icon: 'flower',
     color: '#06B6D4',
     description: 'Cotton, Flax, Hemp',
-    examples: ['Cotton', 'Flax', 'Hemp', 'Jute', 'Sisal']
+    examples: ['Cotton', 'Flax', 'Hemp'],
+    image: fiberCropsImage
   },
   SUGAR_CROPS: {
     id: 'sugar_crops',
@@ -62,7 +83,8 @@ export const CROP_TYPES = {
     icon: 'cube',
     color: '#EC4899',
     description: 'Sugarcane, Sugar Beet',
-    examples: ['Sugarcane', 'Sugar Beet']
+    examples: ['Sugarcane', 'Sugar Beet'],
+    image: sugarCropsImage
   },
   FORAGE_CROPS: {
     id: 'forage_crops',
@@ -70,7 +92,8 @@ export const CROP_TYPES = {
     icon: 'grass',
     color: '#84CC16',
     description: 'Alfalfa, Clover, Hay',
-    examples: ['Alfalfa', 'Clover', 'Timothy Grass', 'Hay']
+    examples: ['Alfalfa', 'Clover', 'Hay'],
+    image: forageCropsImage
   },
   HERBS_SPICES: {
     id: 'herbs_spices',
@@ -78,7 +101,8 @@ export const CROP_TYPES = {
     icon: 'leaf',
     color: '#22C55E',
     description: 'Basil, Mint, Coriander, etc.',
-    examples: ['Basil', 'Mint', 'Coriander', 'Parsley', 'Thyme', 'Rosemary']
+    examples: ['Basil', 'Mint', 'Coriander'],
+    image: herbsSpicesImage
   }
 };
 

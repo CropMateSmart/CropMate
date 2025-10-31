@@ -8,7 +8,8 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { auth, firestore } from '../../../../firebase';
@@ -427,9 +428,17 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
           <View style={styles.currentCropTypeContainer}>
             <Text style={styles.currentCropTypeLabel}>Current Crop Type:</Text>
             <View style={styles.currentCropTypeCard}>
-              <View style={[styles.cropTypeIconContainer, { backgroundColor: currentCropType.color + '20' }]}>
-                <MaterialCommunityIcons name={currentCropType.icon} size={24} color={currentCropType.color} />
-              </View>
+              {currentCropType.image ? (
+                <Image 
+                  source={currentCropType.image} 
+                  style={styles.cropTypeImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={[styles.cropTypeIconContainer, { backgroundColor: currentCropType.color + '20' }]}>
+                  <MaterialCommunityIcons name={currentCropType.icon} size={24} color={currentCropType.color} />
+                </View>
+              )}
               <View style={styles.currentCropTypeInfo}>
                 <Text style={styles.currentCropTypeName}>{currentCropType.name}</Text>
                 <Text style={styles.currentCropTypeDescription}>{currentCropType.description}</Text>
@@ -438,39 +447,49 @@ const AddCropModal = ({ visible, onClose, onSave, editCrop, existingCrops = [] }
           </View>
         )}
 
-        {/* Crop Types Horizontal Scroll */}
+        {/* Crop Types Vertical List */}
         <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
-          style={styles.cropTypeScroll}
-          contentContainerStyle={styles.cropTypeScrollContent}
+          showsVerticalScrollIndicator={false}
+          style={styles.cropTypeList}
         >
-          {filteredCropTypes.map((type) => {
-            const isCurrentType = isEditing && type.id === formData.cropType;
-            return (
-              <TouchableOpacity
-                key={type.id}
-                style={[
-                  styles.cropTypeCard,
-                  isCurrentType && styles.currentCropTypeCardHighlight
-                ]}
-                onPress={() => handleCropTypeSelect(type)}
-              >
-                <View style={[styles.cropTypeIconContainer, { backgroundColor: type.color + '20' }]}>
-                  <MaterialCommunityIcons name={type.icon} size={32} color={type.color} />
-                </View>
-                <Text style={styles.cropTypeName}>{type.name}</Text>
-                <Text style={styles.cropTypeDescription} numberOfLines={2}>
-                  {type.description}
-                </Text>
-                {isCurrentType && (
-                  <View style={styles.currentTypeBadge}>
-                    <Text style={styles.currentTypeBadgeText}>CURRENT</Text>
+          <View style={styles.cropTypeListContent}>
+            {filteredCropTypes.map((type) => {
+              const isCurrentType = isEditing && type.id === formData.cropType;
+              return (
+                <TouchableOpacity
+                  key={type.id}
+                  style={[
+                    styles.cropTypeCardVertical,
+                    isCurrentType && styles.currentCropTypeCardHighlight
+                  ]}
+                  onPress={() => handleCropTypeSelect(type)}
+                >
+                  {type.image ? (
+                    <Image 
+                      source={type.image} 
+                      style={styles.cropTypeImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[styles.cropTypeIconContainer, { backgroundColor: type.color + '20' }]}>
+                      <MaterialCommunityIcons name={type.icon} size={32} color={type.color} />
+                    </View>
+                  )}
+                  <View style={styles.cropTypeInfo}>
+                    <Text style={styles.cropTypeName}>{type.name}</Text>
+                    <Text style={styles.cropTypeDescription} numberOfLines={2}>
+                      {type.description}
+                    </Text>
                   </View>
-                )}
-              </TouchableOpacity>
-            );
-          })}
+                  {isCurrentType && (
+                    <View style={styles.currentTypeBadge}>
+                      <Text style={styles.currentTypeBadgeText}>CURRENT</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </ScrollView>
 
         {filteredCropTypes.length === 0 && (
@@ -679,17 +698,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   saveButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     backgroundColor: '#4CAF50',
     borderRadius: 12,
-    width: 60,
     alignItems: 'center',
+    minWidth: 80,
   },
   saveButtonText: {
     color: 'white',
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 16,
   },
   placeholder: {
     width: 60,
@@ -842,45 +861,51 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#2E2E2E',
   },
-  cropTypeScroll: {
+  cropTypeList: {
     flex: 1,
   },
-  cropTypeScrollContent: {
-    paddingRight: 20,
+  cropTypeListContent: {
+    paddingBottom: 20,
   },
-  cropTypeCard: {
-    width: 140,
+  cropTypeCardVertical: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: 'white',
     borderRadius: 16,
     padding: 16,
-    marginRight: 12,
-    alignItems: 'center',
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
+  cropTypeImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+  },
   cropTypeIconContainer: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+  },
+  cropTypeInfo: {
+    flex: 1,
+    marginLeft: 16,
   },
   cropTypeName: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
     color: '#2E2E2E',
-    textAlign: 'center',
     marginBottom: 4,
   },
   cropTypeDescription: {
-    fontSize: 11,
+    fontSize: 13,
     color: '#9B9B9B',
-    textAlign: 'center',
-    lineHeight: 14,
+    lineHeight: 16,
   },
   noResults: {
     flex: 1,
@@ -1047,9 +1072,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   currentTypeBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
     backgroundColor: '#4CAF50',
     paddingHorizontal: 6,
     paddingVertical: 2,
