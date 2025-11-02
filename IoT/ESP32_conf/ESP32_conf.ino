@@ -37,7 +37,7 @@ const uint16_t WS_PORT = 81;
 #define DHTTYPE DHT11
 DHT dht(DHTPIN, DHTTYPE);
 
-#define SOIL_PIN 2  // ADC pin (adjust if needed)
+#define SOIL_PIN  32  // ADC pin (adjust if needed)
 
 // Soil calibration (YOU MUST CALIBRATE THESE VALUES)
 // Read raw ADC value when probe is DRY -> set SOIL_DRY
