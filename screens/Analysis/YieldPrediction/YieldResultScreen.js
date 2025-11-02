@@ -200,23 +200,15 @@ const YieldResultScreen = ({
             />
           </G>
           <SvgText
-            x="80"
-            y="70"
+            x="65"
+            y="80"
             textAnchor="middle"
+            alignmentBaseline="central"
             fontSize="32"
             fontWeight="bold"
             fill={confidenceColor}
           >
             {score}%
-          </SvgText>
-          <SvgText
-            x="80"
-            y="95"
-            textAnchor="middle"
-            fontSize="12"
-            fill="#666"
-          >
-            of {maxScore}%
           </SvgText>
         </Svg>
       </View>
@@ -263,7 +255,7 @@ const YieldResultScreen = ({
               colors={[`${confidenceColor}15`, `${confidenceColor}08`]}
               style={styles.scoreGradient}
             >
-              <ConfidenceGauge score={confidenceScore} maxScore={55} />
+              <ConfidenceGauge score={confidenceScore} maxScore={100} />
               <Text style={styles.confidenceLevel}>{confidenceLevel} Confidence</Text>
               <Text style={styles.confidenceNote}>
                 Based on limited data. Predictions are probabilistic estimates.

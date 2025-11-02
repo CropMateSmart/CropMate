@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
+    marginLeft: 25,
     marginTop: -15,
   },
   headerIcon: {
