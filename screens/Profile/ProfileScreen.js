@@ -46,7 +46,7 @@ const ProfileScreen = () => {
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [darkModeEnabled, setDarkModeEnabled] = useState(false);
+  // REMOVED: darkModeEnabled state
   const [activeSection, setActiveSection] = useState('Profile');
   const [farmCount, setFarmCount] = useState(0);
   
@@ -384,19 +384,7 @@ const ProfileScreen = () => {
               }
             />
             
-            <ProfileMenuItem
-              icon="moon"
-              title={t('darkMode') || "Dark Mode"}
-              description={t('switchToDarkTheme') || "Switch to dark theme"}
-              customRight={
-                <Switch
-                  value={darkModeEnabled}
-                  onValueChange={setDarkModeEnabled}
-                  trackColor={{ false: '#E0E0E0', true: 'rgba(71, 193, 75, 0.3)' }}
-                  thumbColor={darkModeEnabled ? '#47C14B' : '#F5F5F5'}
-                />
-              }
-            />
+            {/* REMOVED: Dark Mode menu item */}
             
             <ProfileMenuItem
               icon="language"
