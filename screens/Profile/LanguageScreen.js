@@ -128,6 +128,7 @@ const styles = StyleSheet.create({
   languageInfo: { flex: 1 },
   languageName: { fontSize: 16, fontWeight: '600', color: '#2E2E2E' },
   languageNativeName: { fontSize: 14, color: '#666' }
+  
 });
 
 export default LanguageScreen;

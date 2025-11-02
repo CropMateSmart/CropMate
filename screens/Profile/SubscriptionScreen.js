@@ -771,6 +771,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     marginHorizontal: 20,
     padding: 20,
+     marginBottom: 60,
     borderRadius: 12,
     alignItems: 'center',
     shadowColor: '#000',

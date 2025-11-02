@@ -511,6 +511,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(71, 193, 75, 0.1)',
     marginHorizontal: 20,
     padding: 16,
+     marginBottom: 60,
     borderRadius: 12,
     borderLeftWidth: 4,
     borderLeftColor: '#47C14B',
