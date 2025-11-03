@@ -17,6 +17,9 @@ import { NotificationsProvider } from './context/NotificationsContext';
 import { useAuth } from './hooks/useAuth';
 import { DeviceProvider } from './context/DeviceContext';
 import AgronomistManagement from './screens/Admin/AgronomistManagement';
+import UserManagement from './screens/Admin/UserManagement';
+import AnalyticsScreen from './screens/Admin/AnalyticsScreen';
+import SystemSettings from './screens/Admin/SystemSettings';
 
 const Stack = createNativeStackNavigator();
 
@@ -56,6 +59,10 @@ export default function App() {
                   <>
                     <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
                     <Stack.Screen name="AgronomistManagement" component={AgronomistManagement} />
+                        <Stack.Screen name="UserManagement" component={UserManagement} />
+                        <Stack.Screen name="Analytics" component={AnalyticsScreen} />
+                        <Stack.Screen name="SystemSettings" component={SystemSettings} />
+
                   </>                
                 ) : !onboardingCompleted ? (
                   // Farmer onboarding flow - unchanged

@@ -118,24 +118,6 @@ export default function AdminDashboard({ navigation }) {
             value={analytics.totalFarms.toLocaleString()}
             subtitle="Registered farms"
             icon="business-outline"
-            color="#9C27B0"
-            loading={analytics.loading}
-          />
-
-          <StatCard
-            title="Active Agronomists"
-            value={analytics.totalAgronomists.toLocaleString()}
-            subtitle="Available experts"
-            icon="leaf-outline"
-            color="#2E7D32"
-            loading={analytics.loading}
-          />
-
-          <StatCard
-            title="Total Farms"
-            value={analytics.totalFarms.toLocaleString()}
-            subtitle="Registered farms"
-            icon="business-outline"
             color="#FF9800"
             loading={analytics.loading}
           />
@@ -216,7 +198,7 @@ export default function AdminDashboard({ navigation }) {
         </View>
 
         {/* Recent Activity (Optional - you can expand this later) */}
-        <Text style={styles.sectionTitle}>Recent Activity</Text>
+        {/* <Text style={styles.sectionTitle}>Recent Activity</Text>
         <View style={styles.recentActivity}>
           <View style={styles.activityItem}>
             <Ionicons name="person-add-outline" size={16} color="#1e6107" />
@@ -230,7 +212,7 @@ export default function AdminDashboard({ navigation }) {
             <Ionicons name="checkmark-done-outline" size={16} color="#2E7D32" />
             <Text style={styles.activityText}>3 farm verifications approved</Text>
           </View>
-        </View>
+        </View> */}
       </ScrollView>
     </View>
   );
