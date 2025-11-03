@@ -3,13 +3,13 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native'; // Add this import
+import { useNavigation } from '@react-navigation/native';
 import { auth, firestore } from '../../../firebase';
-import { collection, query, where, onSnapshot, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, getDocs } from 'firebase/firestore';
 import { fetchWeatherSummary } from '../../../services/weatherService';
 
 const WeatherWidget = () => {
-  const navigation = useNavigation(); // Use the hook instead of prop
+  const navigation = useNavigation();
   const [primaryFarm, setPrimaryFarm] = useState(null);
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -18,62 +18,108 @@ const WeatherWidget = () => {
   // Fetch user's primary farm
   useEffect(() => {
     const user = auth.currentUser;
-    if (!user) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
-    const userDocRef = doc(firestore, 'users', user.uid);
-    
-    const unsubscribeUser = onSnapshot(userDocRef, async (userDoc) => {
-      if (userDoc.exists()) {
-        const userData = userDoc.data();
-        const primaryFarmId = userData.primaryFarmId;
+    let unsubscribeUser = null;
+    let unsubscribeFarms = null;
 
-        if (primaryFarmId) {
-          const farmsQuery = query(
-            collection(firestore, 'users', user.uid, 'farms'),
-            where('__name__', '==', primaryFarmId)
-          );
+    const setupSubscriptions = async () => {
+      try {
+        const userDocRef = doc(firestore, 'users', user.uid);
+        
+        unsubscribeUser = onSnapshot(userDocRef, async (userDoc) => {
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            const primaryFarmId = userData.primaryFarmId;
 
-          const unsubscribeFarms = onSnapshot(farmsQuery, (farmsSnapshot) => {
-            if (!farmsSnapshot.empty) {
-              const farmData = {
-                id: farmsSnapshot.docs[0].id,
-                ...farmsSnapshot.docs[0].data()
-              };
-              setPrimaryFarm(farmData);
-              if (farmData.location) {
-                fetchWeatherSummaryData(farmData.location);
+            if (primaryFarmId) {
+              // Clean up previous farm subscription
+              if (unsubscribeFarms) {
+                unsubscribeFarms();
               }
-            } else {
-              // If no primary farm found, get the first farm
-              const allFarmsQuery = query(
-                collection(firestore, 'users', user.uid, 'farms')
+
+              const farmsQuery = query(
+                collection(firestore, 'users', user.uid, 'farms'),
+                where('__name__', '==', primaryFarmId)
               );
-              
-              const unsubscribeAllFarms = onSnapshot(allFarmsQuery, (allFarmsSnapshot) => {
-                if (!allFarmsSnapshot.empty) {
-                  const firstFarm = {
-                    id: allFarmsSnapshot.docs[0].id,
-                    ...allFarmsSnapshot.docs[0].data()
+
+              unsubscribeFarms = onSnapshot(farmsQuery, (farmsSnapshot) => {
+                if (!farmsSnapshot.empty) {
+                  const farmData = {
+                    id: farmsSnapshot.docs[0].id,
+                    ...farmsSnapshot.docs[0].data()
                   };
-                  setPrimaryFarm(firstFarm);
-                  if (firstFarm.location) {
-                    fetchWeatherSummaryData(firstFarm.location);
+                  setPrimaryFarm(farmData);
+                  if (farmData.location) {
+                    fetchWeatherSummaryData(farmData.location);
+                  } else {
+                    setLoading(false);
                   }
                 } else {
-                  setLoading(false);
+                  // If primary farm not found, get the first farm
+                  fetchFirstFarm();
                 }
               });
-
-              return unsubscribeAllFarms;
+            } else {
+              // No primary farm ID, get first farm
+              fetchFirstFarm();
             }
-          });
+          } else {
+            setLoading(false);
+          }
+        });
 
-          return unsubscribeFarms;
-        }
+      } catch (error) {
+        console.error('Error setting up subscriptions:', error);
+        setError('Failed to load farm data');
+        setLoading(false);
       }
-    });
+    };
 
-    return unsubscribeUser;
+    const fetchFirstFarm = async () => {
+      try {
+        const farmsQuery = query(
+          collection(firestore, 'users', user.uid, 'farms')
+        );
+        
+        const farmsSnapshot = await getDocs(farmsQuery);
+        if (!farmsSnapshot.empty) {
+          const firstFarm = {
+            id: farmsSnapshot.docs[0].id,
+            ...farmsSnapshot.docs[0].data()
+          };
+          setPrimaryFarm(firstFarm);
+          if (firstFarm.location) {
+            fetchWeatherSummaryData(firstFarm.location);
+          } else {
+            setLoading(false);
+          }
+        } else {
+          // No farms at all
+          setPrimaryFarm(null);
+          setLoading(false);
+        }
+      } catch (error) {
+        console.error('Error fetching first farm:', error);
+        setError('Failed to load farm data');
+        setLoading(false);
+      }
+    };
+
+    setupSubscriptions();
+
+    // Cleanup function
+    return () => {
+      if (unsubscribeUser) {
+        unsubscribeUser();
+      }
+      if (unsubscribeFarms) {
+        unsubscribeFarms();
+      }
+    };
   }, []);
 
   const fetchWeatherSummaryData = async (location) => {
