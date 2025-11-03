@@ -1,3 +1,4 @@
+// screens/AgronomistScreen.js
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -7,6 +8,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
+  TextInput
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AgronomistCard from './components/AgronomistCard';
 import FilterBar from './components/FilterBar';
 import AgronomistMap from './components/AgronomistMap';
-import { agronomistsData, filterOptions, sortOptions } from './data';
+import { useAgronomists } from '../../hooks/useAgronomists';
+import { filterOptions, sortOptions } from './data';
 
 const AgronomistScreen = () => {
   const insets = useSafeAreaInsets();
@@ -23,9 +28,24 @@ const AgronomistScreen = () => {
   const [selectedSort, setSelectedSort] = useState('distance');
   const [selectedAgronomist, setSelectedAgronomist] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Use the hook to fetch agronomists from Firebase
+  const { agronomists, loading, error } = useAgronomists();
+
+  // For pull-to-refresh functionality
+  const onRefresh = () => {
+    setRefreshing(true);
+    // The real-time listener will automatically update the data
+    setTimeout(() => setRefreshing(false), 1000);
+  };
 
   const filteredAndSortedAgronomists = useMemo(() => {
-    let filtered = [...agronomistsData];
+    if (!agronomists || agronomists.length === 0) {
+      return [];
+    }
+
+    let filtered = [...agronomists];
 
     // Apply filter
     if (selectedFilter === 'available') {
@@ -33,17 +53,28 @@ const AgronomistScreen = () => {
     } else if (selectedFilter === 'rating') {
       filtered = filtered.filter(ag => ag.rating >= 4.5);
     } else if (selectedFilter === 'distance') {
-      filtered = filtered.filter(ag => parseFloat(ag.distance.split(' ')[0]) <= 5);
+      // Note: You'll need to implement distance calculation based on user's location
+      // For now, we'll use a placeholder
+      filtered = filtered.filter(ag => {
+        const distance = parseFloat(ag.distance?.split(' ')[0] || '999');
+        return distance <= 5;
+      });
     } else if (selectedFilter === 'experience') {
-      filtered = filtered.filter(ag => parseInt(ag.experience) >= 10);
+      filtered = filtered.filter(ag => {
+        const experience = parseInt(ag.experience?.match(/\d+/)?.[0] || '0');
+        return experience >= 10;
+      });
+    } else if (selectedFilter === 'city') {
+      // You can implement city-based filtering here
     }
 
     // Apply search
     if (searchQuery) {
       filtered = filtered.filter(ag =>
-        ag.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ag.specialty.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ag.farmSpecialties.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()))
+        ag.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ag.specialty?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ag.farmSpecialties?.some(s => s.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        ag.city?.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
 
@@ -51,20 +82,54 @@ const AgronomistScreen = () => {
     filtered.sort((a, b) => {
       switch (selectedSort) {
         case 'name':
-          return a.name.localeCompare(b.name);
+          return (a.name || '').localeCompare(b.name || '');
         case 'distance':
-          return parseFloat(a.distance.split(' ')[0]) - parseFloat(b.distance.split(' ')[0]);
+          const distA = parseFloat(a.distance?.split(' ')[0] || '999');
+          const distB = parseFloat(b.distance?.split(' ')[0] || '999');
+          return distA - distB;
         case 'rating':
-          return b.rating - a.rating;
+          return (b.rating || 0) - (a.rating || 0);
         case 'experience':
-          return parseInt(b.experience) - parseInt(a.experience);
+          const expA = parseInt(a.experience?.match(/\d+/)?.[0] || '0');
+          const expB = parseInt(b.experience?.match(/\d+/)?.[0] || '0');
+          return expB - expA;
+        case 'city':
+          return (a.city || '').localeCompare(b.city || '');
         default:
           return 0;
       }
     });
 
     return filtered;
-  }, [selectedFilter, selectedSort, searchQuery]);
+  }, [agronomists, selectedFilter, selectedSort, searchQuery]);
+
+  // Show loading state
+  if (loading && !refreshing) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#47C14B" />
+          <Text style={styles.loadingText}>Loading agronomists...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Ionicons name="alert-circle-outline" size={64} color="#FF6B6B" />
+          <Text style={styles.errorText}>Failed to load agronomists</Text>
+          <Text style={styles.errorSubtext}>Please check your connection and try again</Text>
+          <TouchableOpacity style={styles.retryButton}>
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -72,7 +137,7 @@ const AgronomistScreen = () => {
       
       <LinearGradient
         colors={['rgba(36, 240, 43, 0.29)', 'transparent']}
-        style={[styles.gradientOverlay, { height: insets.top + 60 }]} // Reduced height
+        style={[styles.gradientOverlay, { height: insets.top + 60 }]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
       />
@@ -80,17 +145,33 @@ const AgronomistScreen = () => {
       {/* Header */}
       <View style={[styles.header, { paddingTop: 16 }]}>
         <View style={styles.headerRow}>
-            <View style={styles.headerTextBlock}>
+          <View style={styles.headerTextBlock}>
             <Text style={styles.headerTitle}>Find Agronomists</Text>
             <Text style={styles.headerSubtitle}>
-                Connect with agricultural experts near you
+              Connect with agricultural experts near you
             </Text>
-            </View>
+          </View>
 
-            <TouchableOpacity style={styles.headerIcon} onPress={() => console.log('Settings pressed')}>
+          <TouchableOpacity style={styles.headerIcon} onPress={() => console.log('Settings pressed')}>
             <Ionicons name="settings-outline" size={24} color="#2E2E2E" />
-            </TouchableOpacity>
+          </TouchableOpacity>
         </View>
+      </View>
+
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <Ionicons name="search" size={20} color="#9B9B9B" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by name, specialty, or crops..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <Ionicons name="close-circle" size={20} color="#9B9B9B" />
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Tab Navigation */}
@@ -124,7 +205,7 @@ const AgronomistScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Filter Bar */}
+      {/* Filter Bar - Your existing component */}
       <FilterBar
         filters={filterOptions}
         selectedFilter={selectedFilter}
@@ -140,20 +221,45 @@ const AgronomistScreen = () => {
           style={styles.listContainer}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#47C14B']}
+              tintColor="#47C14B"
+            />
+          }
         >
           <View style={styles.resultsInfo}>
             <Text style={styles.resultsText}>
               {filteredAndSortedAgronomists.length} agronomists found
+              {searchQuery && ` for "${searchQuery}"`}
+              {selectedFilter !== 'all' && ` • ${filterOptions.find(f => f.value === selectedFilter)?.label}`}
             </Text>
           </View>
 
-          {filteredAndSortedAgronomists.map((agronomist) => (
-            <AgronomistCard
-              key={agronomist.id}
-              agronomist={agronomist}
-              onPress={() => setSelectedAgronomist(agronomist)}
-            />
-          ))}
+          {filteredAndSortedAgronomists.length > 0 ? (
+            filteredAndSortedAgronomists.map((agronomist) => (
+              <AgronomistCard
+                key={agronomist.id}
+                agronomist={agronomist}
+                onPress={() => setSelectedAgronomist(agronomist)}
+              />
+            ))
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="search-outline" size={64} color="#CCCCCC" />
+              <Text style={styles.emptyStateText}>No agronomists found</Text>
+              <Text style={styles.emptyStateSubtext}>
+                {searchQuery 
+                  ? 'Try adjusting your search terms' 
+                  : selectedFilter !== 'all'
+                  ? 'Try changing your filter settings'
+                  : 'No agronomists available'
+                }
+              </Text>
+            </View>
+          )}
 
           {/* Bottom spacing for tab bar */}
           <View style={{ height: 100 }} />
@@ -174,6 +280,12 @@ const AgronomistScreen = () => {
               />
             </View>
           )}
+
+          {filteredAndSortedAgronomists.length === 0 && (
+            <View style={styles.mapEmptyState}>
+              <Text style={styles.emptyStateText}>No agronomists to display</Text>
+            </View>
+          )}
         </View>
       )}
     </SafeAreaView>
@@ -185,6 +297,93 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F7F4EE',
   },
+  // Search Bar Styles
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#2E2E2E',
+  },
+  // Loading and Error States
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2E2E2E',
+    marginTop: 16,
+  },
+  errorSubtext: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#47C14B',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 20,
+  },
+  retryButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyStateText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#666',
+    marginTop: 16,
+  },
+  emptyStateSubtext: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  mapEmptyState: {
+    position: 'absolute',
+    top: '50%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
   gradientOverlay: {
     position: 'absolute',
     top: 0,
@@ -194,7 +393,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 0,
+    paddingBottom: 16,
     zIndex: 1,
   },
   headerTitle: {
@@ -233,7 +432,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: 'white',
     marginHorizontal: 16,
-    marginVertical: 20,
+    marginBottom: 16,
     borderRadius: 12,
     padding: 4,
     shadowColor: '#000',

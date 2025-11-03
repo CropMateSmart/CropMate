@@ -119,7 +119,7 @@ export const agronomistsData = [
     languages: ['English', 'Afrikaans'],
     latitude: -33.9249,
     longitude: 18.4241,
-    profileImage: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=150&h=150&fit=crop&crop=face',
+    profileImage: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=150&h=150&fit=crop&crop=face',
     farmSpecialties: ['Grapes', 'Wine Crops', 'Fruit Trees'],
     city: 'Cape Town'
   },
@@ -360,12 +360,13 @@ export const agronomistsData = [
     languages: ['English', 'Afrikaans'],
     latitude: -28.4478,
     longitude: 21.2561,
-    profileImage: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face',
+    profileImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face',
     farmSpecialties: ['Date Palms', 'Grapes', 'Olives'],
     city: 'Upington'
   }
 ];
 
+// data.js - Keep only the options, remove agronomistsData
 export const filterOptions = [
   { label: 'All Agronomists', value: 'all' },
   { label: 'Available Now', value: 'available' },

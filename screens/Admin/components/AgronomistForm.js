@@ -11,13 +11,15 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Image
+  Image,
+  ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { addAgronomist, updateAgronomist } from '../../../utils/agronomistService';
+import { geocodeAddress, geocodeCity } from '../../../utils/geocodingService';
 
-// Available cities and options (keep your existing arrays)
+// Available cities and options
 const CITIES = [
   'Johannesburg', 'Pretoria', 'Cape Town', 'Durban', 'Bloemfontein',
   'Port Elizabeth', 'Nelspruit', 'Polokwane', 'Kimberley', 'East London',
@@ -54,10 +56,12 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
     reviews: '0',
     farmSpecialties: [],
     languages: [],
-    locationName: '',
-    profileImage: '' // Add profileImage field
+    locationName: '', // This will be the address we geocode
+    profileImage: '',
+    // Remove latitude/longitude from form - they'll be auto-generated
   });
   const [loading, setLoading] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
   const [showSpecialties, setShowSpecialties] = useState(false);
   const [showLanguages, setShowLanguages] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -76,7 +80,7 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
         farmSpecialties: agronomist.farmSpecialties || [],
         languages: agronomist.languages || [],
         locationName: agronomist.locationName || '',
-        profileImage: agronomist.profileImage || '' // Set existing image
+        profileImage: agronomist.profileImage || '',
       });
     }
   }, [agronomist]);
@@ -164,6 +168,43 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
     );
   };
 
+  const handleGeocodeLocation = async () => {
+    if (!formData.locationName && !formData.city) {
+      Alert.alert('Error', 'Please enter a location name or select a city');
+      return;
+    }
+
+    setGeocoding(true);
+    try {
+      let coordinates;
+      
+      // Try to geocode the specific location first
+      if (formData.locationName) {
+        coordinates = await geocodeAddress(formData.locationName);
+      } 
+      // Fall back to city geocoding
+      else if (formData.city) {
+        coordinates = await geocodeCity(formData.city);
+      }
+
+      if (coordinates) {
+        Alert.alert(
+          'Location Found', 
+          `Coordinates: ${coordinates.latitude.toFixed(4)}, ${coordinates.longitude.toFixed(4)}`,
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Geocoding Failed', 
+        'Could not find coordinates for this location. The agronomist will be saved but may not appear on the map.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!formData.name || !formData.specialty || !formData.phone || !formData.city) {
       Alert.alert('Error', 'Please fill in all required fields');
@@ -172,14 +213,33 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
 
     setLoading(true);
     try {
+      let coordinates = null;
+
+      // Auto-geocode the location when submitting
+      if (formData.locationName || formData.city) {
+        try {
+          if (formData.locationName) {
+            coordinates = await geocodeAddress(formData.locationName);
+          } else if (formData.city) {
+            coordinates = await geocodeCity(formData.city);
+          }
+        } catch (error) {
+          console.warn('Geocoding failed, saving without coordinates:', error);
+          // Continue without coordinates - they can be added later
+        }
+      }
+
       const submitData = {
         ...formData,
         rating: parseFloat(formData.rating),
         reviews: parseInt(formData.reviews),
         farmSpecialties: formData.farmSpecialties,
         languages: formData.languages,
-        // For now, we'll store the local URI. In production, you'd upload this to cloud storage
-        profileImage: formData.profileImage
+        // Add coordinates if geocoding was successful
+        ...(coordinates && {
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude
+        })
       };
 
       if (agronomist) {
@@ -225,9 +285,16 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
         <TouchableOpacity onPress={onClose} style={styles.closeButton}>
           <Ionicons name="close" size={24} color="#666" />
         </TouchableOpacity>
-        <Text style={styles.title}>
-          {agronomist ? 'Edit Agronomist' : 'Add New Agronomist'}
-        </Text>
+        <View>
+          <Text style={styles.title}>
+            {agronomist ? 'Edit Agronomist' : 'Add New Agronomist'}
+          </Text>
+          {agronomist?.source === 'hardcoded' && (
+            <Text style={styles.readOnlyNotice}>
+              This is a default agronomist - some fields are read-only
+            </Text>
+          )}
+        </View>
         <TouchableOpacity 
           onPress={handleSubmit} 
           style={[styles.saveButton, loading && styles.saveButtonDisabled]}
@@ -317,7 +384,7 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
           onChangeText={(text) => setFormData(prev => ({ ...prev, experience: text }))}
         />
 
-        {/* Location */}
+        {/* Location Section - Updated */}
         <Text style={styles.sectionTitle}>Location</Text>
         
         <View style={styles.pickerContainer}>
@@ -347,10 +414,29 @@ export default function AgronomistForm({ agronomist, onClose, onSubmit }) {
 
         <TextInput
           style={styles.input}
-          placeholder="Location Name (for maps) e.g., 'Downtown Office'"
+          placeholder="Specific location (office, farm, address, etc.)"
           value={formData.locationName}
           onChangeText={(text) => setFormData(prev => ({ ...prev, locationName: text }))}
         />
+
+        <TouchableOpacity 
+          style={[styles.geocodeButton, geocoding && styles.geocodeButtonDisabled]}
+          onPress={handleGeocodeLocation}
+          disabled={geocoding}
+        >
+          {geocoding ? (
+            <ActivityIndicator size="small" color="white" />
+          ) : (
+            <Ionicons name="location-outline" size={20} color="white" />
+          )}
+          <Text style={styles.geocodeButtonText}>
+            {geocoding ? 'Finding Location...' : 'Find on Map'}
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={styles.geocodeHelp}>
+          Enter a specific address or location name. We'll automatically find the coordinates for the map.
+        </Text>
 
         {/* Ratings & Availability */}
         <Text style={styles.sectionTitle}>Ratings & Availability</Text>
@@ -489,6 +575,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#1e6107',
   },
+  readOnlyNotice: {
+    fontSize: 12,
+    color: '#FF9800',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
   saveButton: {
     backgroundColor: '#1e6107',
     paddingHorizontal: 16,
@@ -574,7 +666,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
   },
-  // Rest of your existing styles...
+  // Form Input Styles
   input: {
     borderWidth: 1,
     borderColor: '#ddd',
@@ -590,6 +682,7 @@ const styles = StyleSheet.create({
   halfInput: {
     width: '48%',
   },
+  // Location Picker Styles
   pickerContainer: {
     marginBottom: 12,
   },
@@ -621,6 +714,32 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: 'white',
   },
+  // Geocoding Styles
+  geocodeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2196F3',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  geocodeButtonDisabled: {
+    opacity: 0.6,
+  },
+  geocodeButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  geocodeHelp: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 16,
+    fontStyle: 'italic',
+  },
+  // Switch Styles
   switchContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -631,6 +750,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
   },
+  // Toggle Styles
   toggleButton: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -646,6 +766,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
   },
+  // Options Grid Styles
   optionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

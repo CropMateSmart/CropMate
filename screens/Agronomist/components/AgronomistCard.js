@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Linking } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import AnonymousImage from '../../../assets/Images/anonymous.png';
 
 const AgronomistCard = ({ agronomist, onPress }) => {
   const handleCall = (phoneNumber) => {
@@ -14,7 +15,8 @@ const AgronomistCard = ({ agronomist, onPress }) => {
   return (
     <TouchableOpacity style={styles.card} onPress={onPress}>
       <View style={styles.cardContent}>
-        <Image source={{ uri: agronomist.profileImage }} style={styles.profileImage} />
+        <Image
+  source={ agronomist.profileImage ? { uri: agronomist.profileImage }: AnonymousImage } style={styles.profileImage} />
         
         <View style={styles.infoContainer}>
           <View style={styles.headerRow}>

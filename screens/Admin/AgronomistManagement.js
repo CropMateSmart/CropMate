@@ -10,37 +10,38 @@ import {
   ActivityIndicator,
   TextInput,
   Modal,
-  ScrollView
+  ScrollView,
+  Image
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getAgronomists, deleteAgronomist } from '../../utils/agronomistService';
-import AgronomistForm from './components/AgronomistForm';
+import AgronomistForm from './components/AgronomistForm'; 
+import { useAgronomists } from '../../hooks/useAgronomists'; // Add this import
 
 export default function AgronomistManagement({ navigation }) {
-  const [agronomists, setAgronomists] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { agronomists, loading, error } = useAgronomists(); // Use the hook
   const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingAgronomist, setEditingAgronomist] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadAgronomists();
-  }, []);
-
   const loadAgronomists = async () => {
-    try {
-      const data = await getAgronomists();
-      setAgronomists(data);
-    } catch (error) {
-      Alert.alert('Error', 'Failed to load agronomists');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    setRefreshing(true);
+    // The useAgronomists hook will automatically refresh the data
+    setTimeout(() => setRefreshing(false), 1000);
   };
 
   const handleDelete = (agronomist) => {
+    // Only allow deletion of custom (Firebase) agronomists
+    if (agronomist.source === 'hardcoded') {
+      Alert.alert(
+        'Cannot Delete',
+        'Default agronomists cannot be deleted. They are part of the pre-loaded expert database.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
     Alert.alert(
       'Delete Agronomist',
       `Are you sure you want to delete ${agronomist.name}?`,
@@ -52,7 +53,7 @@ export default function AgronomistManagement({ navigation }) {
           onPress: async () => {
             try {
               await deleteAgronomist(agronomist.id);
-              setAgronomists(prev => prev.filter(a => a.id !== agronomist.id));
+              // The useAgronomists hook will automatically update the list
               Alert.alert('Success', 'Agronomist deleted successfully');
             } catch (error) {
               Alert.alert('Error', 'Failed to delete agronomist');
@@ -64,6 +65,15 @@ export default function AgronomistManagement({ navigation }) {
   };
 
   const handleEdit = (agronomist) => {
+    // Only allow editing of custom (Firebase) agronomists
+    if (agronomist.source === 'hardcoded') {
+      Alert.alert(
+        'Cannot Edit',
+        'Default agronomists cannot be edited. They are part of the pre-loaded expert database.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
     setEditingAgronomist(agronomist);
     setShowForm(true);
   };
@@ -81,13 +91,13 @@ export default function AgronomistManagement({ navigation }) {
   const handleFormSubmit = () => {
     setShowForm(false);
     setEditingAgronomist(null);
-    loadAgronomists();
+    // The useAgronomists hook will automatically refresh with the new data
   };
 
   const filteredAgronomists = agronomists.filter(agronomist =>
-    agronomist.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    agronomist.specialty.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    agronomist.city.toLowerCase().includes(searchQuery.toLowerCase())
+    agronomist.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    agronomist.specialty?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    agronomist.city?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const renderAgronomistItem = ({ item }) => (
@@ -96,19 +106,28 @@ export default function AgronomistManagement({ navigation }) {
         <View style={styles.profileInfo}>
           <View style={styles.avatar}>
             {item.profileImage ? (
-                <Image 
+              <Image 
                 source={{ uri: item.profileImage }} 
                 style={styles.avatarImage}
-                />
+              />
             ) : (
-                <Text style={styles.avatarText}>
-                {item.name.split(' ').map(n => n[0]).join('')}
-                </Text>
+              <Text style={styles.avatarText}>
+                {item.name?.split(' ').map(n => n[0]).join('')}
+              </Text>
             )}
           </View>
           <View style={styles.nameContainer}>
             <Text style={styles.name}>{item.name}</Text>
             <Text style={styles.specialty}>{item.specialty}</Text>
+            {/* Show source badge */}
+            <View style={[
+              styles.sourceBadge,
+              { backgroundColor: item.source === 'hardcoded' ? '#FF9800' : '#4CAF50' }
+            ]}>
+              <Text style={styles.sourceBadgeText}>
+                {item.source === 'hardcoded' ? 'Default' : 'Custom'}
+              </Text>
+            </View>
           </View>
         </View>
         <View style={styles.statusContainer}>
@@ -142,40 +161,64 @@ export default function AgronomistManagement({ navigation }) {
       </View>
 
       <View style={styles.farmSpecialties}>
-        {item.farmSpecialties.slice(0, 3).map((specialty, index) => (
+        {item.farmSpecialties?.slice(0, 3).map((specialty, index) => (
           <View key={index} style={styles.specialtyTag}>
             <Text style={styles.specialtyTagText}>{specialty}</Text>
           </View>
         ))}
-        {item.farmSpecialties.length > 3 && (
+        {item.farmSpecialties?.length > 3 && (
           <Text style={styles.moreSpecialties}>+{item.farmSpecialties.length - 3} more</Text>
         )}
       </View>
 
       <View style={styles.cardActions}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.editButton]}
-          onPress={() => handleEdit(item)}
-        >
-          <Ionicons name="create-outline" size={18} color="#1e6107" />
-          <Text style={[styles.actionButtonText, { color: '#1e6107' }]}>Edit</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.deleteButton]}
-          onPress={() => handleDelete(item)}
-        >
-          <Ionicons name="trash-outline" size={18} color="#F44336" />
-          <Text style={[styles.actionButtonText, { color: '#F44336' }]}>Delete</Text>
-        </TouchableOpacity>
+        {item.source === 'firebase' ? (
+          // Show edit/delete for Firebase agronomists
+          <>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.editButton]}
+              onPress={() => handleEdit(item)}
+            >
+              <Ionicons name="create-outline" size={18} color="#1e6107" />
+              <Text style={[styles.actionButtonText, { color: '#1e6107' }]}>Edit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.deleteButton]}
+              onPress={() => handleDelete(item)}
+            >
+              <Ionicons name="trash-outline" size={18} color="#F44336" />
+              <Text style={[styles.actionButtonText, { color: '#F44336' }]}>Delete</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          // Show view-only for hardcoded agronomists
+          <View style={styles.readOnlyBadge}>
+            <Ionicons name="lock-closed-outline" size={16} color="#666" />
+            <Text style={styles.readOnlyText}>Read Only</Text>
+          </View>
+        )}
       </View>
     </View>
   );
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#1e6107" />
         <Text style={styles.loadingText}>Loading agronomists...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.centerContainer}>
+        <Ionicons name="alert-circle-outline" size={64} color="#F44336" />
+        <Text style={styles.errorText}>Failed to load agronomists</Text>
+        <Text style={styles.errorSubtext}>Please check your connection</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={loadAgronomists}>
+          <Text style={styles.retryButtonText}>Retry</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -215,6 +258,15 @@ export default function AgronomistManagement({ navigation }) {
         )}
       </View>
 
+      {/* Stats Summary */}
+      <View style={styles.statsSummary}>
+        <Text style={styles.statsText}>
+          {filteredAgronomists.length} agronomists total • 
+          {filteredAgronomists.filter(a => a.source === 'hardcoded').length} default • 
+          {filteredAgronomists.filter(a => a.source === 'firebase').length} custom
+        </Text>
+      </View>
+
       {/* Agronomists List */}
       <FlatList
         data={filteredAgronomists}
@@ -223,16 +275,13 @@ export default function AgronomistManagement({ navigation }) {
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         refreshing={refreshing}
-        onRefresh={() => {
-          setRefreshing(true);
-          loadAgronomists();
-        }}
+        onRefresh={loadAgronomists}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons name="people-outline" size={64} color="#ccc" />
             <Text style={styles.emptyText}>No agronomists found</Text>
             <Text style={styles.emptySubtext}>
-              {searchQuery ? 'Try adjusting your search' : 'Add your first agronomist'}
+              {searchQuery ? 'Try adjusting your search' : 'Add your first custom agronomist'}
             </Text>
           </View>
         }
@@ -264,10 +313,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'white',
+    padding: 20,
   },
   loadingText: {
     marginTop: 10,
     color: '#666',
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2E2E2E',
+    marginTop: 16,
+  },
+  errorSubtext: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#1e6107',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 20,
+  },
+  retryButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
   header: {
     flexDirection: 'row',
@@ -308,6 +382,15 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 10,
     fontSize: 16,
+  },
+  statsSummary: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  statsText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
   },
   listContainer: {
     padding: 20,
@@ -462,5 +545,31 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-},
+  },
+  sourceBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+  },
+  sourceBadgeText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  readOnlyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#f0f0f0',
+  },
+  readOnlyText: {
+    marginLeft: 4,
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
 });
