@@ -94,9 +94,19 @@ export const useCrops = () => {
   };
 
   const updateCrop = async (cropId, updates) => {
+    // Check if growth stage is being updated to 100%
+    const existingCrop = crops.find(crop => crop.id === cropId);
+    const isCompleting = updates.growthStage === 100 && existingCrop?.growthStage !== 100;
+    
     const updatedCrops = crops.map(crop =>
       crop.id === cropId 
-        ? { ...crop, ...updates, updatedAt: new Date().toISOString() }
+        ? { 
+            ...crop, 
+            ...updates, 
+            updatedAt: new Date().toISOString(),
+            // Mark as completed if growth stage is 100%
+            ...(updates.growthStage === 100 && { completed: true })
+          }
         : crop
     );
     
@@ -112,7 +122,12 @@ export const useCrops = () => {
       await addToSyncQueue('UPDATE', updatedCrop);
     }
     
-    return updatedCrop;
+    // Return whether the crop was just completed
+    return { 
+      success: true, 
+      justCompleted: isCompleting,
+      updatedCrop 
+    };
   };
 
   const deleteCrop = async (cropId) => {
@@ -150,16 +165,18 @@ export const useCrops = () => {
       return sum + (parseFloat(crop.area) || 0);
     }, 0);
     
-    const earlyStage = crops.filter(crop => crop.growthStage < 50).length;
-    const lateStage = crops.filter(crop => crop.growthStage >= 50 && crop.growthStage < 90).length;
-    const readyToHarvest = crops.filter(crop => crop.growthStage >= 90).length;
+    const earlyStage = crops.filter(crop => (crop?.growthStage || 0) < 50).length;
+    const lateStage = crops.filter(crop => (crop?.growthStage || 0) >= 50 && (crop?.growthStage || 0) < 100).length;
+    const readyToHarvest = crops.filter(crop => (crop?.growthStage || 0) >= 90 && (crop?.growthStage || 0) < 100).length;
+    const completedCrops = crops.filter(crop => (crop?.growthStage || 0) === 100).length;
 
     return { 
       total, 
       earlyStage,
       lateStage,
       totalArea: totalArea.toFixed(2),
-      readyToHarvest 
+      readyToHarvest,
+      completed: completedCrops
     };
   };
 

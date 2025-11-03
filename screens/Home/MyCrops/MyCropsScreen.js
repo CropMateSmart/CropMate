@@ -70,7 +70,8 @@ const MyCropsScreen = ({ navigation }) => {
                            activeFilter === FILTER_OPTIONS.BY_FARM ? true :
                            activeFilter === FILTER_OPTIONS.BY_TYPE ? true :
                            activeFilter === 'early_stage' ? (crop?.growthStage || 0) < 50 :
-                           activeFilter === 'late_stage' ? (crop?.growthStage || 0) >= 50 :
+                           activeFilter === 'late_stage' ? (crop?.growthStage || 0) >= 50 && (crop?.growthStage || 0) < 100 :
+                           activeFilter === 'completed' ? (crop?.growthStage || 0) === 100 :
                            crop?.cropType === activeFilter;
 
       return matchesSearch && matchesFilter;
@@ -125,7 +126,22 @@ const MyCropsScreen = ({ navigation }) => {
         updatedAt: new Date().toISOString()
       };
 
-      await updateCrop(editingCrop.id, updatedCrop);
+      const result = await updateCrop(editingCrop.id, updatedCrop);
+      
+      if (result && result.justCompleted) {
+        // Show harvest scheduling message
+        Alert.alert(
+          '🎉 Harvest Time!',
+          `${updatedCrop.cropName} has reached 100% growth! It's time to schedule a harvest date.`,
+          [
+
+            {
+              text: 'OK',
+              style: 'default'
+            }
+          ]
+        );
+      }
       
       addNotification(
         '✏️ Crop Updated Successfully',
