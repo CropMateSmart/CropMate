@@ -34,6 +34,7 @@ import { firestore } from '../../firebase';
 
 // ADD THIS IMPORT
 import { useTranslation } from 'react-i18next';
+import { useNotifications } from '../../context/NotificationsContext'; // FIXED PATH
 
 const ProfileScreen = () => {
   const navigation = useNavigation();
@@ -41,11 +42,12 @@ const ProfileScreen = () => {
   
   // ADD THIS HOOK
   const { t, i18n } = useTranslation();
+  const { notificationsEnabled, setNotificationsEnabled } = useNotifications(); // Use context instead of local state
   const [refreshKey, setRefreshKey] = useState(0);
   
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  // REMOVED: notificationsEnabled state - now using context
   // REMOVED: darkModeEnabled state
   const [activeSection, setActiveSection] = useState('Profile');
   const [farmCount, setFarmCount] = useState(0);
@@ -249,6 +251,24 @@ const ProfileScreen = () => {
     });
   };
 
+  // Handle notifications toggle
+  const handleNotificationsToggle = async (enabled) => {
+    setNotificationsEnabled(enabled);
+    
+    // Optional: Save the preference to Firebase
+    const user = auth.currentUser;
+    if (user) {
+      try {
+        await updateDoc(doc(firestore, 'users', user.uid), {
+          notificationsEnabled: enabled,
+          notificationsLastUpdated: new Date()
+        });
+      } catch (error) {
+        console.error("Error updating notifications preference:", error);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, styles.loadingContainer]}>
@@ -377,7 +397,7 @@ const ProfileScreen = () => {
               customRight={
                 <Switch
                   value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
+                  onValueChange={handleNotificationsToggle}
                   trackColor={{ false: '#E0E0E0', true: 'rgba(71, 193, 75, 0.3)' }}
                   thumbColor={notificationsEnabled ? '#47C14B' : '#F5F5F5'}
                 />
