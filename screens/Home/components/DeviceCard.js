@@ -85,7 +85,12 @@ const DeviceCard = () => {
         </View>
         
         <View style={styles.additionalInfo}>
-          <Text style={styles.deviceId}>Device: {connectedDevice.id}</Text>
+          <View style={styles.batteryInfo}>
+            <Ionicons name="battery-half" size={16} color="#78909C" />
+            <Text style={styles.batteryText}>
+              {realTimeData?.battery ? `${realTimeData.battery}%` : '--%'}
+            </Text>
+          </View>
           <Text style={styles.lastUpdate}>
             {realTimeData?.timestamp ? 
               `Updated ${new Date(realTimeData.timestamp).toLocaleTimeString()}` : 
@@ -228,9 +233,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
   },
-  deviceId: {
+  batteryInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  batteryText: {
     fontSize: 12,
     color: '#78909C',
+    marginLeft: 4,
   },
   lastUpdate: {
     fontSize: 12,

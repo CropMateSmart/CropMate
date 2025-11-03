@@ -179,8 +179,14 @@ const HomeScreen = () => {
           </View>
         </View>
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.headerIcon}>
-            <Ionicons name="calendar-outline" size={24} color="#2E2E2E" />
+          {/* Device icon */}
+          <TouchableOpacity 
+            style={styles.headerIcon}
+              onPress={() => navigation.navigate('Profile', { 
+    screen: 'DeviceManagement' 
+  })}
+          >
+            <Ionicons name="hardware-chip-outline" size={24} color="#2E2E2E" />
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.headerIcon}
