@@ -1,3 +1,4 @@
+// screens/AIAssistant/components/ChatInterface.js
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -19,7 +20,7 @@ import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import { generateUniqueId } from '../utils/helpers';
 import { GestureHandlerRootView, PanGestureHandler } from 'react-native-gesture-handler';
-import { sendMessageToAI } from '../services/apiService';
+import ApiService from '../../../services/api'; 
 import { STORAGE_KEYS } from '../utils/constants';
 import CropMateLogo from '../../../assets/Images/Logo_c.png';
 
@@ -57,7 +58,7 @@ const ChatInterface = ({
       
       await AsyncStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(conversations));
     } catch (error) {
-      
+      console.error('Error saving conversation:', error);
     }
   };
 
@@ -183,7 +184,8 @@ const ChatInterface = ({
     setIsTyping(true);
     
     try {
-      const response = await sendMessageToAI(userMessage, conversation.id);
+      // Use the new API service
+      const response = await ApiService.sendChatMessage(userMessage, conversation.id);
 
       if (response.success && response.data) {
         bounceAnim.setValue(0);
@@ -259,6 +261,8 @@ const ChatInterface = ({
         }, 50);
       }
     } catch (error) {
+      console.error('AI Response Error:', error);
+      
       const errorMessage = {
         id: generateUniqueId(),
         type: 'text',
@@ -555,7 +559,6 @@ const ChatInterface = ({
      fontSize: 25,
      fontWeight: '800',
      letterSpacing: -0.3,
-    //  lineHeight: 22,
    },
    cropText: {
      color: '#2E2E2E',
