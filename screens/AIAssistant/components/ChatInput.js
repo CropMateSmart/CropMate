@@ -236,8 +236,6 @@ const ChatInput = ({ onSendMessage, disabled }) => {
     ],
   };
 
-  // Allow audio recording even with images present
-  // Disable audio only when text is being typed
   const showAudioButton = !isRecording && !inputText.trim() && !recordingUri;
   const isSendDisabled = isSending || disabled || (!inputText.trim() && selectedImages.length === 0 && !recordingUri);
 

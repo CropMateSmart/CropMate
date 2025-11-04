@@ -1,4 +1,3 @@
-// screens/AIAssistant/components/ChatInterface.js
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -11,7 +10,7 @@ import {
   Animated,
   StatusBar,
   Easing,
-  Alert
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -22,6 +21,7 @@ import { generateUniqueId } from '../utils/helpers';
 import { GestureHandlerRootView, PanGestureHandler } from 'react-native-gesture-handler';
 import { sendMessageToAI } from '../services/apiService';
 import { STORAGE_KEYS } from '../utils/constants';
+import CropMateLogo from '../../../assets/Images/Logo_c.png';
 
 const ChatInterface = ({
   conversation,
@@ -398,22 +398,37 @@ const ChatInterface = ({
            >
              <Ionicons name="arrow-back" size={24} color="#2E2E2E" />
            </TouchableOpacity>
-           
+              <View style={styles.logoIcon}>
+               <Image source={CropMateLogo} style={styles.logo} />
+             </View>
            <View style={styles.headerCenter}>
-             <Text style={styles.headerTitle} numberOfLines={1}>
+           {/* CropMate Logo & Brand */}
+           
+           <View style={styles.brandContainer}>
+
+             
+             <View style={styles.brandTextContainer}>
+               <Text style={styles.brandName}>
+                 <Text style={styles.cropText}>Crop</Text>
+                 <Text style={styles.mateText}>Mate</Text>
+               </Text>
+               <Text style={styles.aiAssistantText}>AI Assistant</Text>
+             </View>
+           </View>
+             {/* Conversation Title */}
+             <Text style={styles.conversationTitle} numberOfLines={1}>
                {conversationTitle}
              </Text>
+             
+
+           </View>
+             {/* Status Indicator */}
              <View style={styles.statusContainer}>
                <View style={[styles.statusDot, isTyping && styles.statusDotActive]} />
                <Text style={[styles.statusText, isTyping && styles.statusTextActive]}>
-                 {isTyping ? 'AI is typing...' : 'AI Assistant Online'}
+                 {isTyping ? 'Thinking...' : 'Online'}
                </Text>
              </View>
-           </View>
-
-           <TouchableOpacity style={styles.menuButton}>
-             <Ionicons name="ellipsis-vertical" size={20} color="#2E2E2E" />
-           </TouchableOpacity>
          </View>
 
          <KeyboardAvoidingView
@@ -460,7 +475,7 @@ const ChatInterface = ({
      flexDirection: 'row',
      alignItems: 'center',
      paddingHorizontal: 16,
-     paddingBottom: 12,
+     paddingBottom: 16,
      backgroundColor: '#FFFFFF',
      borderBottomWidth: 1,
      borderBottomColor: '#E8E8E8',
@@ -476,21 +491,25 @@ const ChatInterface = ({
    },
    headerCenter: {
      flex: 1,
+     alignItems: 'flex-start',
+     justifyContent: 'center',
    },
-   headerTitle: {
-     fontSize: 17,
+   conversationTitle: {
+     fontSize: 19,
      fontWeight: '600',
-     color: '#2E2E2E',
-     marginBottom: 2,
+     color: 'gray',
+     marginBottom: -8,
+     marginTop: 2,
+     marginLeft: 8,
    },
    statusContainer: {
      flexDirection: 'row',
      alignItems: 'center',
    },
    statusDot: {
-     width: 6,
-     height: 6,
-     borderRadius: 3,
+     width: 7,
+     height: 7,
+     borderRadius: 3.5,
      backgroundColor: '#47C14B',
      marginRight: 6,
    },
@@ -498,15 +517,61 @@ const ChatInterface = ({
      backgroundColor: '#FFA500',
    },
    statusText: {
-     fontSize: 12,
+     fontSize: 13,
      color: '#47C14B',
      fontWeight: '500',
    },
    statusTextActive: {
      color: '#FFA500',
    },
-   menuButton: {
-     padding: 8,
+   brandContainer: {
+     flexDirection: 'row',
+     alignItems: 'center',
+     marginLeft: 8,
+   },
+   logoIcon: {
+     width: 60,
+     height: 60,
+     borderRadius: 11,
+     alignItems: 'center',
+     justifyContent: 'center',
+     marginRight: 8,
+     shadowColor: '#4CAF50',
+     shadowOffset: { width: 0, height: 1 },
+     shadowOpacity: 0.15,
+     shadowRadius: 3,
+     elevation: 2,
+   },
+   logo: {
+     width: '100%',
+     height: '100%',
+     borderRadius: 11,
+   },
+   brandTextContainer: {
+     flexDirection: 'column',
+     alignItems: 'flex-start',
+   },
+   brandName: {
+     fontSize: 25,
+     fontWeight: '800',
+     letterSpacing: -0.3,
+    //  lineHeight: 22,
+   },
+   cropText: {
+     color: '#2E2E2E',
+     fontWeight: '800',
+   },
+   mateText: {
+     color: '#4CAF50',
+     fontWeight: '800',
+   },
+   aiAssistantText: {
+     fontSize: 10,
+     color: '#47C14B',
+     fontWeight: '600',
+     letterSpacing: 0.5,
+     textTransform: 'uppercase',
+     marginTop: -1,
    },
    chatContainer: {
      flex: 1,
@@ -530,7 +595,7 @@ const ChatInterface = ({
      borderRadius: 60,
      alignItems: 'center',
      justifyContent: 'center',
-     marginBottom: 24,
+     marginBottom: 12,
    },
    emptyTitle: {
      fontSize: 22,
@@ -543,7 +608,7 @@ const ChatInterface = ({
      color: '#6B6B6B',
      textAlign: 'center',
      lineHeight: 20,
-     marginBottom: 32,
+     marginBottom: 2,
    },
    suggestionContainer: {
      width: '100%',
@@ -553,7 +618,7 @@ const ChatInterface = ({
      fontSize: 13,
      color: '#9B9B9B',
      fontWeight: '500',
-     marginBottom: 12,
+     marginBottom: 8,
    },
    suggestionChip: {
      backgroundColor: '#FFFFFF',
