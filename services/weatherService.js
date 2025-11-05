@@ -52,7 +52,6 @@ export const fetchWeatherData = async (location) => {
       locationName: geoData[0].name
     };
   } catch (error) {
-    console.error('Weather API error:', error);
     throw error;
   }
 };
@@ -95,7 +94,6 @@ export const fetchWeatherSummary = async (location) => {
       rainChance: weatherData.rain ? Math.round(weatherData.rain['1h'] || 0) : 0,
     };
   } catch (error) {
-    console.error('Weather summary error:', error);
     throw error;
   }
 };

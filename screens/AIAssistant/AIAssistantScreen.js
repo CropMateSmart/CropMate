@@ -39,10 +39,8 @@ const AIAssistantScreen = ({ navigation }) => {
       
       // Load from Firebase (which also syncs to local storage)
       const loaded = await FirebaseService.getConversations();
-      console.log(`📚 Loaded ${loaded.length} conversations`);
       setConversations(loaded.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified)));
     } catch (error) {
-      console.error('Error loading conversations:', error);
     } finally {
       setIsLoading(false);
     }
@@ -136,9 +134,7 @@ const AIAssistantScreen = ({ navigation }) => {
     });
   };
 
-  // CRITICAL FIX: Update conversation and save to Firebase
   const updateConversation = async (updatedConversation) => {
-    console.log('🔄 Updating conversation in list:', updatedConversation.id);
     
     const existingIndex = conversations.findIndex(c => c.id === updatedConversation.id);
     let updatedConversations;

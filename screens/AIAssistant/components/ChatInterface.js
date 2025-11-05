@@ -1,4 +1,4 @@
-// screens/AIAssistant/components/ChatInterface.js - FIXED VERSION
+// screens/AIAssistant/components/ChatInterface.js
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -43,7 +43,6 @@ const ChatInterface = ({
   const dotAnim2 = useRef(new Animated.Value(0)).current;
   const dotAnim3 = useRef(new Animated.Value(0)).current;
 
-  // CRITICAL FIX: Use useRef to track latest conversation state
   const conversationRef = useRef(conversation);
 
   useEffect(() => {
@@ -55,15 +54,8 @@ const ChatInterface = ({
     };
   }, [messages, conversationTitle]);
 
-  // CRITICAL FIX: Save conversation with proper state management
   const saveConversationSafely = async (updatedConversation) => {
     try {
-      console.log('💾 Saving conversation:', {
-        id: updatedConversation.id,
-        messageCount: updatedConversation.messages?.length,
-        lastMessage: updatedConversation.messages?.[updatedConversation.messages.length - 1]?.text?.substring(0, 50)
-      });
-
       // Save to Firestore + Local Storage
       await FirebaseService.saveConversation(updatedConversation);
       
@@ -72,7 +64,6 @@ const ChatInterface = ({
       
       return true;
     } catch (error) {
-      console.error('❌ Error saving conversation:', error);
       return false;
     }
   };
@@ -166,7 +157,6 @@ const ChatInterface = ({
     }
   }, [isTyping]);
 
-  // CRITICAL FIX: Properly handle message sending and state updates
   const sendMessage = async (content) => {
     const newMessage = {
       id: generateUniqueId(),
@@ -175,7 +165,6 @@ const ChatInterface = ({
       sender: 'user'
     };
 
-    console.log('📤 Sending user message:', newMessage.text?.substring(0, 50) || 'Media');
 
     // Update messages state immediately
     const updatedMessagesWithUser = [...messages, newMessage];
@@ -203,19 +192,16 @@ const ChatInterface = ({
     await getAIResponse(content, updatedMessagesWithUser);
   };
 
-  // CRITICAL FIX: Proper error handling and message display
   const getAIResponse = async (userMessage, currentMessages) => {
     setIsTyping(true);
     
     let aiResponseMessage = null;
     
     try {
-      console.log('🤖 Requesting AI response...');
       
       const response = await ApiService.sendChatMessage(userMessage, conversation.id);
 
       if (response.success && response.data) {
-        console.log('✅ AI response received');
         
         bounceAnim.setValue(0);
         
@@ -242,7 +228,6 @@ const ChatInterface = ({
         }).start();
       } else {
         // API returned error
-        console.error('❌ API Error:', response.message);
         
         aiResponseMessage = {
           id: generateUniqueId(),
@@ -254,7 +239,6 @@ const ChatInterface = ({
         };
       }
     } catch (error) {
-      console.error('❌ Network Error:', error);
       
       aiResponseMessage = {
         id: generateUniqueId(),
@@ -268,9 +252,7 @@ const ChatInterface = ({
       setIsTyping(false);
     }
 
-    // CRITICAL FIX: Always add AI response (error or success) to messages
     if (aiResponseMessage) {
-      console.log('💬 Adding AI message:', aiResponseMessage.text.substring(0, 50));
       
       const updatedMessagesWithAI = [...currentMessages, aiResponseMessage];
       
