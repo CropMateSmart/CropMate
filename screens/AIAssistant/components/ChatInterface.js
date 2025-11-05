@@ -1,4 +1,4 @@
-// screens/AIAssistant/components/ChatInterface.js
+// screens/AIAssistant/components/ChatInterface.js - FIXED VERSION
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -15,13 +15,12 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import { generateUniqueId } from '../utils/helpers';
 import { GestureHandlerRootView, PanGestureHandler } from 'react-native-gesture-handler';
 import ApiService from '../../../services/api'; 
-import { STORAGE_KEYS } from '../utils/constants';
+import FirebaseService from '../../../services/firebaseService';
 import CropMateLogo from '../../../assets/Images/Logo_c.png';
 
 const ChatInterface = ({
@@ -44,21 +43,37 @@ const ChatInterface = ({
   const dotAnim2 = useRef(new Animated.Value(0)).current;
   const dotAnim3 = useRef(new Animated.Value(0)).current;
 
-  const saveConversationToStorage = async (updatedConversation) => {
+  // CRITICAL FIX: Use useRef to track latest conversation state
+  const conversationRef = useRef(conversation);
+
+  useEffect(() => {
+    conversationRef.current = {
+      ...conversationRef.current,
+      messages,
+      title: conversationTitle,
+      lastModified: new Date().toISOString()
+    };
+  }, [messages, conversationTitle]);
+
+  // CRITICAL FIX: Save conversation with proper state management
+  const saveConversationSafely = async (updatedConversation) => {
     try {
-      const allConversations = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-      let conversations = allConversations ? JSON.parse(allConversations) : [];
+      console.log('💾 Saving conversation:', {
+        id: updatedConversation.id,
+        messageCount: updatedConversation.messages?.length,
+        lastMessage: updatedConversation.messages?.[updatedConversation.messages.length - 1]?.text?.substring(0, 50)
+      });
+
+      // Save to Firestore + Local Storage
+      await FirebaseService.saveConversation(updatedConversation);
       
-      const index = conversations.findIndex(c => c.id === updatedConversation.id);
-      if (index !== -1) {
-        conversations[index] = updatedConversation;
-      } else {
-        conversations.unshift(updatedConversation);
-      }
+      // Update parent component
+      await onUpdateConversation(updatedConversation);
       
-      await AsyncStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(conversations));
+      return true;
     } catch (error) {
-      console.error('Error saving conversation:', error);
+      console.error('❌ Error saving conversation:', error);
+      return false;
     }
   };
 
@@ -151,6 +166,7 @@ const ChatInterface = ({
     }
   }, [isTyping]);
 
+  // CRITICAL FIX: Properly handle message sending and state updates
   const sendMessage = async (content) => {
     const newMessage = {
       id: generateUniqueId(),
@@ -159,49 +175,64 @@ const ChatInterface = ({
       sender: 'user'
     };
 
-    const updatedMessages = [...messages, newMessage];
-    setMessages(updatedMessages);
+    console.log('📤 Sending user message:', newMessage.text?.substring(0, 50) || 'Media');
+
+    // Update messages state immediately
+    const updatedMessagesWithUser = [...messages, newMessage];
+    setMessages(updatedMessagesWithUser);
     
-    // Save user message immediately
+    // Save user message FIRST (wait for it to complete)
     const tempConversation = {
-      ...conversation,
+      ...conversationRef.current,
+      id: conversation.id,
       title: conversationTitle,
-      messages: updatedMessages,
-      lastModified: new Date().toISOString()
+      messages: updatedMessagesWithUser,
+      lastModified: new Date().toISOString(),
+      createdAt: conversation.createdAt || new Date().toISOString(),
+      isArchived: conversation.isArchived || false
     };
     
-    await onUpdateConversation(tempConversation);
-    await saveConversationToStorage(tempConversation);
-
-    await getAIResponse(content, updatedMessages);
+    await saveConversationSafely(tempConversation);
     
+    // Scroll to bottom
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 100);
+
+    // Then get AI response
+    await getAIResponse(content, updatedMessagesWithUser);
   };
 
+  // CRITICAL FIX: Proper error handling and message display
   const getAIResponse = async (userMessage, currentMessages) => {
     setIsTyping(true);
     
+    let aiResponseMessage = null;
+    
     try {
-      // Use the new API service
+      console.log('🤖 Requesting AI response...');
+      
       const response = await ApiService.sendChatMessage(userMessage, conversation.id);
 
       if (response.success && response.data) {
+        console.log('✅ AI response received');
+        
         bounceAnim.setValue(0);
         
-        const aiResponse = {
+        aiResponseMessage = {
           id: generateUniqueId(),
           type: 'text',
           text: response.data.response,
           timestamp: new Date().toISOString(),
           sender: 'ai',
-          processingTime: response.data.processing_time
+          processingTime: response.data.processing_time,
+          isError: false
         };
 
-        const updatedMessages = [...currentMessages, aiResponse];
-        setMessages(updatedMessages);
-        setIsTyping(false);
+        // Update title if provided
+        if (response.data.conversation_title) {
+          setConversationTitle(response.data.conversation_title);
+        }
 
         Animated.spring(bounceAnim, {
           toValue: 1,
@@ -209,31 +240,11 @@ const ChatInterface = ({
           tension: 60,
           friction: 6,
         }).start();
-
-        // Update title if backend provided one
-        let finalTitle = conversationTitle;
-        if (response.data.conversation_title) {
-          finalTitle = response.data.conversation_title;
-          setConversationTitle(finalTitle);
-          console.log('Title updated:', finalTitle);
-        }
-
-        // Save with AI response and updated title
-        const finalConversation = {
-          ...conversation,
-          title: finalTitle,
-          messages: updatedMessages,
-          lastModified: new Date().toISOString()
-        };
-        
-        await onUpdateConversation(finalConversation);
-        await saveConversationToStorage(finalConversation);
-
-        setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 50);
       } else {
-        const errorMessage = {
+        // API returned error
+        console.error('❌ API Error:', response.message);
+        
+        aiResponseMessage = {
           id: generateUniqueId(),
           type: 'text',
           text: response.message || 'Sorry, I encountered an issue. Please try again.',
@@ -241,29 +252,11 @@ const ChatInterface = ({
           sender: 'ai',
           isError: true
         };
-
-        const updatedMessages = [...currentMessages, errorMessage];
-        setMessages(updatedMessages);
-        setIsTyping(false);
-
-        const updatedConversation = {
-          ...conversation,
-          title: conversationTitle,
-          messages: updatedMessages,
-          lastModified: new Date().toISOString()
-        };
-
-        await onUpdateConversation(updatedConversation);
-        await saveConversationToStorage(updatedConversation);
-
-        setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 50);
       }
     } catch (error) {
-      console.error('AI Response Error:', error);
+      console.error('❌ Network Error:', error);
       
-      const errorMessage = {
+      aiResponseMessage = {
         id: generateUniqueId(),
         type: 'text',
         text: 'Unable to connect to the AI service. Please check your internet connection and try again.',
@@ -271,28 +264,54 @@ const ChatInterface = ({
         sender: 'ai',
         isError: true
       };
-
-      const updatedMessages = [...currentMessages, errorMessage];
-      setMessages(updatedMessages);
+    } finally {
       setIsTyping(false);
+    }
 
-      const updatedConversation = {
-        ...conversation,
+    // CRITICAL FIX: Always add AI response (error or success) to messages
+    if (aiResponseMessage) {
+      console.log('💬 Adding AI message:', aiResponseMessage.text.substring(0, 50));
+      
+      const updatedMessagesWithAI = [...currentMessages, aiResponseMessage];
+      
+      // Update state
+      setMessages(updatedMessagesWithAI);
+      
+      // Save conversation with AI response
+      const finalConversation = {
+        ...conversationRef.current,
+        id: conversation.id,
         title: conversationTitle,
-        messages: updatedMessages,
-        lastModified: new Date().toISOString()
+        messages: updatedMessagesWithAI,
+        lastModified: new Date().toISOString(),
+        createdAt: conversation.createdAt || new Date().toISOString(),
+        isArchived: conversation.isArchived || false
       };
-
-      await onUpdateConversation(updatedConversation);
-      await saveConversationToStorage(updatedConversation);
-
+      
+      // Save and wait
+      await saveConversationSafely(finalConversation);
+      
+      // Scroll to show new message
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
-      }, 50);
+      }, 100);
     }
   };
 
-  const handleBack = () => {
+  const handleBack = async () => {
+    // Final save before leaving
+    const finalConversation = {
+      ...conversationRef.current,
+      id: conversation.id,
+      title: conversationTitle,
+      messages: messages,
+      lastModified: new Date().toISOString(),
+      createdAt: conversation.createdAt || new Date().toISOString(),
+      isArchived: conversation.isArchived || false
+    };
+    
+    await saveConversationSafely(finalConversation);
+    
     Animated.timing(fadeAnim, {
       toValue: 0,
       duration: 200,
@@ -402,37 +421,29 @@ const ChatInterface = ({
            >
              <Ionicons name="arrow-back" size={24} color="#2E2E2E" />
            </TouchableOpacity>
-              <View style={styles.logoIcon}>
-               <Image source={CropMateLogo} style={styles.logo} />
-             </View>
-           <View style={styles.headerCenter}>
-           {/* CropMate Logo & Brand */}
-           
-           <View style={styles.brandContainer}>
-
-             
-             <View style={styles.brandTextContainer}>
-               <Text style={styles.brandName}>
-                 <Text style={styles.cropText}>Crop</Text>
-                 <Text style={styles.mateText}>Mate</Text>
-               </Text>
-               <Text style={styles.aiAssistantText}>AI Assistant</Text>
-             </View>
+           <View style={styles.logoIcon}>
+             <Image source={CropMateLogo} style={styles.logo} />
            </View>
-             {/* Conversation Title */}
+           <View style={styles.headerCenter}>
+             <View style={styles.brandContainer}>
+               <View style={styles.brandTextContainer}>
+                 <Text style={styles.brandName}>
+                   <Text style={styles.cropText}>Crop</Text>
+                   <Text style={styles.mateText}>Mate</Text>
+                 </Text>
+                 <Text style={styles.aiAssistantText}>AI Assistant</Text>
+               </View>
+             </View>
              <Text style={styles.conversationTitle} numberOfLines={1}>
                {conversationTitle}
              </Text>
-             
-
            </View>
-             {/* Status Indicator */}
-             <View style={styles.statusContainer}>
-               <View style={[styles.statusDot, isTyping && styles.statusDotActive]} />
-               <Text style={[styles.statusText, isTyping && styles.statusTextActive]}>
-                 {isTyping ? 'Thinking...' : 'Online'}
-               </Text>
-             </View>
+           <View style={styles.statusContainer}>
+             <View style={[styles.statusDot, isTyping && styles.statusDotActive]} />
+             <Text style={[styles.statusText, isTyping && styles.statusTextActive]}>
+               {isTyping ? 'Thinking...' : 'Online'}
+             </Text>
+           </View>
          </View>
 
          <KeyboardAvoidingView

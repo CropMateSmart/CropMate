@@ -1,14 +1,13 @@
-// screens/AIAssistant/AIAssistantScreen.js
+// screens/AIAssistant/AIAssistantScreen.js - FIXED VERSION
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, TouchableOpacity, TextInput, Switch, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import ConversationList from './components/ConversationList';
 import ChatInterface from './components/ChatInterface';
-import { STORAGE_KEYS } from './utils/constants';
 import { generateUniqueId } from './utils/helpers';
+import FirebaseService from '../../services/firebaseService';
 
 const AIAssistantScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
@@ -32,16 +31,16 @@ const AIAssistantScreen = ({ navigation }) => {
     filterAndSortConversations();
   }, [conversations, searchQuery, sortBy, filterArchived]);
 
+  // Load from Firebase + Local Storage
   const loadConversations = async () => {
     try {
       setIsLoading(true);
       await new Promise(resolve => setTimeout(resolve, 1500));
       
-      const storedConversations = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-      if (storedConversations) {
-        const parsed = JSON.parse(storedConversations);
-        setConversations(parsed.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified)));
-      }
+      // Load from Firebase (which also syncs to local storage)
+      const loaded = await FirebaseService.getConversations();
+      console.log(`📚 Loaded ${loaded.length} conversations`);
+      setConversations(loaded.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified)));
     } catch (error) {
       console.error('Error loading conversations:', error);
     } finally {
@@ -81,17 +80,6 @@ const AIAssistantScreen = ({ navigation }) => {
     setFilteredConversations(filtered);
   };
 
-  const saveConversations = async (updatedConversations) => {
-    try {
-      await AsyncStorage.setItem(
-        STORAGE_KEYS.CONVERSATIONS,
-        JSON.stringify(updatedConversations)
-      );
-    } catch (error) {
-      console.error('Error saving conversations:', error);
-    }
-  };
-
   const startNewConversation = () => {
     Animated.sequence([
       Animated.timing(scaleAnim, {
@@ -119,8 +107,10 @@ const AIAssistantScreen = ({ navigation }) => {
     });
   };
 
-  const openConversation = (conversation) => {
-    setCurrentConversation(conversation);
+  const openConversation = async (conversation) => {
+    // Reload from Firebase to get latest data
+    const latestConversation = await FirebaseService.getConversation(conversation.id);
+    setCurrentConversation(latestConversation || conversation);
     animateToChat();
   };
 
@@ -142,11 +132,14 @@ const AIAssistantScreen = ({ navigation }) => {
       friction: 8
     }).start(() => {
       setCurrentView('list');
-      loadConversations();
+      loadConversations(); // Refresh list
     });
   };
 
+  // CRITICAL FIX: Update conversation and save to Firebase
   const updateConversation = async (updatedConversation) => {
+    console.log('🔄 Updating conversation in list:', updatedConversation.id);
+    
     const existingIndex = conversations.findIndex(c => c.id === updatedConversation.id);
     let updatedConversations;
     
@@ -158,21 +151,29 @@ const AIAssistantScreen = ({ navigation }) => {
     }
     
     setConversations(updatedConversations);
-    await saveConversations(updatedConversations);
+    
+    // Save to Firebase + Local Storage
+    await FirebaseService.saveConversation(updatedConversation);
   };
 
   const deleteConversation = async (conversationId) => {
+    await FirebaseService.deleteConversation(conversationId);
     const updatedConversations = conversations.filter(c => c.id !== conversationId);
     setConversations(updatedConversations);
-    await saveConversations(updatedConversations);
   };
 
   const archiveConversation = async (conversationId) => {
-    const updatedConversations = conversations.map(c => 
-      c.id === conversationId ? { ...c, isArchived: !c.isArchived } : c
-    );
-    setConversations(updatedConversations);
-    await saveConversations(updatedConversations);
+    const conversation = conversations.find(c => c.id === conversationId);
+    if (conversation) {
+      await FirebaseService.updateConversation(conversationId, {
+        isArchived: !conversation.isArchived
+      });
+      
+      const updatedConversations = conversations.map(c => 
+        c.id === conversationId ? { ...c, isArchived: !c.isArchived } : c
+      );
+      setConversations(updatedConversations);
+    }
   };
 
   const listTranslateX = slideAnim.interpolate({
