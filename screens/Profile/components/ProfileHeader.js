@@ -1,3 +1,4 @@
+// screens/Profile/components/ProfileHeader.js
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';

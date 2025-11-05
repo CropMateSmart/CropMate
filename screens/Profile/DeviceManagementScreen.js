@@ -1,3 +1,4 @@
+// screens/Profile/DeviceManagementScreen.js
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -21,52 +22,49 @@ const DeviceManagementScreen = () => {
   const {
     connectedDevice,
     pairedDevices,
+    discoveredDevices,
     connectionStatus,
+    isScanning,
     connectToDevice,
     disconnectDevice,
     removePairedDevice,
+    scanForDevices,
+    quickScanForDevices,
   } = useDevice();
 
-  const [newDeviceIp, setNewDeviceIp] = useState('');
-  const [newDeviceName, setNewDeviceName] = useState('ESP32 Device');
+  const [selectedDevice, setSelectedDevice] = useState(null);
+  const [password, setPassword] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
 
-  const validateIpAddress = (ip) => {
-    const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
-    if (!ipRegex.test(ip)) return false;
-    
-    const parts = ip.split('.');
-    return parts.every(part => {
-      const num = parseInt(part, 10);
-      return num >= 0 && num <= 255;
-    });
+  const handleScanDevices = async () => {
+    const found = await scanForDevices();
+    if (found.length === 0) {
+      Alert.alert(
+        'No Devices Found',
+        'Make sure your ESP8266 devices are:\n• Powered on\n• Connected to the same Wi-Fi network\n• Running the latest firmware'
+      );
+    }
   };
 
-  const handleConnectDevice = () => {
-    if (!validateIpAddress(newDeviceIp)) {
-      Alert.alert('Invalid IP', 'Please enter a valid IP address (e.g., 192.168.1.100)');
+  const handleSelectDevice = (device) => {
+    setSelectedDevice(device);
+    setPassword('');
+  };
+
+  const handleConnectWithPassword = async () => {
+    if (!selectedDevice) {
+      Alert.alert('No Device Selected', 'Please select a device first');
       return;
     }
 
-    if (!newDeviceName.trim()) {
-      Alert.alert('Invalid Name', 'Please enter a device name');
+    if (!password.trim()) {
+      Alert.alert('Password Required', 'Please enter the device password');
       return;
     }
 
-    const newDevice = {
-      id: `esp32-${Date.now()}`,
-      name: newDeviceName.trim(),
-      ip: newDeviceIp.trim(),
-      type: 'ESP32',
-    };
-
-    connectWithAlert(newDevice);
-  };
-
-  const connectWithAlert = async (device) => {
     Alert.alert(
       'Connect Device',
-      `Connect to ${device.name} at ${device.ip}?`,
+      `Connect to ${selectedDevice.name}?`,
       [
         {
           text: 'Cancel',
@@ -76,17 +74,17 @@ const DeviceManagementScreen = () => {
           text: 'Connect',
           onPress: async () => {
             setIsConnecting(true);
-            const success = await connectToDevice(device);
+            const success = await connectToDevice(selectedDevice, password.trim());
             setIsConnecting(false);
             
             if (success) {
-              Alert.alert('Success', `Connected to ${device.name}`);
-              setNewDeviceIp('');
-              setNewDeviceName('ESP32 Device');
+              Alert.alert('Success', `Connected to ${selectedDevice.name}`);
+              setSelectedDevice(null);
+              setPassword('');
             } else {
               Alert.alert(
                 'Connection Failed', 
-                'Could not connect to the device. Please check:\n• IP address\n• Device power\n• Network connection'
+                'Could not connect to the device. Please check:\n• Password is correct\n• Device is online\n• Network connection is stable'
               );
             }
           },
@@ -126,14 +124,43 @@ const DeviceManagementScreen = () => {
   };
 
   const handleQuickConnect = (device) => {
-    connectWithAlert(device);
+    if (!device.password) {
+      setSelectedDevice(device);
+      Alert.alert(
+        'Password Required',
+        'Please enter the device password to reconnect',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+    
+    Alert.alert(
+      'Reconnect Device',
+      `Reconnect to ${device.name}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Connect', 
+          onPress: async () => {
+            setIsConnecting(true);
+            const success = await connectToDevice(device, device.password);
+            setIsConnecting(false);
+            
+            if (success) {
+              Alert.alert('Success', `Connected to ${device.name}`);
+            } else {
+              Alert.alert('Connection Failed', 'Could not reconnect to the device');
+            }
+          }
+        },
+      ]
+    );
   };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
       
-      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <TouchableOpacity 
           style={styles.backButton}
@@ -150,61 +177,173 @@ const DeviceManagementScreen = () => {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Add New Device Section */}
+        {/* Device Discovery Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Add New Device</Text>
-          <View style={styles.addDeviceCard}>
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Device Name</Text>
-              <TextInput
-                style={styles.textInput}
-                value={newDeviceName}
-                onChangeText={setNewDeviceName}
-                placeholder="Enter device name"
-                placeholderTextColor="#9B9B9B"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>IP Address</Text>
-              <TextInput
-                style={styles.textInput}
-                value={newDeviceIp}
-                onChangeText={setNewDeviceIp}
-                placeholder="192.168.1.100"
-                placeholderTextColor="#9B9B9B"
-                keyboardType="numbers-and-punctuation"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <TouchableOpacity 
-              style={[
-                styles.connectButton,
-                (!newDeviceIp || !newDeviceName.trim()) && styles.connectButtonDisabled
-              ]}
-              onPress={handleConnectDevice}
-              disabled={!newDeviceIp || !newDeviceName.trim() || isConnecting}
-            >
-              {isConnecting ? (
-                <ActivityIndicator color="white" size="small" />
-              ) : (
-                <>
-                  <Ionicons name="add" size={20} color="white" />
-                  <Text style={styles.connectButtonText}>Connect Device</Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <View style={styles.helpText}>
-              <Ionicons name="information-circle-outline" size={16} color="#47C14B" />
-              <Text style={styles.helpTextContent}>
-                Make sure your ESP32 device is connected to the same Wi-Fi network and enter its local IP address.
-              </Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Discover Devices</Text>
+            <View style={styles.scanButtonGroup}>
+              <TouchableOpacity 
+                style={[styles.quickScanButton, isScanning && styles.scanButtonDisabled]}
+                onPress={quickScanForDevices}
+                disabled={isScanning}
+              >
+                {isScanning ? (
+                  <ActivityIndicator size="small" color="#47C14B" />
+                ) : (
+                  <>
+                    <Ionicons name="flash" size={14} color="#47C14B" />
+                    <Text style={styles.quickScanButtonText}>Quick</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.scanButton, isScanning && styles.scanButtonDisabled]}
+                onPress={handleScanDevices}
+                disabled={isScanning}
+              >
+                {isScanning ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="scan" size={16} color="white" />
+                    <Text style={styles.scanButtonText}>Full Scan</Text>
+                  </>
+                )}
+              </TouchableOpacity>
             </View>
           </View>
+
+          {/* Manual IP Entry */}
+          <View style={styles.manualEntryCard}>
+            <Text style={styles.manualEntryTitle}>Or enter IP manually:</Text>
+            <View style={styles.manualEntryRow}>
+              <TextInput
+                style={styles.manualIpInput}
+                placeholder="192.168.137.71"
+                placeholderTextColor="#9B9B9B"
+                keyboardType="numbers-and-punctuation"
+                onChangeText={(ip) => {
+                  if (ip.length > 7) {
+                    // Auto-create device object when IP looks valid
+                    const manualDevice = {
+                      id: 'manual-' + ip.replace(/\./g, '-'),
+                      name: 'ESP8266 Device',
+                      ip: ip,
+                      type: 'ESP8266',
+                      wsPort: 81,
+                      requiresAuth: true,
+                    };
+                    handleSelectDevice(manualDevice);
+                  }
+                }}
+              />
+            </View>
+            <Text style={styles.manualEntryHint}>
+              Enter your device's IP address if scan doesn't find it
+            </Text>
+          </View>
+
+          {isScanning && (
+            <View style={styles.scanningCard}>
+              <ActivityIndicator size="large" color="#47C14B" />
+              <Text style={styles.scanningText}>Scanning for devices on your network...</Text>
+            </View>
+          )}
+
+          {!isScanning && discoveredDevices.length > 0 && (
+            <View style={styles.discoveredDevicesContainer}>
+              {discoveredDevices.map((device) => (
+                <TouchableOpacity
+                  key={device.id}
+                  style={[
+                    styles.discoveredDeviceCard,
+                    selectedDevice?.id === device.id && styles.selectedDeviceCard
+                  ]}
+                  onPress={() => handleSelectDevice(device)}
+                >
+                  <View style={styles.deviceInfo}>
+                    <Ionicons 
+                      name="hardware-chip" 
+                      size={24} 
+                      color={selectedDevice?.id === device.id ? '#47C14B' : '#9B9B9B'} 
+                    />
+                    <View style={styles.deviceText}>
+                      <Text style={styles.discoveredDeviceName}>{device.name}</Text>
+                      <Text style={styles.discoveredDeviceIp}>{device.ip}</Text>
+                    </View>
+                  </View>
+                  {selectedDevice?.id === device.id && (
+                    <Ionicons name="checkmark-circle" size={24} color="#47C14B" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {!isScanning && discoveredDevices.length === 0 && (
+            <View style={styles.helpCard}>
+              <Ionicons name="information-circle-outline" size={20} color="#47C14B" />
+              <Text style={styles.helpText}>
+                Tap "Scan" to discover ESP8266 devices on your Wi-Fi network
+              </Text>
+            </View>
+          )}
         </View>
+
+        {/* Password Authentication Section */}
+        {selectedDevice && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Enter Password</Text>
+            <View style={styles.authCard}>
+              <View style={styles.selectedDeviceInfo}>
+                <Ionicons name="hardware-chip" size={20} color="#47C14B" />
+                <Text style={styles.selectedDeviceName}>{selectedDevice.name}</Text>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Device Password</Text>
+                <TextInput
+                  style={styles.passwordInput}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Enter password (e.g., 112233)"
+                  placeholderTextColor="#9B9B9B"
+                  secureTextEntry
+                  keyboardType="numeric"
+                  maxLength={20}
+                />
+              </View>
+
+              <TouchableOpacity 
+                style={[
+                  styles.connectButton,
+                  (!password.trim()) && styles.connectButtonDisabled
+                ]}
+                onPress={handleConnectWithPassword}
+                disabled={!password.trim() || isConnecting}
+              >
+                {isConnecting ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="link" size={20} color="white" />
+                    <Text style={styles.connectButtonText}>Connect</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={styles.cancelButton}
+                onPress={() => {
+                  setSelectedDevice(null);
+                  setPassword('');
+                }}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* Currently Connected Device */}
         {connectedDevice && (
@@ -281,13 +420,13 @@ const DeviceManagementScreen = () => {
           </View>
         )}
 
-        {/* Empty State for No Paired Devices */}
-        {pairedDevices.length === 0 && !connectedDevice && (
+        {/* Empty State */}
+        {pairedDevices.length === 0 && !connectedDevice && discoveredDevices.length === 0 && !isScanning && (
           <View style={styles.emptyState}>
             <Ionicons name="hardware-chip-outline" size={64} color="#E0E0E0" />
-            <Text style={styles.emptyStateTitle}>No Devices Paired</Text>
+            <Text style={styles.emptyStateTitle}>No Devices Found</Text>
             <Text style={styles.emptyStateDescription}>
-              Connect your first IoT device to start monitoring your farm in real-time
+              Scan for devices to discover ESP8266 sensors on your network
             </Text>
           </View>
         )}
@@ -335,18 +474,162 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     paddingHorizontal: 20,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#1A1A1A',
-    marginBottom: 12,
   },
-  addDeviceCard: {
+  scanButtonGroup: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickScanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(71, 193, 75, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#47C14B',
+  },
+  quickScanButtonText: {
+    color: '#47C14B',
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  scanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#47C14B',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  scanButtonDisabled: {
+    backgroundColor: '#E0E0E0',
+  },
+  scanButtonText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  scanningCard: {
+    backgroundColor: '#F8FAF8',
+    borderRadius: 12,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
+  },
+  scanningText: {
+    fontSize: 14,
+    color: '#9B9B9B',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  discoveredDevicesContainer: {
+    gap: 8,
+  },
+  discoveredDeviceCard: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#F0F0F0',
+  },
+  selectedDeviceCard: {
+    borderColor: '#47C14B',
+    backgroundColor: 'rgba(71, 193, 75, 0.05)',
+  },
+  discoveredDeviceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+  discoveredDeviceIp: {
+    fontSize: 12,
+    color: '#9B9B9B',
+    marginTop: 2,
+  },
+  helpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(71, 193, 75, 0.1)',
+    padding: 16,
+    borderRadius: 12,
+  },
+  helpText: {
+    fontSize: 13,
+    color: '#47C14B',
+    marginLeft: 12,
+    flex: 1,
+    lineHeight: 18,
+  },
+  manualEntryCard: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  manualEntryTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 8,
+  },
+  manualEntryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  manualIpInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    backgroundColor: '#F8FAF8',
+  },
+  manualEntryHint: {
+    fontSize: 12,
+    color: '#9B9B9B',
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
+  authCard: {
     backgroundColor: '#F8FAF8',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: '#47C14B',
+  },
+  selectedDeviceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  selectedDeviceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginLeft: 8,
   },
   inputGroup: {
     marginBottom: 16,
@@ -357,7 +640,7 @@ const styles = StyleSheet.create({
     color: '#1A1A1A',
     marginBottom: 8,
   },
-  textInput: {
+  passwordInput: {
     borderWidth: 1,
     borderColor: '#E0E0E0',
     borderRadius: 8,
@@ -372,7 +655,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#47C14B',
     paddingVertical: 14,
     borderRadius: 10,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   connectButtonDisabled: {
     backgroundColor: '#E0E0E0',
@@ -383,19 +666,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 8,
   },
-  helpText: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(71, 193, 75, 0.1)',
-    padding: 12,
-    borderRadius: 8,
+  cancelButton: {
+    alignItems: 'center',
+    paddingVertical: 12,
   },
-  helpTextContent: {
-    fontSize: 12,
-    color: '#47C14B',
-    marginLeft: 8,
-    flex: 1,
-    lineHeight: 16,
+  cancelButtonText: {
+    color: '#9B9B9B',
+    fontSize: 14,
+    fontWeight: '500',
   },
   connectedDeviceCard: {
     backgroundColor: '#F8FAF8',
