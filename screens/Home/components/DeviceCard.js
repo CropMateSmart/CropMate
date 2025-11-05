@@ -81,9 +81,9 @@ const DeviceCard = () => {
         
         <View style={styles.additionalInfo}>
           <View style={styles.batteryInfo}>
-            <Ionicons name="battery-half" size={16} color="#78909C" />
+            <Ionicons name="flash" size={16} color="#05b51fff" />
             <Text style={styles.batteryText}>
-              {realTimeData?.battery ? `${realTimeData.battery}%` : '--%'}
+              {realTimeData?.battery ? `${realTimeData.battery}%` : 'On Power'}
             </Text>
           </View>
           <Text style={styles.lastUpdate}>

@@ -63,7 +63,6 @@ const ScannerAnimation = ({ visible, onCapture, onClose, toolColor = '#4CAF50' }
         });
         onCapture(photo);
       } catch (error) {
-        console.error('Capture error:', error);
       } finally {
         setIsCapturing(false);
       }

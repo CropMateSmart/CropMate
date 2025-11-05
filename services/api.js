@@ -1,7 +1,7 @@
 // services/api.js
 
 const API_CONFIG = {
-  BASE_URL: 'http://192.168.68.102:5000', 
+  BASE_URL: 'http://192.168.68.110:5000', 
   TIMEOUT: 90000,
 };
 

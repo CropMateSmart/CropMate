@@ -20,6 +20,7 @@ import ImagePreviewScreen from '../components/ImagePreviewScreen';
 import AnalysisResultScreen from '../components/AnalysisResultScreen';
 import AnalysisLoadingScreen from '../components/AnalysisLoadingScreen';
 import DiseaseHistoryTab from './DiseaseHistoryTab';
+import ApiService from '../../../services/api';
 
 const DiseaseDetectionScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
@@ -115,40 +116,37 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
     }, 100);
 
     try {
+      // Simulate progress
       await simulateProgress();
 
-      const formData = new FormData();
-      formData.append('image', {
-        uri: selectedImage.uri,
-        type: 'image/jpeg',
-        name: 'plant_image.jpg',
-      });
-
+      // Prepare IoT data if available
+      let iotDataPayload = null;
       if (realTimeData && connectedDevice) {
-        formData.append('iot_data', JSON.stringify({
+        iotDataPayload = {
           device_id: connectedDevice.id,
           temperature: realTimeData.temperature,
           humidity: realTimeData.humidity,
           soil_moisture: realTimeData.soil,
           timestamp: realTimeData.timestamp || Date.now(),
-        }));
+        };
       }
 
-      formData.append('analysis_type', 'disease');
+      console.log('Sending disease detection request...');
+      console.log('Image URI:', selectedImage.uri);
+      console.log('IoT Data:', iotDataPayload ? 'Present' : 'Not available');
 
-      const response = await fetch('http://192.168.68.115:5000/api/analyze', {
-        method: 'POST',
-        body: formData,
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      // Use ApiService instead of direct fetch
+      const response = await ApiService.detectDisease(
+        selectedImage.uri,
+        iotDataPayload
+      );
 
-      const result = await response.json();
+      console.log('Disease detection response:', response);
 
-      if (result.status === 'success' && result.data) {
+      // Check if response was successful
+      if (response.status === 'success' && response.data) {
         setAnalysisProgress(100);
-        setAnalysisResult(result.data);
+        setAnalysisResult(response.data);
         
         setTimeout(() => {
           setIsAnalyzing(false);
@@ -157,14 +155,49 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
           }, 100);
         }, 500);
       } else {
-        throw new Error(result.error || 'Analysis failed');
+        throw new Error(response.message || response.error || 'Analysis failed');
       }
     } catch (error) {
       setIsAnalyzing(false);
+      
+      // Provide user-friendly error messages
+      let errorMessage = 'Unable to complete analysis. Please try again.';
+      
+      if (error.message) {
+        if (error.message.includes('Network') || error.message.includes('Failed to fetch')) {
+          errorMessage = 'Cannot connect to the AI service. Please check your internet connection and ensure the backend server is running.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage = 'The request took too long. Please try with a smaller image.';
+        } else if (error.message.includes('image')) {
+          errorMessage = 'There was an issue processing the image. Please try a different photo.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
       Alert.alert(
         'Analysis Failed',
-        error.message || 'Unable to complete analysis. Please try again.',
-        [{ text: 'OK' }]
+        errorMessage,
+        [
+          {
+            text: 'Check Connection',
+            onPress: async () => {
+              try {
+                const isConnected = await ApiService.testConnection();
+                Alert.alert(
+                  'Connection Status',
+                  isConnected 
+                    ? 'Backend server is reachable!' 
+                    : 'Cannot reach backend server. Please check if it\'s running.',
+                  [{ text: 'OK' }]
+                );
+              } catch (e) {
+                Alert.alert('Connection Test Failed', 'Unable to test connection.', [{ text: 'OK' }]);
+              }
+            }
+          },
+          { text: 'OK' }
+        ]
       );
     }
   };
