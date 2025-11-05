@@ -1,5 +1,4 @@
-// screens/MyCrops/hooks/useCrops.js
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useStorage } from './useStorage';
 import NetInfo from '@react-native-community/netinfo';
 
@@ -22,7 +21,6 @@ export const useCrops = () => {
     const unsubscribeNetInfo = NetInfo.addEventListener(state => {
       setIsOnline(state.isConnected);
       
-      // If we just came online, try to sync pending operations
       if (state.isConnected) {
         processSyncQueue();
       }
@@ -52,16 +50,13 @@ export const useCrops = () => {
     setLoading(true);
     try {
       if (isOnline) {
-        // Try to load from Firebase first
         const firebaseCrops = await loadCropsFromFirebase();
         setCrops(firebaseCrops);
       } else {
-        // Fallback to local storage
         const localCrops = await getCrops();
         setCrops(localCrops);
       }
     } catch (error) {
-      console.error('Error initializing crops data:', error);
       const localCrops = await getCrops();
       setCrops(localCrops);
     }
@@ -69,79 +64,107 @@ export const useCrops = () => {
   };
 
   const addCrop = async (cropData) => {
-    const newCrop = {
-      id: Math.random().toString(36).substr(2, 9), // Local ID
-      ...cropData,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+    try {
+      const newCrop = {
+        id: Math.random().toString(36).substr(2, 9),
+        ...cropData,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
 
-    const updatedCrops = [...crops, newCrop];
-    setCrops(updatedCrops);
-    
-    // Save locally
-    await saveCrops(updatedCrops);
-    
-    // Sync to Firebase if online
-    if (isOnline) {
-      await syncCropToFirebase('CREATE', newCrop);
-    } else {
-      // Add to sync queue for later
-      await addToSyncQueue('CREATE', newCrop);
+      // Optimistic update
+      const updatedCrops = [...crops, newCrop];
+      setCrops(updatedCrops);
+      
+      // Save to storage
+      await saveCrops(updatedCrops);
+      
+      // Sync to Firebase (fire and forget - don't await if it causes delays)
+      if (isOnline) {
+        syncCropToFirebase('CREATE', newCrop).catch(error => {
+          // Add to sync queue for retry
+          addToSyncQueue('CREATE', newCrop);
+        });
+      } else {
+        await addToSyncQueue('CREATE', newCrop);
+      }
+      
+      return newCrop;
+    } catch (error) {
+      // Revert optimistic update on error by refreshing from storage
+      const localCrops = await getCrops();
+      setCrops(localCrops);
+      throw error;
     }
-    
-    return newCrop;
   };
 
   const updateCrop = async (cropId, updates) => {
-    // Check if growth stage is being updated to 100%
-    const existingCrop = crops.find(crop => crop.id === cropId);
-    const isCompleting = updates.growthStage === 100 && existingCrop?.growthStage !== 100;
-    
-    const updatedCrops = crops.map(crop =>
-      crop.id === cropId 
-        ? { 
-            ...crop, 
-            ...updates, 
-            updatedAt: new Date().toISOString(),
-            // Mark as completed if growth stage is 100%
-            ...(updates.growthStage === 100 && { completed: true })
-          }
-        : crop
-    );
-    
-    setCrops(updatedCrops);
-    await saveCrops(updatedCrops);
-    
-    const updatedCrop = updatedCrops.find(crop => crop.id === cropId);
-    
-    // Sync to Firebase if online
-    if (isOnline) {
-      await syncCropToFirebase('UPDATE', updatedCrop);
-    } else {
-      await addToSyncQueue('UPDATE', updatedCrop);
+    try {
+      const existingCrop = crops.find(crop => crop.id === cropId);
+      const isCompleting = updates.growthStage === 100 && existingCrop?.growthStage !== 100;
+      
+      // Optimistic update
+      const updatedCrops = crops.map(crop =>
+        crop.id === cropId 
+          ? { 
+              ...crop, 
+              ...updates, 
+              updatedAt: new Date().toISOString(),
+              ...(updates.growthStage === 100 && { completed: true })
+            }
+          : crop
+      );
+      
+      setCrops(updatedCrops);
+      await saveCrops(updatedCrops);
+      
+      const updatedCrop = updatedCrops.find(crop => crop.id === cropId);
+      
+      // Sync to Firebase
+      if (isOnline) {
+        syncCropToFirebase('UPDATE', updatedCrop).catch(error => {
+          addToSyncQueue('UPDATE', updatedCrop);
+        });
+      } else {
+        await addToSyncQueue('UPDATE', updatedCrop);
+      }
+      
+      return { 
+        success: true, 
+        justCompleted: isCompleting,
+        updatedCrop 
+      };
+    } catch (error) {
+      // Revert optimistic update on error
+      const localCrops = await getCrops();
+      setCrops(localCrops);
+      throw error;
     }
-    
-    // Return whether the crop was just completed
-    return { 
-      success: true, 
-      justCompleted: isCompleting,
-      updatedCrop 
-    };
   };
 
   const deleteCrop = async (cropId) => {
-    const cropToDelete = crops.find(crop => crop.id === cropId);
-    const updatedCrops = crops.filter(crop => crop.id !== cropId);
-    
-    setCrops(updatedCrops);
-    await saveCrops(updatedCrops);
-    
-    // Sync to Firebase if online
-    if (isOnline) {
-      await syncCropToFirebase('DELETE', cropToDelete);
-    } else {
-      await addToSyncQueue('DELETE', cropToDelete);
+    try {
+      const cropToDelete = crops.find(crop => crop.id === cropId);
+      
+      // Optimistic update
+      const updatedCrops = crops.filter(crop => crop.id !== cropId);
+      setCrops(updatedCrops);
+      
+      await saveCrops(updatedCrops);
+      
+      // Sync to Firebase
+      if (isOnline) {
+        syncCropToFirebase('DELETE', cropToDelete).catch(error => {
+          addToSyncQueue('DELETE', cropToDelete);
+        });
+      } else {
+        await addToSyncQueue('DELETE', cropToDelete);
+      }
+    } catch (error) {
+      // Revert optimistic update on error
+      const localCrops = await getCrops();
+      setCrops(localCrops);
+      throw error;
     }
   };
 
@@ -150,10 +173,9 @@ export const useCrops = () => {
     
     try {
       const syncedCount = await processSyncQueue();
-      await initializeCropsData(); // Reload data after sync
+      await initializeCropsData();
       return syncedCount;
     } catch (error) {
-      console.error('Error syncing all crops:', error);
       return false;
     }
   };
@@ -188,7 +210,7 @@ export const useCrops = () => {
     updateCrop,
     deleteCrop,
     getCropStats,
-    refreshCrops: initializeCropsData,
+    refreshCrops: initializeCropsData, 
     syncAllCrops
   };
 };

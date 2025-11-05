@@ -95,7 +95,6 @@ const YieldResultScreen = ({
         ]
       );
     } catch (error) {
-      console.error('Error saving result:', error);
       Alert.alert('Error', 'Failed to save result. Please try again.');
     } finally {
       setSaving(false);

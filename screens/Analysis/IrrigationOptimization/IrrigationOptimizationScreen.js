@@ -103,27 +103,29 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
     }
   };
 
-    const loadCropsForFarm = async (farmId) => {
+
+  const loadCropsForFarm = async (farmId) => {
     try {
-        const cropsKey = '@mycrops_data';
-        const storedCrops = await AsyncStorage.getItem(cropsKey);
-        
-        if (storedCrops) {
+      const cropsKey = '@user_crops';  
+      const storedCrops = await AsyncStorage.getItem(cropsKey);
+      
+      if (storedCrops) {
         const allCrops = JSON.parse(storedCrops);
-        console.log('All crops loaded:', allCrops.length);
         
-        // Filter crops by farmId
         const farmCrops = allCrops.filter(crop => crop.farmId === farmId);
-        console.log(`Crops for farm ${farmId}:`, farmCrops.length);
-        console.log('Sample crop:', farmCrops[0]);
+        
+        if (farmCrops.length > 0) {
+        } else {
+        }
         
         setCrops(farmCrops);
-        }
-    } catch (error) {
-        console.error('Error loading crops:', error);
+      } else {
         setCrops([]);
+      }
+    } catch (error) {
+      setCrops([]);
     }
-    };
+  };
 
   const handleBack = () => {
     navigation.goBack();

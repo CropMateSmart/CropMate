@@ -1,4 +1,3 @@
-// screens/MyCrops/hooks/useStorage.js
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEYS } from '../utils/constants';
 import { auth, firestore } from '../../../../firebase';
@@ -22,7 +21,6 @@ export const useStorage = () => {
       await AsyncStorage.setItem(STORAGE_KEYS.CROPS_DATA, jsonValue);
       return true;
     } catch (error) {
-      console.error('Error saving crops:', error);
       return false;
     }
   };
@@ -32,7 +30,6 @@ export const useStorage = () => {
       const jsonValue = await AsyncStorage.getItem(STORAGE_KEYS.CROPS_DATA);
       return jsonValue != null ? JSON.parse(jsonValue) : [];
     } catch (error) {
-      console.error('Error getting crops:', error);
       return [];
     }
   };
@@ -52,7 +49,6 @@ export const useStorage = () => {
       await AsyncStorage.setItem(STORAGE_KEYS.SYNC_QUEUE, JSON.stringify(queue));
       return true;
     } catch (error) {
-      console.error('Error adding to sync queue:', error);
       return false;
     }
   };
@@ -62,7 +58,6 @@ export const useStorage = () => {
       const queueJson = await AsyncStorage.getItem(STORAGE_KEYS.SYNC_QUEUE);
       return queueJson ? JSON.parse(queueJson) : [];
     } catch (error) {
-      console.error('Error getting sync queue:', error);
       return [];
     }
   };
@@ -72,24 +67,20 @@ export const useStorage = () => {
       await AsyncStorage.removeItem(STORAGE_KEYS.SYNC_QUEUE);
       return true;
     } catch (error) {
-      console.error('Error clearing sync queue:', error);
       return false;
     }
   };
 
-  // NEW: Firebase sync functions
   const syncCropToFirebase = async (operation, cropData) => {
     try {
       const user = auth.currentUser;
       if (!user) {
-        console.log('User not authenticated, adding to sync queue');
         await addToSyncQueue(operation, cropData);
         return false;
       }
 
       const farmId = cropData.farmId;
       if (!farmId) {
-        console.error('No farmId provided for crop');
         return false;
       }
 
@@ -135,14 +126,12 @@ export const useStorage = () => {
 
       return true;
     } catch (error) {
-      console.error('Error syncing crop to Firebase:', error);
       // Add to sync queue for retry
       await addToSyncQueue(operation, cropData);
       return false;
     }
   };
 
-  // NEW: Process sync queue when online
   const processSyncQueue = async () => {
     try {
       const queue = await getSyncQueue();
@@ -160,7 +149,6 @@ export const useStorage = () => {
             successfulOperations.push(operation.id);
           }
         } catch (error) {
-          console.error('Error processing sync operation:', error);
         }
       }
 
@@ -172,12 +160,10 @@ export const useStorage = () => {
 
       return successfulOperations.length;
     } catch (error) {
-      console.error('Error processing sync queue:', error);
       return 0;
     }
   };
 
-  // NEW: Load crops from Firebase
   const loadCropsFromFirebase = async () => {
     try {
       const user = auth.currentUser;
@@ -212,43 +198,52 @@ export const useStorage = () => {
       await saveCrops(allCrops);
       return allCrops;
     } catch (error) {
-      console.error('Error loading crops from Firebase:', error);
       return await getCrops(); // Fallback to local storage
     }
   };
 
-  // NEW: Setup real-time listener for crops
   const setupCropsListener = (callback) => {
     try {
       const user = auth.currentUser;
       if (!user) return null;
 
+      let allCrops = [];
       let unsubscribeFunctions = [];
 
       // Listen to all farms
       const farmsQuery = query(collection(firestore, 'users', user.uid, 'farms'));
       const farmsUnsubscribe = onSnapshot(farmsQuery, async (farmsSnapshot) => {
-        // For each farm, listen to its crops
-        farmsSnapshot.docs.forEach((farmDoc) => {
+        const farmPromises = farmsSnapshot.docs.map(async (farmDoc) => {
           const farmId = farmDoc.id;
-          const cropsQuery = query(
-            collection(firestore, 'users', user.uid, 'farms', farmId, 'crops')
-          );
           
-          const cropsUnsubscribe = onSnapshot(cropsQuery, (cropsSnapshot) => {
-            const crops = cropsSnapshot.docs.map(doc => ({
-              id: doc.id,
-              firebaseId: doc.id,
-              farmId: farmId,
-              farmName: farmDoc.data().name,
-              ...doc.data()
-            }));
+          return new Promise((resolve) => {
+            const cropsQuery = query(
+              collection(firestore, 'users', user.uid, 'farms', farmId, 'crops')
+            );
             
-            callback(crops);
-          });
+            const cropsUnsubscribe = onSnapshot(cropsQuery, (cropsSnapshot) => {
+              const farmCrops = cropsSnapshot.docs.map(doc => ({
+                id: doc.id,
+                firebaseId: doc.id,
+                farmId: farmId,
+                farmName: farmDoc.data().name,
+                ...doc.data()
+              }));
 
-          unsubscribeFunctions.push(cropsUnsubscribe);
+              // Update allCrops with crops from this farm
+              allCrops = allCrops.filter(crop => crop.farmId !== farmId);
+              allCrops = [...allCrops, ...farmCrops];
+              
+              // Send a copy to avoid reference issues
+              callback([...allCrops]);
+            });
+
+            unsubscribeFunctions.push(cropsUnsubscribe);
+            resolve();
+          });
         });
+
+        await Promise.all(farmPromises);
       });
 
       unsubscribeFunctions.push(farmsUnsubscribe);
@@ -257,7 +252,6 @@ export const useStorage = () => {
         unsubscribeFunctions.forEach(unsubscribe => unsubscribe());
       };
     } catch (error) {
-      console.error('Error setting up crops listener:', error);
       return null;
     }
   };

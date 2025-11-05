@@ -33,16 +33,24 @@ const AnalysisResultScreen = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const scaleAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useState(new Animated.Value(0))[0];
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        tension: 50,
-        friction: 7,
-        useNativeDriver: true,
-      }).start();
+      Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          tension: 50,
+          friction: 7,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        })
+      ]).start();
 
       // Animate health progress bar
       const healthPercentage = result?.health_percentage || result?.confidence || 75;
@@ -51,15 +59,19 @@ const AnalysisResultScreen = ({
         duration: 1500,
         useNativeDriver: false,
       }).start();
+    } else {
+      scaleAnim.setValue(0);
+      fadeAnim.setValue(0);
+      progressAnim.setValue(0);
     }
   }, [visible, result]);
 
   const getHealthColor = (percentage) => {
-    if (percentage >= 80) return '#4CAF50'; // Green - Healthy
-    if (percentage >= 60) return '#8BC34A'; // Light Green
-    if (percentage >= 40) return '#FF9800'; // Orange
-    if (percentage >= 20) return '#FF5722'; // Deep Orange
-    return '#F44336'; // Red - Critical
+    if (percentage >= 80) return '#4CAF50';
+    if (percentage >= 60) return '#8BC34A';
+    if (percentage >= 40) return '#FF9800';
+    if (percentage >= 20) return '#FF5722';
+    return '#F44336';
   };
 
   const getHealthStatus = (percentage) => {
@@ -106,7 +118,6 @@ const AnalysisResultScreen = ({
 
       history.unshift(newEntry);
       
-      // Keep only last 50 entries
       if (history.length > 50) {
         history.splice(50);
       }
@@ -114,15 +125,30 @@ const AnalysisResultScreen = ({
       await AsyncStorage.setItem(historyKey, JSON.stringify(history));
       setIsSaved(true);
       
-      // Notify parent component
       if (onSaveComplete) {
         onSaveComplete(newEntry);
       }
 
       Alert.alert(
-        'Success',
-        'Analysis results saved successfully!',
-        [{ text: 'OK' }]
+        'Saved Successfully',
+        'Analysis results have been saved to your history.',
+        [
+          {
+            text: 'View History',
+            onPress: () => {
+              onClose();
+            },
+          },
+          {
+            text: 'New Analysis',
+            onPress: () => {
+              onClose();
+              if (onNewAnalysis) {
+                onNewAnalysis();
+              }
+            },
+          },
+        ]
       );
     } catch (error) {
       console.error('Error saving to history:', error);
@@ -136,31 +162,6 @@ const AnalysisResultScreen = ({
     }
   };
 
-  const handleShare = async () => {
-    // First save, then show coming soon
-    if (!isSaved) {
-      await saveToHistory();
-    }
-    Alert.alert(
-      'Coming Soon',
-      'Share functionality will be available in the next update!',
-      [{ text: 'OK' }]
-    );
-  };
-
-  const handleSave = async () => {
-    if (isSaved) {
-      Alert.alert(
-        'Already Saved',
-        'This analysis has already been saved to your history.',
-        [{ text: 'OK' }]
-      );
-      return;
-    }
-    await saveToHistory();
-  };
-
-  // Safety check - don't render if no result data
   if (!result || !visible) {
     return null;
   }
@@ -182,62 +183,59 @@ const AnalysisResultScreen = ({
   return (
     <Modal
       visible={visible}
-      animationType="none"
-      statusBarTranslucent
+      animationType="slide"
+      transparent={false}
+      onRequestClose={onClose}
     >
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAF8" />
         
-        {/* Header with Gradient */}
+        {/* Header */}
         <LinearGradient
-          colors={[healthColor, `${healthColor}DD`]}
+          colors={toolConfig.lightGradient}
           style={styles.header}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
         >
           <View style={styles.headerContent}>
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={onClose}
-              activeOpacity={0.8}
-            >
-              <View style={styles.closeButtonInner}>
-                <Ionicons name="close" size={24} color="white" />
-              </View>
+            <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+              <Ionicons name="close" size={28} color="#1A1A1A" />
             </TouchableOpacity>
-
-            <View style={styles.headerTextContainer}>
-              <View style={styles.headerBadge}>
-                <Ionicons name="checkmark-circle" size={20} color="white" />
-                <Text style={styles.headerBadgeText}>Analysis Complete</Text>
-              </View>
-              <Text style={styles.headerTitle}>{toolConfig.title}</Text>
-            </View>
+            <Text style={styles.headerTitle}>Disease Analysis</Text>
+            <TouchableOpacity 
+              style={styles.saveButton} 
+              onPress={saveToHistory}
+              disabled={isSaving || isSaved}
+            >
+              <Ionicons 
+                name={isSaving ? "hourglass" : isSaved ? "checkmark-circle" : "save"} 
+                size={24} 
+                color={isSaved ? "#4CAF50" : toolConfig.color} 
+              />
+            </TouchableOpacity>
           </View>
         </LinearGradient>
 
-        <Animated.ScrollView
+        <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Health Score Card - PROMINENT */}
-          <Animated.View style={[styles.healthScoreCard, { transform: [{ scale: scaleAnim }] }]}>
+          {/* Health Score Card */}
+          <Animated.View style={[styles.scoreCard, { opacity: fadeAnim }]}>
             <LinearGradient
-              colors={[`${healthColor}25`, `${healthColor}10`]}
-              style={styles.healthScoreGradient}
+              colors={[`${healthColor}20`, `${healthColor}10`]}
+              style={styles.scoreGradient}
             >
-              <View style={styles.healthScoreHeader}>
-                <MaterialCommunityIcons name="heart-pulse" size={32} color={healthColor} />
-                <Text style={styles.healthScoreTitle}>Crop Health Score</Text>
+              <View style={styles.scoreCircle}>
+                <View style={[styles.scoreCircleInner, { borderColor: healthColor }]}>
+                  <Text style={[styles.scoreNumber, { color: healthColor }]}>
+                    {Math.round(healthPercentage)}
+                  </Text>
+                  <Text style={styles.scoreLabel}>Health Score</Text>
+                </View>
               </View>
-
-              <View style={styles.healthScoreCircle}>
-                <Text style={[styles.healthPercentage, { color: healthColor }]}>
-                  {Math.round(healthPercentage)}%
-                </Text>
-                <Text style={styles.healthStatus}>{healthStatus}</Text>
-              </View>
+              <Text style={styles.scoreTitle}>{healthStatus}</Text>
 
               {/* Animated Progress Bar */}
               <View style={styles.progressBarContainer}>
@@ -261,73 +259,102 @@ const AnalysisResultScreen = ({
                 </View>
               </View>
 
-              <Text style={styles.confidenceText}>
+              <Text style={styles.scoreDescription}>
                 AI Confidence: {Math.round(result?.confidence || healthPercentage)}%
               </Text>
             </LinearGradient>
           </Animated.View>
 
-          {/* Image Preview */}
+          {/* Analyzed Image */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Analyzed Image</Text>
-            <View style={styles.imageCard}>
-              <Image 
-                source={{ uri: image }} 
-                style={styles.resultImage}
-                resizeMode="cover"
-              />
-              {iotData && connectedDevice && (
-                <View style={styles.iotOverlay}>
-                  <LinearGradient
-                    colors={['rgba(0, 0, 0, 0.7)', 'rgba(0, 0, 0, 0.5)']}
-                    style={styles.iotOverlayGradient}
-                  >
-                    <Ionicons name="hardware-chip" size={16} color="#47C14B" />
-                    <Text style={styles.iotOverlayText}>IoT Enhanced</Text>
-                  </LinearGradient>
-                </View>
-              )}
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons name="image" size={20} color={toolConfig.color} />
+              <Text style={styles.sectionTitle}>Analyzed Image</Text>
+            </View>
+            <View style={styles.card}>
+              <View style={styles.imageContainer}>
+                <Image 
+                  source={{ uri: image }} 
+                  style={styles.resultImage}
+                  resizeMode="cover"
+                />
+                {iotData && connectedDevice && (
+                  <View style={styles.iotBadge}>
+                    <Ionicons name="hardware-chip" size={14} color="#47C14B" />
+                    <Text style={styles.iotBadgeText}>IoT Enhanced</Text>
+                  </View>
+                )}
+              </View>
             </View>
           </View>
 
-          {/* Main Detection Result */}
+          {/* Detection Result */}
           {result.disease_name && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Detection Result</Text>
-              <View style={styles.detectionCard}>
-                <LinearGradient
-                  colors={['rgba(244, 67, 54, 0.08)', 'rgba(244, 67, 54, 0.02)']}
-                  style={styles.detectionGradient}
-                >
-                  <View style={styles.detectionHeader}>
-                    <View style={[styles.detectionIcon, { backgroundColor: getSeverityColor(result.severity) + '20' }]}>
-                      <MaterialCommunityIcons 
-                        name="virus" 
-                        size={28} 
+              <View style={styles.sectionHeader}>
+                <MaterialCommunityIcons name="virus" size={20} color={getSeverityColor(result.severity)} />
+                <Text style={styles.sectionTitle}>Detection Result</Text>
+              </View>
+              <View style={styles.card}>
+                <View style={styles.diseaseHeader}>
+                  <Text style={styles.diseaseName}>{result.disease_name}</Text>
+                  {result.severity && (
+                    <View style={[
+                      styles.severityBadge,
+                      { backgroundColor: getSeverityColor(result.severity) + '20' }
+                    ]}>
+                      <Ionicons 
+                        name={getSeverityIcon(result.severity)} 
+                        size={14} 
                         color={getSeverityColor(result.severity)} 
                       />
+                      <Text style={[
+                        styles.severityText,
+                        { color: getSeverityColor(result.severity) }
+                      ]}>
+                        {result.severity}
+                      </Text>
                     </View>
-                    <View style={styles.detectionInfo}>
-                      <Text style={styles.diseaseName}>{result.disease_name}</Text>
-                      {result.severity && (
-                        <View style={styles.severityBadge}>
-                          <Ionicons 
-                            name={getSeverityIcon(result.severity)} 
-                            size={14} 
-                            color={getSeverityColor(result.severity)} 
-                          />
-                          <Text style={[styles.severityText, { color: getSeverityColor(result.severity) }]}>
-                            {result.severity}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                  
-                  {result.description && (
-                    <Text style={styles.diseaseDescription}>{result.description}</Text>
                   )}
-                </LinearGradient>
+                </View>
+                {result.description && (
+                  <Text style={styles.diseaseDescription}>{result.description}</Text>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* Environmental Data */}
+          {iotData && connectedDevice && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Ionicons name="hardware-chip" size={20} color="#47C14B" />
+                <Text style={styles.sectionTitle}>Environmental Data</Text>
+              </View>
+              <View style={styles.card}>
+                <View style={styles.environmentalGrid}>
+                  <View style={styles.environmentalItem}>
+                    <Ionicons name="thermometer" size={24} color="#FF5722" />
+                    <Text style={styles.environmentalValue}>
+                      {iotData.temperature?.toFixed(1)}°C
+                    </Text>
+                    <Text style={styles.environmentalLabel}>Temperature</Text>
+                  </View>
+                  <View style={styles.environmentalItem}>
+                    <Ionicons name="water" size={24} color="#2196F3" />
+                    <Text style={styles.environmentalValue}>
+                      {iotData.humidity?.toFixed(0)}%
+                    </Text>
+                    <Text style={styles.environmentalLabel}>Humidity</Text>
+                  </View>
+                  <View style={styles.environmentalItem}>
+                    <MaterialCommunityIcons name="water-percent" size={24} color="#795548" />
+                    <Text style={styles.environmentalValue}>
+                      {iotData.soil}%
+                    </Text>
+                    <Text style={styles.environmentalLabel}>Soil Moisture</Text>
+                  </View>
+                </View>
               </View>
             </View>
           )}
@@ -335,14 +362,17 @@ const AnalysisResultScreen = ({
           {/* Symptoms */}
           {result.symptoms && result.symptoms.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Identified Symptoms</Text>
-              <View style={styles.symptomsCard}>
+              <View style={styles.sectionHeader}>
+                <MaterialCommunityIcons name="format-list-bulleted" size={20} color={toolConfig.color} />
+                <Text style={styles.sectionTitle}>Identified Symptoms</Text>
+              </View>
+              <View style={styles.card}>
                 {result.symptoms.map((symptom, index) => (
-                  <View key={index} style={styles.symptomItem}>
-                    <View style={styles.symptomBullet}>
+                  <View key={index} style={styles.listItem}>
+                    <View style={styles.listBullet}>
                       <Ionicons name="alert-circle" size={16} color="#FF9800" />
                     </View>
-                    <Text style={styles.symptomText}>{symptom}</Text>
+                    <Text style={styles.listText}>{symptom}</Text>
                   </View>
                 ))}
               </View>
@@ -352,30 +382,37 @@ const AnalysisResultScreen = ({
           {/* Treatment Recommendations */}
           {result.treatments && result.treatments.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Treatment Recommendations</Text>
-              <View style={styles.treatmentsCard}>
+              <View style={styles.sectionHeader}>
+                <MaterialCommunityIcons name="medical-bag" size={20} color={toolConfig.color} />
+                <Text style={styles.sectionTitle}>Treatment Plan</Text>
+              </View>
+              <View style={styles.card}>
                 {result.treatments.map((treatment, index) => (
                   <View key={index} style={styles.treatmentItem}>
-                    <LinearGradient
-                      colors={['rgba(76, 175, 80, 0.08)', 'rgba(76, 175, 80, 0.02)']}
-                      style={styles.treatmentGradient}
-                    >
-                      <View style={styles.treatmentHeader}>
-                        <View style={styles.treatmentNumber}>
-                          <Text style={styles.treatmentNumberText}>{index + 1}</Text>
-                        </View>
-                        <Text style={styles.treatmentTitle}>{treatment.title || treatment}</Text>
+                    <View style={styles.treatmentHeader}>
+                      <View style={styles.treatmentNumber}>
+                        <Text style={styles.treatmentNumberText}>{index + 1}</Text>
                       </View>
-                      {treatment.description && (
-                        <Text style={styles.treatmentDescription}>{treatment.description}</Text>
-                      )}
-                      {treatment.application && (
-                        <View style={styles.applicationInfo}>
-                          <Ionicons name="time-outline" size={16} color="#666" />
-                          <Text style={styles.applicationText}>{treatment.application}</Text>
-                        </View>
-                      )}
-                    </LinearGradient>
+                      <View style={styles.treatmentContent}>
+                        <Text style={styles.treatmentTitle}>
+                          {treatment.title || treatment}
+                        </Text>
+                        {treatment.description && (
+                          <Text style={styles.treatmentDescription}>
+                            {treatment.description}
+                          </Text>
+                        )}
+                        {treatment.application && (
+                          <View style={styles.applicationInfo}>
+                            <Ionicons name="time-outline" size={14} color="#666" />
+                            <Text style={styles.applicationText}>
+                              {treatment.application}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                    {index < result.treatments.length - 1 && <View style={styles.divider} />}
                   </View>
                 ))}
               </View>
@@ -385,23 +422,19 @@ const AnalysisResultScreen = ({
           {/* Prevention Tips */}
           {result.prevention && result.prevention.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Prevention Tips</Text>
-              <View style={styles.preventionCard}>
-                <LinearGradient
-                  colors={['rgba(91, 159, 255, 0.08)', 'rgba(91, 159, 255, 0.02)']}
-                  style={styles.preventionGradient}
-                >
-                  <View style={styles.preventionHeader}>
-                    <FontAwesome5 name="shield-alt" size={20} color="#5B9FFF" />
-                    <Text style={styles.preventionHeaderText}>Future Prevention</Text>
-                  </View>
-                  {result.prevention.map((tip, index) => (
-                    <View key={index} style={styles.preventionItem}>
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#5B9FFF" />
-                      <Text style={styles.preventionText}>{tip}</Text>
+              <View style={styles.sectionHeader}>
+                <FontAwesome5 name="shield-alt" size={18} color={toolConfig.color} />
+                <Text style={styles.sectionTitle}>Prevention Measures</Text>
+              </View>
+              <View style={styles.card}>
+                {result.prevention.map((tip, index) => (
+                  <View key={index} style={styles.listItem}>
+                    <View style={styles.listBullet}>
+                      <Ionicons name="checkmark-circle" size={16} color="#4CAF50" />
                     </View>
-                  ))}
-                </LinearGradient>
+                    <Text style={styles.listText}>{tip}</Text>
+                  </View>
+                ))}
               </View>
             </View>
           )}
@@ -409,87 +442,58 @@ const AnalysisResultScreen = ({
           {/* Environmental Factors */}
           {result.environmental_factors && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Environmental Analysis</Text>
-              <View style={styles.environmentCard}>
-                <LinearGradient
-                  colors={['rgba(255, 152, 0, 0.08)', 'rgba(255, 152, 0, 0.02)']}
-                  style={styles.environmentGradient}
-                >
-                  <Text style={styles.environmentText}>{result.environmental_factors}</Text>
-                </LinearGradient>
+              <View style={styles.sectionHeader}>
+                <MaterialCommunityIcons name="weather-cloudy" size={20} color={toolConfig.color} />
+                <Text style={styles.sectionTitle}>Environmental Analysis</Text>
+              </View>
+              <View style={styles.card}>
+                <Text style={styles.environmentText}>{result.environmental_factors}</Text>
               </View>
             </View>
           )}
 
-          <View style={{ height: 120 }} />
-        </Animated.ScrollView>
+          {/* Action Buttons */}
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.secondaryButton]}
+              onPress={() => {
+                onClose();
+                if (onNewAnalysis) {
+                  onNewAnalysis();
+                }
+              }}
+            >
+              <Ionicons name="camera" size={20} color={toolConfig.color} />
+              <Text style={[styles.actionButtonText, { color: toolConfig.color }]}>
+                New Scan
+              </Text>
+            </TouchableOpacity>
 
-        {/* Fixed Bottom Action Buttons */}
-        <View style={styles.bottomActions}>
-          <LinearGradient
-            colors={['rgba(248, 250, 248, 0.98)', 'rgba(248, 250, 248, 1)']}
-            style={styles.bottomGradient}
-          >
-            <View style={styles.actionButtons}>
-              <TouchableOpacity 
-                style={styles.secondaryButton}
-                onPress={onNewAnalysis}
-                activeOpacity={0.7}
+            <TouchableOpacity
+              style={[styles.actionButton, styles.primaryButton]}
+              onPress={saveToHistory}
+              disabled={isSaving || isSaved}
+            >
+              <LinearGradient
+                colors={isSaved ? ['#4CAF50', '#66BB6A'] : toolConfig.gradient}
+                style={styles.primaryButtonGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
               >
-                <View style={styles.secondaryButtonInner}>
-                  <MaterialCommunityIcons name="camera-retake" size={20} color={toolConfig.color} />
-                  <Text style={[styles.secondaryButtonText, { color: toolConfig.color }]}>
-                    New Scan
-                  </Text>
-                </View>
-              </TouchableOpacity>
+                <Ionicons 
+                  name={isSaving ? "hourglass" : isSaved ? "checkmark-circle" : "save"} 
+                  size={20} 
+                  color="white" 
+                />
+                <Text style={styles.primaryButtonText}>
+                  {isSaving ? 'Saving...' : isSaved ? 'Saved' : 'Save Result'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
 
-              <TouchableOpacity 
-                style={styles.saveButton}
-                onPress={handleSave}
-                activeOpacity={0.7}
-                disabled={isSaving || isSaved}
-              >
-                <View style={[
-                  styles.saveButtonInner,
-                  isSaved && styles.saveButtonSaved
-                ]}>
-                  {isSaving ? (
-                    <MaterialCommunityIcons name="loading" size={20} color="#666" />
-                  ) : (
-                    <Ionicons 
-                      name={isSaved ? "checkmark-circle" : "bookmark-outline"} 
-                      size={20} 
-                      color={isSaved ? "#4CAF50" : "#666"} 
-                    />
-                  )}
-                  <Text style={[
-                    styles.saveButtonText,
-                    isSaved && styles.saveButtonTextSaved
-                  ]}>
-                    {isSaving ? 'Saving...' : isSaved ? 'Saved' : 'Save'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.primaryButton}
-                onPress={handleShare}
-                activeOpacity={0.8}
-              >
-                <LinearGradient
-                  colors={toolConfig.gradient}
-                  style={styles.primaryButtonGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                >
-                  <MaterialCommunityIcons name="share-variant" size={20} color="white" />
-                  <Text style={styles.primaryButtonText}>Share</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
-          </LinearGradient>
-        </View>
+          <View style={{ height: 40 }} />
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -501,54 +505,37 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAF8',
   },
   header: {
-    paddingTop: 50,
+    paddingTop: 60,
     paddingBottom: 20,
     paddingHorizontal: 20,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
   },
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   closeButton: {
-    marginRight: 16,
-  },
-  closeButtonInner: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTextContainer: {
-    flex: 1,
-  },
-  headerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginBottom: 8,
-    gap: 6,
-  },
-  headerBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'white',
-  },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
-    color: 'white',
-    letterSpacing: -0.5,
+    color: '#1A1A1A',
+    flex: 1,
+    textAlign: 'center',
+  },
+  saveButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollView: {
     flex: 1,
@@ -556,49 +543,57 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
   },
-  healthScoreCard: {
+  scoreCard: {
+    marginBottom: 24,
     borderRadius: 20,
     overflow: 'hidden',
-    marginBottom: 24,
-    elevation: 4,
+    elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
   },
-  healthScoreGradient: {
+  scoreGradient: {
     padding: 24,
     alignItems: 'center',
   },
-  healthScoreHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  scoreCircle: {
     marginBottom: 20,
-    gap: 12,
   },
-  healthScoreTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1A1A1A',
-  },
-  healthScoreCircle: {
+  scoreCircleInner: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderWidth: 8,
     alignItems: 'center',
-    marginBottom: 24,
+    justifyContent: 'center',
+    backgroundColor: 'white',
   },
-  healthPercentage: {
-    fontSize: 56,
+  scoreNumber: {
+    fontSize: 40,
     fontWeight: '700',
-    letterSpacing: -2,
   },
-  healthStatus: {
-    fontSize: 16,
-    fontWeight: '600',
+  scoreLabel: {
+    fontSize: 12,
     color: '#666',
     marginTop: 4,
   },
+  scoreTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1A1A1A',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  scoreDescription: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+  },
   progressBarContainer: {
     width: '100%',
-    marginBottom: 16,
+    marginTop: 20,
+    marginBottom: 12,
   },
   progressBarBackground: {
     width: '100%',
@@ -622,102 +617,77 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#9B9B9B',
   },
-  confidenceText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#666',
-    textAlign: 'center',
-  },
   section: {
-    marginBottom: 20,
+    marginBottom: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#1A1A1A',
-    marginBottom: 12,
-    letterSpacing: -0.3,
   },
-  imageCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
+  card: {
     backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 16,
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
+  },
+  imageContainer: {
     position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   resultImage: {
     width: '100%',
     height: 200,
+    borderRadius: 12,
   },
-  iotOverlay: {
+  iotBadge: {
     position: 'absolute',
     top: 12,
     right: 12,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  iotOverlayGradient: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    gap: 6,
+    borderRadius: 12,
+    gap: 4,
   },
-  iotOverlayText: {
-    fontSize: 12,
+  iotBadgeText: {
+    fontSize: 11,
     fontWeight: '600',
     color: 'white',
   },
-  detectionCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  detectionGradient: {
-    padding: 16,
-  },
-  detectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  diseaseHeader: {
     marginBottom: 12,
   },
-  detectionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  detectionInfo: {
-    flex: 1,
-  },
   diseaseName: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#1A1A1A',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   severityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'white',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderRadius: 12,
     gap: 4,
   },
   severityText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
   diseaseDescription: {
@@ -725,224 +695,138 @@ const styles = StyleSheet.create({
     color: '#666',
     lineHeight: 20,
   },
-  symptomsCard: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+  environmentalGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
   },
-  symptomItem: {
+  environmentalItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  environmentalValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1A1A1A',
+    marginTop: 8,
+  },
+  environmentalLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  listItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 12,
+    gap: 10,
   },
-  symptomBullet: {
-    marginRight: 12,
+  listBullet: {
     marginTop: 2,
   },
-  symptomText: {
+  listText: {
     flex: 1,
     fontSize: 14,
-    color: '#1A1A1A',
+    color: '#666',
     lineHeight: 20,
   },
-  treatmentsCard: {
-    gap: 12,
-  },
   treatmentItem: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  treatmentGradient: {
-    padding: 16,
+    paddingVertical: 8,
   },
   treatmentHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
+    gap: 12,
   },
   treatmentNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#4CAF50',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#47C14B',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
   treatmentNumberText: {
-    fontSize: 16,
-    fontWeight: '700',
     color: 'white',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  treatmentContent: {
+    flex: 1,
   },
   treatmentTitle: {
-    flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: '#1A1A1A',
+    marginBottom: 4,
   },
   treatmentDescription: {
     fontSize: 14,
     color: '#666',
     lineHeight: 20,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   applicationInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   applicationText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#666',
     fontStyle: 'italic',
   },
-  preventionCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  preventionGradient: {
-    padding: 16,
-  },
-  preventionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  preventionHeaderText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1A1A1A',
-  },
-  preventionItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-    gap: 8,
-  },
-  preventionText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#666',
-    lineHeight: 20,
-  },
-  environmentCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  environmentGradient: {
-    padding: 16,
+  divider: {
+    height: 1,
+    backgroundColor: '#F0F0F0',
+    marginVertical: 12,
   },
   environmentText: {
     fontSize: 14,
     color: '#666',
     lineHeight: 20,
   },
-  bottomActions: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-  },
-  bottomGradient: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
-  },
   actionButtons: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
+    marginTop: 8,
+  },
+  actionButton: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   secondaryButton: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#4CAF50',
-    overflow: 'hidden',
-  },
-  secondaryButtonInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    gap: 6,
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  saveButton: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#E0E0E0',
-    overflow: 'hidden',
     backgroundColor: 'white',
-  },
-  saveButtonInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     paddingVertical: 14,
-    gap: 6,
-  },
-  saveButtonSaved: {
-    backgroundColor: 'rgba(76, 175, 80, 0.1)',
-  },
-  saveButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
-  },
-  saveButtonTextSaved: {
-    color: '#4CAF50',
+    gap: 8,
+    borderWidth: 2,
+    borderColor: '#47C14B',
   },
   primaryButton: {
-    flex: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
+    elevation: 2,
+    shadowColor: '#47C14B',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
   },
   primaryButtonGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    gap: 6,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  actionButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   primaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
     color: 'white',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });
 

@@ -101,6 +101,7 @@ const MyCropsScreen = ({ navigation }) => {
     });
 
   // Handlers
+
   const handleAddCrop = async (cropData) => {
     try {
       await addCrop(cropData);
@@ -112,9 +113,9 @@ const MyCropsScreen = ({ navigation }) => {
         true
       );
       
-      Alert.alert('Success', 'Crop added successfully!');
+      // Don't show alert if you have notifications, or keep it brief
     } catch (error) {
-      Alert.alert('Error', 'Failed to add crop');
+      Alert.alert('Error', 'Failed to add crop. Please try again.');
     }
   };
 
@@ -129,12 +130,10 @@ const MyCropsScreen = ({ navigation }) => {
       const result = await updateCrop(editingCrop.id, updatedCrop);
       
       if (result && result.justCompleted) {
-        // Show harvest scheduling message
         Alert.alert(
           '🎉 Harvest Time!',
           `${updatedCrop.cropName} has reached 100% growth! It's time to schedule a harvest date.`,
           [
-
             {
               text: 'OK',
               style: 'default'
@@ -150,10 +149,9 @@ const MyCropsScreen = ({ navigation }) => {
         true
       );
       
-      Alert.alert('Success', 'Crop updated successfully!');
       setEditingCrop(null);
     } catch (error) {
-      Alert.alert('Error', 'Failed to update crop');
+      Alert.alert('Error', 'Failed to update crop. Please try again.');
     }
   };
 
@@ -177,9 +175,8 @@ const MyCropsScreen = ({ navigation }) => {
                 true
               );
               
-              Alert.alert('Success', 'Crop deleted successfully!');
             } catch (error) {
-              Alert.alert('Error', 'Failed to delete crop');
+              Alert.alert('Error', 'Failed to delete crop. Please try again.');
             }
           }
         }

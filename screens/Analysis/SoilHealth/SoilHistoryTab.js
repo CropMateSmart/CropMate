@@ -78,7 +78,6 @@ const SoilHistoryTab = ({ toolConfig, newEntry }) => {
       setHistory(savedHistory ? JSON.parse(savedHistory) : []);
       setArchivedHistory(savedArchive ? JSON.parse(savedArchive) : []);
     } catch (error) {
-      console.error('Error loading history:', error);
       setHistory([]);
       setArchivedHistory([]);
     } finally {
@@ -144,7 +143,6 @@ const SoilHistoryTab = ({ toolConfig, newEntry }) => {
                 await AsyncStorage.setItem('@analysis_history_soil', JSON.stringify(updatedHistory));
               }
             } catch (error) {
-              console.error('Error deleting item:', error);
               Alert.alert('Error', 'Failed to delete item.');
             }
           },
@@ -169,7 +167,6 @@ const SoilHistoryTab = ({ toolConfig, newEntry }) => {
 
       Alert.alert('Success', 'Assessment moved to archive.');
     } catch (error) {
-      console.error('Error archiving item:', error);
       Alert.alert('Error', 'Failed to archive item.');
     }
   };
@@ -190,7 +187,6 @@ const SoilHistoryTab = ({ toolConfig, newEntry }) => {
 
       Alert.alert('Success', 'Assessment restored from archive.');
     } catch (error) {
-      console.error('Error unarchiving item:', error);
       Alert.alert('Error', 'Failed to restore item.');
     }
   };
@@ -214,7 +210,6 @@ const SoilHistoryTab = ({ toolConfig, newEntry }) => {
                 await AsyncStorage.removeItem('@analysis_history_soil');
               }
             } catch (error) {
-              console.error('Error clearing history:', error);
             }
           },
         },
