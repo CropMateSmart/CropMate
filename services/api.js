@@ -488,7 +488,6 @@ const ApiService = {
       
       return data;
     } catch (error) {
-      console.error('Yield prediction error:', error);
       throw error;
     }
   },
