@@ -1,6 +1,7 @@
 // context/DeviceContext.js
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
 
 const DeviceContext = createContext();
 
@@ -18,7 +19,6 @@ export const DeviceProvider = ({ children }) => {
   const [discoveredDevices, setDiscoveredDevices] = useState([]);
   const [connectionStatus, setConnectionStatus] = useState('disconnected');
   const [realTimeData, setRealTimeData] = useState(null);
-  const [connectionMode, setConnectionMode] = useState('wifi');
   const [isScanning, setIsScanning] = useState(false);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export const DeviceProvider = ({ children }) => {
         setPairedDevices(JSON.parse(savedDevices));
       }
     } catch (error) {
-      console.error('Error loading paired devices:', error);
+      Alert.alert('Storage Error', 'Failed to load paired devices');
     }
   };
 
@@ -45,7 +45,7 @@ export const DeviceProvider = ({ children }) => {
         await connectToDevice(device, device.password, true);
       }
     } catch (error) {
-      console.error('Error auto-reconnecting:', error);
+      // Silent fail for auto-reconnect
     }
   };
 
@@ -55,7 +55,6 @@ export const DeviceProvider = ({ children }) => {
     const found = [];
     
     try {
-      // Your laptop hotspot uses 192.168.137.x - scan this subnet only
       const subnet = '192.168.137.';
       
       console.log('🔍 Scanning for ESP8266 devices...');
@@ -63,19 +62,20 @@ export const DeviceProvider = ({ children }) => {
       
       const scanPromises = [];
       
-      // Scan full range for your subnet (fast parallel scan)
       for (let i = 1; i <= 254; i++) {
         const ip = subnet + i;
         scanPromises.push(checkDeviceAtIP(ip));
       }
       
-      // Wait for all checks to complete (with short timeout per device)
       const results = await Promise.allSettled(scanPromises);
       
       results.forEach(result => {
         if (result.status === 'fulfilled' && result.value) {
-          found.push(result.value);
-          console.log(`✓ Found: ${result.value.name} at ${result.value.ip}`);
+          // Filter out already connected device
+          if (!connectedDevice || result.value.ip !== connectedDevice.ip) {
+            found.push(result.value);
+            console.log(`✓ Found: ${result.value.name} at ${result.value.ip}`);
+          }
         }
       });
       
@@ -84,13 +84,10 @@ export const DeviceProvider = ({ children }) => {
       if (found.length > 0) {
         console.log(`✅ Scan complete: Found ${found.length} device(s)`);
       } else {
-        console.log('❌ No devices found. Make sure:');
-        console.log('   • ESP8266 is powered on');
-        console.log('   • ESP8266 is connected to WiFi');
-        console.log('   • Phone is connected to same WiFi');
+        console.log('❌ No devices found');
       }
     } catch (error) {
-      console.error('❌ Scan error:', error);
+      Alert.alert('Scan Error', 'An error occurred during device scanning');
     } finally {
       setIsScanning(false);
     }
@@ -98,7 +95,7 @@ export const DeviceProvider = ({ children }) => {
     return found;
   };
 
-  // Quick scan - check most common IPs first (70-80 range where DHCP usually assigns)
+  // Quick scan - check most common IPs first
   const quickScanForDevices = async () => {
     setIsScanning(true);
     const found = [];
@@ -107,12 +104,11 @@ export const DeviceProvider = ({ children }) => {
       const subnet = '192.168.137.';
       console.log('⚡ Quick scanning common device IPs...');
       
-      // Check most likely range first (DHCP usually assigns from here)
       const quickRanges = [
-        ...Array.from({length: 11}, (_, i) => 70 + i), // 70-80
-        ...Array.from({length: 21}, (_, i) => 100 + i), // 100-120
-        ...Array.from({length: 21}, (_, i) => 150 + i), // 150-170
-        2, 3, 4, 5, // Router's first assignments
+        ...Array.from({length: 11}, (_, i) => 70 + i),
+        ...Array.from({length: 21}, (_, i) => 100 + i),
+        ...Array.from({length: 21}, (_, i) => 150 + i),
+        2, 3, 4, 5,
       ];
       
       const scanPromises = quickRanges.map(i => checkDeviceAtIP(subnet + i));
@@ -120,8 +116,11 @@ export const DeviceProvider = ({ children }) => {
       
       results.forEach(result => {
         if (result.status === 'fulfilled' && result.value) {
-          found.push(result.value);
-          console.log(`✓ Found: ${result.value.name} at ${result.value.ip}`);
+          // Filter out already connected device
+          if (!connectedDevice || result.value.ip !== connectedDevice.ip) {
+            found.push(result.value);
+            console.log(`✓ Found: ${result.value.name} at ${result.value.ip}`);
+          }
         }
       });
       
@@ -129,11 +128,9 @@ export const DeviceProvider = ({ children }) => {
       
       if (found.length > 0) {
         console.log(`✅ Quick scan complete: Found ${found.length} device(s)`);
-      } else {
-        console.log('❌ No devices in quick range. Try full scan.');
       }
     } catch (error) {
-      console.error('❌ Quick scan error:', error);
+      Alert.alert('Quick Scan Error', 'An error occurred during quick scanning');
     } finally {
       setIsScanning(false);
     }
@@ -144,13 +141,13 @@ export const DeviceProvider = ({ children }) => {
   // Check if a device exists at given IP
   const checkDeviceAtIP = async (ip) => {
     try {
-      // Method 1: Try WebSocket connection first (faster than HTTP)
+      // Try WebSocket connection first (faster)
       const wsCheck = await checkWebSocketAtIP(ip);
       if (wsCheck) return wsCheck;
       
-      // Method 2: Fallback to HTTP if WebSocket doesn't work
+      // Fallback to HTTP
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 800); // Very short timeout
+      const timeoutId = setTimeout(() => controller.abort(), 800);
       
       const response = await fetch(`http://${ip}/device-info`, {
         method: 'GET',
@@ -179,7 +176,7 @@ export const DeviceProvider = ({ children }) => {
     }
   };
 
-  // Check if WebSocket server exists at IP (even faster check)
+  // Check if WebSocket server exists at IP
   const checkWebSocketAtIP = (ip) => {
     return new Promise((resolve) => {
       try {
@@ -188,12 +185,11 @@ export const DeviceProvider = ({ children }) => {
         const timeout = setTimeout(() => {
           ws.close();
           resolve(null);
-        }, 800); // 800ms timeout
+        }, 800);
         
         ws.onopen = () => {
           clearTimeout(timeout);
           ws.close();
-          // Device found! Create device object
           resolve({
             id: `ESP8266-${ip.split('.').pop()}`,
             name: `ESP8266 Device`,
@@ -214,7 +210,7 @@ export const DeviceProvider = ({ children }) => {
     });
   };
 
-  // Connect to device with password
+  // Connect to device with password (WiFi only)
   const connectToDevice = async (device, password, isAutoReconnect = false) => {
     if (!isAutoReconnect) {
       setConnectionStatus('connecting');
@@ -235,31 +231,19 @@ export const DeviceProvider = ({ children }) => {
           }
         }
       } catch (error) {
-        console.error(`WebSocket connection attempt ${retryCount + 1} failed:`, error);
+        Alert.alert('Connection Error', `Connection attempt ${retryCount + 1} failed`);
         retryCount++;
       }
     }
 
     if (wifiSuccess) {
-      setConnectionMode('wifi');
       setConnectionStatus('connected');
-      device.password = password; // Store password for reconnection
+      device.password = password;
       await handleSuccessfulConnection(device);
       return true;
     } else {
-      // Fallback to server/ThingSpeak
-      console.log('Wi-Fi failed, falling back to server...');
-      const serverSuccess = await attemptServerConnection(device);
-      if (serverSuccess) {
-        setConnectionMode('server');
-        setConnectionStatus('connected');
-        device.password = password;
-        await handleSuccessfulConnection(device);
-        return true;
-      } else {
-        setConnectionStatus('disconnected');
-        return false;
-      }
+      setConnectionStatus('disconnected');
+      return false;
     }
   };
 
@@ -313,7 +297,7 @@ export const DeviceProvider = ({ children }) => {
                   });
                 }
               } catch (error) {
-                console.error('Error parsing sensor data:', error);
+                Alert.alert('Data Error', 'Failed to parse sensor data');
               }
             };
             
@@ -328,13 +312,12 @@ export const DeviceProvider = ({ children }) => {
             resolve(false);
           }
         } catch (error) {
-          console.error('Error parsing WebSocket data:', error);
+          Alert.alert('Parse Error', 'Failed to parse WebSocket data');
         }
       };
 
       ws.onerror = (error) => {
         clearTimeout(timeout);
-        console.error('WebSocket error:', error);
         resolve(false);
       };
 
@@ -345,36 +328,6 @@ export const DeviceProvider = ({ children }) => {
         }
       };
     });
-  };
-
-  const attemptServerConnection = async (device) => {
-    try {
-      const response = await fetch(
-        `https://api.thingspeak.com/channels/3120646/feeds.json?api_key=LQ5BDDZGONQ92JTQ&results=1`
-      );
-      
-      if (response.ok) {
-        const data = await response.json();
-        
-        if (data.feeds && data.feeds.length > 0) {
-          const latestFeed = data.feeds[data.feeds.length - 1];
-          
-          setRealTimeData({
-            deviceId: device.id,
-            temperature: parseFloat(latestFeed.field1) || null,
-            humidity: parseFloat(latestFeed.field2) || null,
-            soil: parseFloat(latestFeed.field3) || null,
-            timestamp: new Date(latestFeed.created_at).getTime()
-          });
-          
-          console.log('✓ Server data fetched');
-          return true;
-        }
-      }
-      return false;
-    } catch (error) {
-      return false;
-    }
   };
 
   const handleSuccessfulConnection = async (device) => {
@@ -388,7 +341,6 @@ export const DeviceProvider = ({ children }) => {
       setPairedDevices(updatedPairedDevices);
       await AsyncStorage.setItem('pairedDevices', JSON.stringify(updatedPairedDevices));
     } else {
-      // Update existing device info
       const updatedPairedDevices = pairedDevices.map(d => 
         d.id === device.id ? device : d
       );
@@ -396,29 +348,14 @@ export const DeviceProvider = ({ children }) => {
       await AsyncStorage.setItem('pairedDevices', JSON.stringify(updatedPairedDevices));
     }
 
-    if (connectionMode === 'server') {
-      startServerPolling(device);
-    }
-  };
-
-  const startServerPolling = (device) => {
-    const interval = setInterval(async () => {
-      if (connectionMode === 'server' && connectedDevice) {
-        await attemptServerConnection(device);
-      }
-    }, 20000);
-
-    device.pollingInterval = interval;
+    // Remove connected device from discovered devices
+    setDiscoveredDevices(prev => prev.filter(d => d.id !== device.id));
   };
 
   const disconnectDevice = async () => {
     if (connectedDevice) {
       if (connectedDevice.ws) {
         connectedDevice.ws.close();
-      }
-      
-      if (connectedDevice.pollingInterval) {
-        clearInterval(connectedDevice.pollingInterval);
       }
     }
     
@@ -445,7 +382,6 @@ export const DeviceProvider = ({ children }) => {
       discoveredDevices,
       connectionStatus,
       realTimeData,
-      connectionMode,
       isScanning,
       connectToDevice,
       disconnectDevice,

@@ -1,6 +1,6 @@
 // screens/Profile/components/ProfileHeader.js
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useDevice } from '../../../context/DeviceContext';
@@ -17,7 +17,7 @@ const ProfileHeader = ({
   farmerExperience,
   farmerSpecialization 
 }) => {
-  const { connectedDevice, connectionStatus, connectionMode } = useDevice();
+  const { connectedDevice, connectionStatus } = useDevice();
   const navigation = useNavigation();
 
   const handleManageDevices = () => {
@@ -69,14 +69,8 @@ const ProfileHeader = ({
         
         <View style={styles.connectionDetails}>
           <View style={styles.detailItem}>
-            <Ionicons 
-              name={connectionMode === 'wifi' ? 'wifi' : 'cloud'} 
-              size={14} 
-              color={connectionMode === 'wifi' ? '#47C14B' : '#FF9800'} 
-            />
-            <Text style={styles.detailText}>
-              {connectionMode === 'wifi' ? 'Wi-Fi' : 'Server'}
-            </Text>
+            <Ionicons name="wifi" size={14} color="#47C14B" />
+            <Text style={styles.detailText}>Wi-Fi</Text>
           </View>
           <View style={styles.detailItem}>
             <Ionicons name="location" size={14} color="#9B9B9B" />
@@ -109,7 +103,6 @@ const ProfileHeader = ({
           <Text style={styles.userName}>{farmerName}</Text>
           <Text style={styles.userTitle}>{farmerTitle}</Text>
           
-          {/* Display additional user information if available */}
           {farmerBio && farmerBio !== "Tell us about your farming experience" && (
             <Text style={styles.userBio}>{farmerBio}</Text>
           )}
@@ -119,7 +112,6 @@ const ProfileHeader = ({
             <Text style={styles.locationText}>{farmerLocation}</Text>
           </View>
           
-          {/* Display experience and specialization if available */}
           {(farmerExperience || farmerSpecialization) && (
             <View style={styles.expertiseContainer}>
               {farmerExperience && (
@@ -138,7 +130,6 @@ const ProfileHeader = ({
           )}
         </View>
         
-        {/* Replaced stats with connection card */}
         <ConnectionStatusCard />
         
         <LinearGradient
@@ -240,7 +231,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginLeft: 4,
   },
-  // ... rest of your styles remain exactly the same
   connectionCard: {
     width: '100%',
     backgroundColor: '#F8FAF8',

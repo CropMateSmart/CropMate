@@ -1,11 +1,11 @@
 // screens/Home/components/DeviceCard.js
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDevice } from '../../../context/DeviceContext';
 
 const DeviceCard = () => {
-  const { connectedDevice, realTimeData, connectionStatus, connectionMode } = useDevice();
+  const { connectedDevice, realTimeData, connectionStatus } = useDevice();
 
   // No device connected - show placeholder
   if (!connectedDevice || connectionStatus !== 'connected') {
@@ -46,15 +46,9 @@ const DeviceCard = () => {
           <Text style={styles.cardTitle}>{connectedDevice.name}</Text>
         </View>
         <View style={styles.connectionStatus}>
-          <View style={[styles.statusDot, connectionMode === 'wifi' ? styles.wifiDot : styles.serverDot]} />
-          <Ionicons 
-            name={connectionMode === 'wifi' ? 'wifi' : 'cloud'} 
-            size={16} 
-            color={connectionMode === 'wifi' ? '#4CAF50' : '#FF9800'} 
-          />
-          <Text style={styles.connectedText}>
-            {connectionMode === 'wifi' ? 'Wi-Fi' : 'Server'}
-          </Text>
+          <View style={styles.statusDot} />
+          <Ionicons name="wifi" size={16} color="#4CAF50" />
+          <Text style={styles.connectedText}>Wi-Fi</Text>
         </View>
       </View>
 
@@ -193,12 +187,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     marginRight: 6,
-  },
-  wifiDot: {
     backgroundColor: '#4CAF50',
-  },
-  serverDot: {
-    backgroundColor: '#FF9800',
   },
   connectedText: {
     marginLeft: 4,

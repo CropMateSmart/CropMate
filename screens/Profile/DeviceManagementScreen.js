@@ -10,6 +10,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +36,7 @@ const DeviceManagementScreen = () => {
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [password, setPassword] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const handleScanDevices = async () => {
     const found = await scanForDevices();
@@ -49,6 +51,7 @@ const DeviceManagementScreen = () => {
   const handleSelectDevice = (device) => {
     setSelectedDevice(device);
     setPassword('');
+    setShowPasswordModal(true);
   };
 
   const handleConnectWithPassword = async () => {
@@ -62,35 +65,27 @@ const DeviceManagementScreen = () => {
       return;
     }
 
-    Alert.alert(
-      'Connect Device',
-      `Connect to ${selectedDevice.name}?`,
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Connect',
-          onPress: async () => {
-            setIsConnecting(true);
-            const success = await connectToDevice(selectedDevice, password.trim());
-            setIsConnecting(false);
-            
-            if (success) {
-              Alert.alert('Success', `Connected to ${selectedDevice.name}`);
-              setSelectedDevice(null);
-              setPassword('');
-            } else {
-              Alert.alert(
-                'Connection Failed', 
-                'Could not connect to the device. Please check:\n• Password is correct\n• Device is online\n• Network connection is stable'
-              );
-            }
-          },
-        },
-      ]
-    );
+    setIsConnecting(true);
+    const success = await connectToDevice(selectedDevice, password.trim());
+    setIsConnecting(false);
+    
+    if (success) {
+      setShowPasswordModal(false);
+      setSelectedDevice(null);
+      setPassword('');
+      Alert.alert('Success', `Connected to ${selectedDevice.name}`);
+    } else {
+      Alert.alert(
+        'Connection Failed', 
+        'Could not connect to the device. Please check:\n• Password is correct\n• Device is online\n• Network connection is stable'
+      );
+    }
+  };
+
+  const handleCancelPassword = () => {
+    setShowPasswordModal(false);
+    setSelectedDevice(null);
+    setPassword('');
   };
 
   const handleDisconnect = (device) => {
@@ -126,10 +121,10 @@ const DeviceManagementScreen = () => {
   const handleQuickConnect = (device) => {
     if (!device.password) {
       setSelectedDevice(device);
+      setShowPasswordModal(true);
       Alert.alert(
         'Password Required',
-        'Please enter the device password to reconnect',
-        [{ text: 'OK' }]
+        'Please enter the device password to reconnect'
       );
       return;
     }
@@ -224,7 +219,6 @@ const DeviceManagementScreen = () => {
                 keyboardType="numbers-and-punctuation"
                 onChangeText={(ip) => {
                   if (ip.length > 7) {
-                    // Auto-create device object when IP looks valid
                     const manualDevice = {
                       id: 'manual-' + ip.replace(/\./g, '-'),
                       name: 'ESP8266 Device',
@@ -255,26 +249,21 @@ const DeviceManagementScreen = () => {
               {discoveredDevices.map((device) => (
                 <TouchableOpacity
                   key={device.id}
-                  style={[
-                    styles.discoveredDeviceCard,
-                    selectedDevice?.id === device.id && styles.selectedDeviceCard
-                  ]}
+                  style={styles.discoveredDeviceCard}
                   onPress={() => handleSelectDevice(device)}
                 >
                   <View style={styles.deviceInfo}>
                     <Ionicons 
                       name="hardware-chip" 
                       size={24} 
-                      color={selectedDevice?.id === device.id ? '#47C14B' : '#9B9B9B'} 
+                      color="#47C14B" 
                     />
                     <View style={styles.deviceText}>
                       <Text style={styles.discoveredDeviceName}>{device.name}</Text>
                       <Text style={styles.discoveredDeviceIp}>{device.ip}</Text>
                     </View>
                   </View>
-                  {selectedDevice?.id === device.id && (
-                    <Ionicons name="checkmark-circle" size={24} color="#47C14B" />
-                  )}
+                  <Ionicons name="arrow-forward" size={20} color="#47C14B" />
                 </TouchableOpacity>
               ))}
             </View>
@@ -290,61 +279,6 @@ const DeviceManagementScreen = () => {
           )}
         </View>
 
-        {/* Password Authentication Section */}
-        {selectedDevice && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Enter Password</Text>
-            <View style={styles.authCard}>
-              <View style={styles.selectedDeviceInfo}>
-                <Ionicons name="hardware-chip" size={20} color="#47C14B" />
-                <Text style={styles.selectedDeviceName}>{selectedDevice.name}</Text>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Device Password</Text>
-                <TextInput
-                  style={styles.passwordInput}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Enter password (e.g., 112233)"
-                  placeholderTextColor="#9B9B9B"
-                  secureTextEntry
-                  keyboardType="numeric"
-                  maxLength={20}
-                />
-              </View>
-
-              <TouchableOpacity 
-                style={[
-                  styles.connectButton,
-                  (!password.trim()) && styles.connectButtonDisabled
-                ]}
-                onPress={handleConnectWithPassword}
-                disabled={!password.trim() || isConnecting}
-              >
-                {isConnecting ? (
-                  <ActivityIndicator color="white" size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="link" size={20} color="white" />
-                    <Text style={styles.connectButtonText}>Connect</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.cancelButton}
-                onPress={() => {
-                  setSelectedDevice(null);
-                  setPassword('');
-                }}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
         {/* Currently Connected Device */}
         {connectedDevice && (
           <View style={styles.section}>
@@ -356,7 +290,7 @@ const DeviceManagementScreen = () => {
                   <View style={styles.deviceText}>
                     <Text style={styles.deviceName}>{connectedDevice.name}</Text>
                     <Text style={styles.deviceStatus}>
-                      {connectionStatus === 'connected' ? 'Connected' : 'Connecting...'}
+                      {connectionStatus === 'connected' ? 'Connected via Wi-Fi' : 'Connecting...'}
                     </Text>
                   </View>
                 </View>
@@ -431,6 +365,72 @@ const DeviceManagementScreen = () => {
           </View>
         )}
       </ScrollView>
+
+      {/* Password Modal */}
+      <Modal
+        visible={showPasswordModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleCancelPassword}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Ionicons name="lock-closed" size={24} color="#47C14B" />
+              <Text style={styles.modalTitle}>Enter Password</Text>
+            </View>
+
+            {selectedDevice && (
+              <View style={styles.modalDeviceInfo}>
+                <Ionicons name="hardware-chip" size={18} color="#9B9B9B" />
+                <Text style={styles.modalDeviceName}>{selectedDevice.name}</Text>
+              </View>
+            )}
+
+            <View style={styles.modalInputGroup}>
+              <Text style={styles.modalInputLabel}>Device Password</Text>
+              <TextInput
+                style={styles.modalPasswordInput}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter password (e.g., 112233)"
+                placeholderTextColor="#9B9B9B"
+                secureTextEntry
+                keyboardType="numeric"
+                maxLength={20}
+                autoFocus
+              />
+            </View>
+
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={handleCancelPassword}
+              >
+                <Text style={styles.modalCancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  styles.modalConnectButton,
+                  (!password.trim() || isConnecting) && styles.modalConnectButtonDisabled
+                ]}
+                onPress={handleConnectWithPassword}
+                disabled={!password.trim() || isConnecting}
+              >
+                {isConnecting ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="link" size={18} color="white" />
+                    <Text style={styles.modalConnectButtonText}>Connect</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -549,10 +549,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#F0F0F0',
   },
-  selectedDeviceCard: {
-    borderColor: '#47C14B',
-    backgroundColor: 'rgba(71, 193, 75, 0.05)',
-  },
   discoveredDeviceName: {
     fontSize: 16,
     fontWeight: '600',
@@ -609,71 +605,6 @@ const styles = StyleSheet.create({
     color: '#9B9B9B',
     marginTop: 8,
     fontStyle: 'italic',
-  },
-  authCard: {
-    backgroundColor: '#F8FAF8',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#47C14B',
-  },
-  selectedDeviceInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
-  },
-  selectedDeviceName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginLeft: 8,
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1A1A1A',
-    marginBottom: 8,
-  },
-  passwordInput: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: 'white',
-  },
-  connectButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#47C14B',
-    paddingVertical: 14,
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-  connectButtonDisabled: {
-    backgroundColor: '#E0E0E0',
-  },
-  connectButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  cancelButton: {
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  cancelButtonText: {
-    color: '#9B9B9B',
-    fontSize: 14,
-    fontWeight: '500',
   },
   connectedDeviceCard: {
     backgroundColor: '#F8FAF8',
@@ -783,6 +714,102 @@ const styles = StyleSheet.create({
     color: '#9B9B9B',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    borderRadius: 20,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1A1A1A',
+    marginLeft: 12,
+  },
+  modalDeviceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAF8',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 20,
+  },
+  modalDeviceName: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1A1A1A',
+    marginLeft: 8,
+  },
+  modalInputGroup: {
+    marginBottom: 24,
+  },
+  modalInputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 8,
+  },
+  modalPasswordInput: {
+    borderWidth: 2,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    padding: 14,
+    fontSize: 16,
+    backgroundColor: 'white',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalCancelButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 10,
+    backgroundColor: '#F0F0F0',
+    alignItems: 'center',
+  },
+  modalCancelButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#9B9B9B',
+  },
+  modalConnectButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#47C14B',
+    paddingVertical: 14,
+    borderRadius: 10,
+  },
+  modalConnectButtonDisabled: {
+    backgroundColor: '#E0E0E0',
+  },
+  modalConnectButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });
 
