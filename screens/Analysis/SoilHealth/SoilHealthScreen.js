@@ -118,17 +118,17 @@ const SoilHealthScreen = ({ navigation, route }) => {
   const handleAnalyze = async () => {
     // Validate IoT connection
     if (!connectedDevice || connectionStatus !== 'connected') {
-      Alert.alert(
-        'IoT Device Required',
-        'Please connect to your IoT device before analyzing soil health. Go to the IoT screen to connect.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Go to IoT', 
-            onPress: () => navigation.navigate('Profile', {screen: 'DeviceManagement'}) 
-          },
-        ]
-      );
+      // Alert.alert(
+      //   'IoT Device Required',
+      //   'Please connect to your IoT device before analyzing soil health. Go to the IoT screen to connect.',
+      //   [
+      //     { text: 'Cancel', style: 'cancel' },
+      //     { 
+      //       text: 'Go to IoT', 
+      //       onPress: () => navigation.navigate('Profile', {screen: 'DeviceManagement'}) 
+      //     },
+      //   ]
+      // );
       return;
     }
 
@@ -371,12 +371,12 @@ const SoilHealthScreen = ({ navigation, route }) => {
                 <Text style={styles.warningText}>
                   Connect to your IoT device to get real-time soil data for accurate analysis.
                 </Text>
-                <TouchableOpacity 
+                {/* <TouchableOpacity 
                   style={styles.connectButton}
                     onPress={() => navigation.navigate('Profile', { screen: 'DeviceManagement'})}                >
                   <Text style={styles.connectButtonText}>Connect Device</Text>
                   <Ionicons name="arrow-forward" size={16} color="white" />
-                </TouchableOpacity>
+                </TouchableOpacity> */}
               </View>
             </View>
           )}

@@ -8,11 +8,13 @@ import {
   TouchableOpacity,
   Animated,
   Modal,
-  Dimensions
+  Dimensions,
+  Platform
 } from 'react-native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AudioPlayer from './AudioPlayer';
+import MarkdownText from './MarkdownText.js';
 import { formatMessageTime } from '../utils/helpers';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -54,13 +56,18 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
           <Ionicons name="alert-circle" size={16} color="#FF6B6B" />
         </View>
       )}
-      <Text style={[
-        styles.messageText, 
-        isUser ? styles.userText : styles.aiText,
-        message.isError && styles.errorText
-      ]}>
-        {message.text}
-      </Text>
+      
+      {/* Use MarkdownText component instead of plain Text */}
+      <MarkdownText
+        text={message.text}
+        style={[
+          styles.messageText, 
+          isUser ? styles.userText : styles.aiText,
+          message.isError && styles.errorText
+        ]}
+        isUser={isUser}
+      />
+      
       <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
         {formatMessageTime(message.timestamp)}
       </Text>
@@ -73,9 +80,11 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
       isUser ? styles.userImageBubble : styles.aiImageBubble,
     ]}>
       {message.text && (
-        <Text style={[styles.imageCaption, isUser ? styles.userText : styles.aiText]}>
-          {message.text}
-        </Text>
+        <MarkdownText
+          text={message.text}
+          style={[styles.imageCaption, isUser ? styles.userText : styles.aiText]}
+          isUser={isUser}
+        />
       )}
       <View style={styles.imageGrid}>
         {message.images?.map((image, index) => (
@@ -154,9 +163,11 @@ const MessageBubble = ({ message, isFirstInGroup, isLastInGroup, bounceAnim }) =
       )}
       
       {message.text && message.text.trim() && (
-        <Text style={[styles.multimodalText, isUser ? styles.userText : styles.aiText]}>
-          {message.text}
-        </Text>
+        <MarkdownText
+          text={message.text}
+          style={[styles.multimodalText, isUser ? styles.userText : styles.aiText]}
+          isUser={isUser}
+        />
       )}
       
       <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.aiTimestamp]}>
@@ -312,7 +323,7 @@ const styles = StyleSheet.create({
   },
   aiText: {
     color: '#2E2E2E',
-    textAlign: 'justify',
+    textAlign: 'left-center',
   },
   errorText: {
     color: '#D32F2F',

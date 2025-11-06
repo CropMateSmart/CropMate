@@ -412,13 +412,13 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
                 <Text style={styles.warningText}>
                   Connect to your IoT device to get real-time data for accurate irrigation optimization.
                 </Text>
-                <TouchableOpacity 
+                {/* <TouchableOpacity 
                   style={styles.connectButton}
                   onPress={() => navigation.navigate('Profile', { screen: 'DeviceManagement'})}
                 >
                   <Text style={styles.connectButtonText}>Connect Device</Text>
                   <Ionicons name="arrow-forward" size={16} color="white" />
-                </TouchableOpacity>
+                </TouchableOpacity> */}
               </View>
             </View>
           )}
