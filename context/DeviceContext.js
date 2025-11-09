@@ -57,8 +57,8 @@ export const DeviceProvider = ({ children }) => {
     try {
       const subnet = '192.168.137.';
       
-      console.log('🔍 Scanning for ESP8266 devices...');
-      console.log(`📡 Checking ${subnet}1-254`);
+      console.log(' Scanning for ESP8266 devices...');
+      console.log(` Checking ${subnet}1-254`);
       
       const scanPromises = [];
       
@@ -82,9 +82,9 @@ export const DeviceProvider = ({ children }) => {
       setDiscoveredDevices(found);
       
       if (found.length > 0) {
-        console.log(`✅ Scan complete: Found ${found.length} device(s)`);
+        console.log(` Scan complete: Found ${found.length} device(s)`);
       } else {
-        console.log('❌ No devices found');
+        console.log(' No devices found');
       }
     } catch (error) {
       Alert.alert('Scan Error', 'An error occurred during device scanning');
@@ -102,7 +102,7 @@ export const DeviceProvider = ({ children }) => {
     
     try {
       const subnet = '192.168.137.';
-      console.log('⚡ Quick scanning common device IPs...');
+      console.log(' Quick scanning common device IPs...');
       
       const quickRanges = [
         ...Array.from({length: 11}, (_, i) => 70 + i),
@@ -127,7 +127,7 @@ export const DeviceProvider = ({ children }) => {
       setDiscoveredDevices(found);
       
       if (found.length > 0) {
-        console.log(`✅ Quick scan complete: Found ${found.length} device(s)`);
+        console.log(`Quick scan complete: Found ${found.length} device(s)`);
       }
     } catch (error) {
       Alert.alert('Quick Scan Error', 'An error occurred during quick scanning');
