@@ -1,5 +1,6 @@
 // ============================================================
 //  ESP32 Plant Watering System — WiFi + WebSocket
+//  - One soil sensor + one relay per device (scalable: 1 device = 1 field)
 //  - Auto irrigation OFF by default (manual until app enables auto)
 //  - Calibrated soil % (dry = low %, wet = high %)
 //  - Short pulse watering to avoid over-watering
@@ -24,21 +25,22 @@ const char* DEVICE_NAME     = "Plant Watering System";
 const uint16_t WS_PORT   = 81;
 const uint16_t HTTP_PORT = 80;
 
-#define SOIL1_PIN     34
-#define SOIL2_PIN     35
+// One soil sensor + one relay per device (the former Zone 2 hardware).
+#define SOIL_PIN      35
 #define DHT_PIN       13
-#define RELAY1_PIN    26
-#define RELAY2_PIN    27
+#define RELAY_PIN     27
 
 // Set true if your relay module turns ON when the pin is LOW (common blue modules).
 #define RELAY_ACTIVE_LOW  true
 
-// Calibrate per zone: read ADC in dry air/soil and fully wet soil, then update.
+// Calibrate this sensor: dry air / wet soil ADC from Serial "Soil raw=".
 // Higher ADC = drier probe for typical capacitive sensors.
-#define SOIL1_DRY_ADC  3200
-#define SOIL1_WET_ADC  1400
-#define SOIL2_DRY_ADC  3200
-#define SOIL2_WET_ADC  1400
+#define SOIL_DRY_ADC  3200
+#define SOIL_WET_ADC  1400
+
+// How many ADC samples to average per sensor (reduces noise / crosstalk).
+#define SOIL_ADC_SAMPLES  12
+#define SOIL_ADC_SETTLE_MS 5
 
 #define MOISTURE_START_BELOW_DEFAULT  35
 #define MOISTURE_STOP_ABOVE_DEFAULT   45
@@ -65,13 +67,11 @@ unsigned long lastRead   = 0;
 unsigned long lastScreen = 0;
 bool showScreen1 = true;
 
-int   soil1Pct  = 0;
-int   soil2Pct  = 0;
+int   soilPct   = 0;
 float temp      = 0;
 float humidity  = 0;
 bool  dhtOk     = false;
-bool  pump1On   = false;
-bool  pump2On   = false;
+bool  pumpOn    = false;
 
 // false = manual (default). true = auto irrigation enabled by user.
 bool autoIrrigationEnabled = false;
@@ -81,10 +81,8 @@ int moistureStopAbove  = MOISTURE_STOP_ABOVE_DEFAULT;
 unsigned long pulseDurationMs = PULSE_DURATION_MS_DEFAULT;
 unsigned long pulseCooldownMs = PULSE_COOLDOWN_MS_DEFAULT;
 
-unsigned long pump1PulseEnd = 0;
-unsigned long pump2PulseEnd = 0;
-unsigned long pump1LastPulseStart = 0;
-unsigned long pump2LastPulseStart = 0;
+unsigned long pumpPulseEnd = 0;
+unsigned long pumpLastPulseStart = 0;
 
 // ============================================================
 //  Relay helpers
@@ -97,16 +95,10 @@ void writeRelayPin(int pin, bool on) {
 #endif
 }
 
-void setPump1(bool on) {
-  pump1On = on;
-  writeRelayPin(RELAY1_PIN, on);
-  if (!on) pump1PulseEnd = 0;
-}
-
-void setPump2(bool on) {
-  pump2On = on;
-  writeRelayPin(RELAY2_PIN, on);
-  if (!on) pump2PulseEnd = 0;
+void setPump(bool on) {
+  pumpOn = on;
+  writeRelayPin(RELAY_PIN, on);
+  if (!on) pumpPulseEnd = 0;
 }
 
 int soilPercentFromADC(int raw, int dryAdc, int wetAdc) {
@@ -115,42 +107,39 @@ int soilPercentFromADC(int raw, int dryAdc, int wetAdc) {
   return constrain(pct, 0, 100);
 }
 
-void startPumpPulse(int pump) {
+// Read soil ADC pin with settle delay + averaging.
+int readSoilADC(int pin) {
+  analogRead(pin);                 // discard first sample (mux settle)
+  delay(SOIL_ADC_SETTLE_MS);
+  long sum = 0;
+  for (int i = 0; i < SOIL_ADC_SAMPLES; i++) {
+    sum += analogRead(pin);
+    delay(1);
+  }
+  return (int)(sum / SOIL_ADC_SAMPLES);
+}
+
+void startPumpPulse() {
   unsigned long now = millis();
   unsigned long duration = constrain(pulseDurationMs, PULSE_DURATION_MS_MIN, PULSE_DURATION_MS_MAX);
-
-  if (pump == 1) {
-    setPump1(true);
-    pump1PulseEnd = now + duration;
-    pump1LastPulseStart = now;
-    Serial.printf("Pump 1 pulse started (%lu ms)\n", duration);
-  } else if (pump == 2) {
-    setPump2(true);
-    pump2PulseEnd = now + duration;
-    pump2LastPulseStart = now;
-    Serial.printf("Pump 2 pulse started (%lu ms)\n", duration);
-  }
+  setPump(true);
+  pumpPulseEnd = now + duration;
+  pumpLastPulseStart = now;
+  Serial.printf("Pump pulse started (%lu ms)\n", duration);
 }
 
 void tickPumpPulses() {
   unsigned long now = millis();
-  if (pump1On && pump1PulseEnd > 0 && now >= pump1PulseEnd) {
-    setPump1(false);
-    Serial.println("Pump 1 pulse finished");
-  }
-  if (pump2On && pump2PulseEnd > 0 && now >= pump2PulseEnd) {
-    setPump2(false);
-    Serial.println("Pump 2 pulse finished");
+  if (pumpOn && pumpPulseEnd > 0 && now >= pumpPulseEnd) {
+    setPump(false);
+    Serial.println("Pump pulse finished");
   }
 }
 
 bool pumpPulseJustEnded() {
-  // Called after tickPumpPulses — detect if pumps just turned off this cycle.
-  static bool prev1 = false;
-  static bool prev2 = false;
-  bool ended = (prev1 && !pump1On) || (prev2 && !pump2On);
-  prev1 = pump1On;
-  prev2 = pump2On;
+  static bool prevOn = false;
+  bool ended = prevOn && !pumpOn;
+  prevOn = pumpOn;
   return ended;
 }
 
@@ -159,17 +148,16 @@ bool canStartPulse(unsigned long lastPulseStart) {
   return (millis() - lastPulseStart) >= pulseCooldownMs;
 }
 
-void manageAutoZone(int pump, int moisturePct, unsigned long &lastPulseStart, bool pumpOn) {
+void manageAutoIrrigation() {
   if (!autoIrrigationEnabled) return;
 
-  if (moisturePct >= moistureStopAbove) {
-    if (pump == 1 && pump1On) setPump1(false);
-    if (pump == 2 && pump2On) setPump2(false);
+  if (soilPct >= moistureStopAbove) {
+    if (pumpOn) setPump(false);
     return;
   }
 
-  if (moisturePct < moistureStartBelow && !pumpOn && canStartPulse(lastPulseStart)) {
-    startPumpPulse(pump);
+  if (soilPct < moistureStartBelow && !pumpOn && canStartPulse(pumpLastPulseStart)) {
+    startPumpPulse();
   }
 }
 
@@ -214,11 +202,8 @@ void buildSensorDoc(JsonDocument &doc) {
     doc["temperature"] = nullptr;
     doc["humidity"] = nullptr;
   }
-  doc["soil"] = min(soil1Pct, soil2Pct);
-  doc["soil1"] = soil1Pct;
-  doc["soil2"] = soil2Pct;
-  doc["pump1"] = pump1On;
-  doc["pump2"] = pump2On;
+  doc["soil"] = soilPct;
+  doc["pump"] = pumpOn;
   doc["irrigationMode"] = autoIrrigationEnabled ? "auto" : "manual";
   doc["moistureThreshold"] = moistureStartBelow;
   doc["moistureTarget"] = moistureStopAbove;
@@ -234,14 +219,14 @@ void updateLcdDisplay(bool forceClear) {
 
   if (showScreen1) {
     lcd.setCursor(0, 0);
-    lcd.print("Soil 1: ");
-    lcd.print(soil1Pct);
-    lcd.print("%   ");
+    lcd.print("Soil: ");
+    lcd.print(soilPct);
+    lcd.print("%       ");
 
     lcd.setCursor(0, 1);
-    lcd.print("Soil 2: ");
-    lcd.print(soil2Pct);
-    lcd.print("%   ");
+    lcd.print("Pump: ");
+    lcd.print(pumpOn ? "ON " : "OFF");
+    lcd.print(autoIrrigationEnabled ? " Auto " : " Man  ");
   } else {
     lcd.setCursor(0, 0);
     if (dhtOk) {
@@ -255,11 +240,9 @@ void updateLcdDisplay(bool forceClear) {
     }
 
     lcd.setCursor(0, 1);
-    lcd.print("P1:");
-    lcd.print(pump1On ? "ON " : "OFF");
-    lcd.print(" P2:");
-    lcd.print(pump2On ? "ON " : "OFF");
-    lcd.print(autoIrrigationEnabled ? " A" : " M");
+    lcd.print("Pump:");
+    lcd.print(pumpOn ? "ON " : "OFF");
+    lcd.print(autoIrrigationEnabled ? " Auto" : " Man ");
   }
 }
 
@@ -356,8 +339,7 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
         bool wantAuto = (mode != nullptr && strcmp(mode, "auto") == 0);
         autoIrrigationEnabled = wantAuto;
         if (!wantAuto) {
-          setPump1(false);
-          setPump2(false);
+          setPump(false);
         }
         Serial.printf("Irrigation mode: %s\n", wantAuto ? "auto" : "manual");
         broadcastToClient(num);
@@ -375,13 +357,11 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
           Serial.println("Manual pump ignored — auto irrigation is enabled");
           break;
         }
-        int pump = doc["pump"] | 0;
         bool state = doc["state"] | false;
         if (state) {
-          startPumpPulse(pump);
+          startPumpPulse();
         } else {
-          if (pump == 1) setPump1(false);
-          if (pump == 2) setPump2(false);
+          setPump(false);
         }
         broadcastToClient(num);
         break;
@@ -389,11 +369,10 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
 
       if (strcmp(msgType, "pump_pulse") == 0) {
         if (autoIrrigationEnabled) break;
-        int pump = doc["pump"] | 0;
         if (doc.containsKey("duration_ms")) {
           pulseDurationMs = constrain(doc["duration_ms"].as<unsigned long>(), PULSE_DURATION_MS_MIN, PULSE_DURATION_MS_MAX);
         }
-        startPumpPulse(pump);
+        startPumpPulse();
         broadcastToClient(num);
         break;
       }
@@ -436,10 +415,11 @@ void setup() {
   delay(500);
   Serial.println("\n=== ESP32 Plant Watering ===");
 
-  pinMode(RELAY1_PIN, OUTPUT);
-  pinMode(RELAY2_PIN, OUTPUT);
-  writeRelayPin(RELAY1_PIN, false);
-  writeRelayPin(RELAY2_PIN, false);
+  pinMode(RELAY_PIN, OUTPUT);
+  writeRelayPin(RELAY_PIN, false);
+
+  analogReadResolution(12);
+  analogSetPinAttenuation(SOIL_PIN, ADC_11db);
 
   dht.begin();
   lcd.init();
@@ -480,8 +460,7 @@ void loop() {
   if (millis() - lastRead >= READ_INTERVAL) {
     lastRead = millis();
 
-    int soil1Raw = analogRead(SOIL1_PIN);
-    int soil2Raw = analogRead(SOIL2_PIN);
+    int soilRaw = readSoilADC(SOIL_PIN);
     float t = dht.readTemperature();
     float h = dht.readHumidity();
     if (!isnan(t) && !isnan(h)) {
@@ -492,16 +471,14 @@ void loop() {
       dhtOk = false;
     }
 
-    soil1Pct = soilPercentFromADC(soil1Raw, SOIL1_DRY_ADC, SOIL1_WET_ADC);
-    soil2Pct = soilPercentFromADC(soil2Raw, SOIL2_DRY_ADC, SOIL2_WET_ADC);
+    soilPct = soilPercentFromADC(soilRaw, SOIL_DRY_ADC, SOIL_WET_ADC);
 
     if (autoIrrigationEnabled) {
-      manageAutoZone(1, soil1Pct, pump1LastPulseStart, pump1On);
-      manageAutoZone(2, soil2Pct, pump2LastPulseStart, pump2On);
+      manageAutoIrrigation();
     }
 
-    Serial.printf("S1 raw=%d pct=%d%% | S2 raw=%d pct=%d%% | mode=%s\n",
-      soil1Raw, soil1Pct, soil2Raw, soil2Pct, autoIrrigationEnabled ? "auto" : "manual");
+    Serial.printf("Soil raw=%d pct=%d%% | pump=%s | mode=%s\n",
+      soilRaw, soilPct, pumpOn ? "ON" : "OFF", autoIrrigationEnabled ? "auto" : "manual");
 
     // Same payload to phone + same numbers on LCD every second.
     broadcastJSON();
