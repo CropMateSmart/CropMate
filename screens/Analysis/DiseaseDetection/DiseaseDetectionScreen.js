@@ -1,5 +1,5 @@
 // screens/Analysis/DiseaseDetection/DiseaseDetectionScreen.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
   
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const analysisRun = useRef(0); // lets a cancelled analysis stay cancelled
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -115,9 +116,12 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
       setAnalysisResult(null);
     }, 100);
 
+    const run = ++analysisRun.current;
+
     try {
       // Simulate progress
       await simulateProgress();
+      if (run !== analysisRun.current) return;
 
       // Prepare IoT data if available
       let iotDataPayload = null;
@@ -140,6 +144,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
         selectedImage.uri,
         iotDataPayload
       );
+      if (run !== analysisRun.current) return;
 
       console.log('Disease detection response:', response);
 
@@ -158,6 +163,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
         throw new Error(response.message || response.error || 'Analysis failed');
       }
     } catch (error) {
+      if (run !== analysisRun.current) return;
       setIsAnalyzing(false);
       
       // Provide user-friendly error messages
@@ -212,6 +218,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
           text: 'Yes',
           style: 'destructive',
           onPress: () => {
+            analysisRun.current += 1;
             setIsAnalyzing(false);
             setAnalysisProgress(0);
           },
@@ -366,7 +373,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
                     <Text style={styles.iotLabel}>Humidity</Text>
                   </View>
                   <View style={styles.iotDataItem}>
-                    <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
+                    <Text style={styles.iotValue}>{realTimeData.soil ?? '--'}%</Text>
                     <Text style={styles.iotLabel}>Soil</Text>
                   </View>
                 </View>
@@ -453,7 +460,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
                 <Text style={styles.recentTitle}>Quick Tip</Text>
               </View>
               <Text style={styles.recentText}>
-                Your analysis history is saved automatically and can be accessed from the History tab. 
+                Save a result to find it again in the History tab. 
                 Each analysis includes AI confidence scores and treatment recommendations.
               </Text>
             </LinearGradient>
@@ -502,6 +509,7 @@ const DiseaseDetectionScreen = ({ navigation, route }) => {
         onClose={handleCloseResult}
         onNewAnalysis={handleReset}
         onSaveComplete={handleSaveComplete}
+        onViewHistory={() => setActiveTab('history')}
       />
     </View>
   );

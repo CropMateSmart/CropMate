@@ -144,7 +144,10 @@ const AnalysisScreen = ({ navigation }) => {
             <Text style={styles.headerTitle}>Deep Analysis</Text>
             <Text style={styles.headerSubtitle}>AI-Powered Farm Intelligence</Text>
           </View>
-          <TouchableOpacity style={styles.headerButton}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.navigate('Assistant')}
+          >
             <LinearGradient
               colors={['#47C14B', '#3BA33F']}
               style={styles.headerButtonGradient}

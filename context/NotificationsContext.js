@@ -10,6 +10,9 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 
 const NotificationsContext = createContext();
 
+// The same problem is reported again only after this time
+const ALERT_REPEAT_MS = 30 * 60 * 1000;
+
 export const useNotifications = () => {
   const context = useContext(NotificationsContext);
   if (!context) {
@@ -121,24 +124,7 @@ const styles = {
 };
 
 export const NotificationsProvider = ({ children }) => {
-  const [notifications, setNotifications] = useState([
-    {
-      id: '1',
-      title: 'Irrigation Alert',
-      message: 'Field A soil moisture is below optimal level (15%)',
-      timestamp: new Date(Date.now() - 1000 * 60 * 30),
-      type: 'alert',
-      read: false,
-    },
-    {
-      id: '2', 
-      title: 'Weather Update',
-      message: 'Rain expected in your area tomorrow. Consider adjusting irrigation schedule.',
-      timestamp: new Date(Date.now() - 1000 * 60 * 120),
-      type: 'info',
-      read: false,
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
 
   // NEW: Separate state for critical alerts
   const [alerts, setAlerts] = useState([]);
@@ -362,16 +348,14 @@ export const NotificationsProvider = ({ children }) => {
     };
 
     setAlerts(prev => {
-      // Prevent duplicate alerts within 1 minute
-      const isDuplicate = prev.some(alert => 
-        alert.title === title && 
-        alert.message === message && 
-        (Date.now() - alert.timestamp.getTime()) < 60000 // 1 minute window for alerts
-      );
-      
-      if (isDuplicate) {
-        console.log('DEBUG: Duplicate alert prevented');
-        return prev;
+      // A new reading of the same problem updates the alert instead of adding another one
+      const existing = prev.find(alert => alert.title === title && alert.source === source);
+      const lastChange = existing && (existing.resolvedAt || existing.timestamp);
+      if (existing && Date.now() - lastChange.getTime() < ALERT_REPEAT_MS) {
+        if (existing.resolved || existing.message === message) return prev;
+        return prev.map(alert =>
+          alert.id === existing.id ? { ...alert, message, severity } : alert
+        );
       }
 
       // Show toast for critical and high severity alerts ONLY if notifications are enabled
@@ -388,7 +372,7 @@ export const NotificationsProvider = ({ children }) => {
         }, 100);
       }
 
-      return [newAlert, ...prev];
+      return [newAlert, ...prev.filter(alert => alert !== existing || alert.resolved)];
     });
 
     console.log('CRITICAL ALERT ADDED:', { title, message, severity, id: uniqueId, enabled: notificationsEnabled });
@@ -399,7 +383,7 @@ export const NotificationsProvider = ({ children }) => {
     setAlerts(prev =>
       prev.map(alert =>
         alert.id === alertId
-          ? { ...alert, resolved: true, read: true }
+          ? { ...alert, resolved: true, resolvedAt: new Date(), read: true }
           : alert
       )
     );
@@ -425,8 +409,11 @@ export const NotificationsProvider = ({ children }) => {
   const generateAlertsFromSensorData = (sensorData) => {
     if (!notificationsEnabled || !sensorData) return;
 
+    // A sensor without a reading sends null, which must not count as zero
+    const has = (value) => typeof value === 'number';
+
     // Soil moisture alerts
-    if (sensorData.soil < 20) {
+    if (has(sensorData.soil) && sensorData.soil < 20) {
       addCriticalAlert(
         'Critical Soil Moisture',
         `Soil moisture critically low at ${sensorData.soil}%. Immediate irrigation needed.`,
@@ -457,7 +444,7 @@ export const NotificationsProvider = ({ children }) => {
         'high',
         'sensor'
       );
-    } else if (sensorData.temperature < 5) {
+    } else if (has(sensorData.temperature) && sensorData.temperature < 5) {
       addCriticalAlert(
         'Freezing Temperature',
         `Temperature critically low at ${sensorData.temperature}°C. Risk of frost damage.`,

@@ -24,6 +24,7 @@ const SoilResultScreen = ({
   onClose,
   onNewAnalysis,
   onSaveComplete,
+  onViewHistory,
 }) => {
   const [saving, setSaving] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -72,6 +73,7 @@ const SoilResultScreen = ({
             text: 'View History',
             onPress: () => {
               onClose();
+              onViewHistory?.();
             },
           },
           {
@@ -315,7 +317,7 @@ const SoilResultScreen = ({
                         <Text style={styles.recommendationTitle}>{rec.title}</Text>
                       )}
                       <Text style={styles.recommendationText}>
-                        {rec.description || rec}
+                        {typeof rec === 'string' ? rec : rec.description}
                       </Text>
                       {rec.priority && (
                         <View style={[

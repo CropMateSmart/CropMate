@@ -316,16 +316,6 @@ const WeatherScreen = ({ navigation }) => {
     return conditionIcons[condition] || 'weather-partly-cloudy';
   };
 
-  const getUVColor = (uvIndex) => {
-    const uvColors = {
-      'Low': '#47C14B',
-      'Moderate': '#FFA500',
-      'High': '#FF6B6B',
-      'Very High': '#8B0000',
-    };
-    return uvColors[uvIndex] || '#47C14B';
-  };
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -449,14 +439,12 @@ const WeatherScreen = ({ navigation }) => {
                 
                 <View style={styles.weatherDetail}>
                   <MaterialCommunityIcons 
-                    name="white-balance-sunny" 
+                    name="weather-cloudy" 
                     size={24} 
-                    color={getUVColor(weatherData.uvIndex)} 
+                    color="#9B9B9B" 
                   />
-                  <Text style={[styles.detailValue, { color: getUVColor(weatherData.uvIndex) }]}>
-                    {weatherData.uvIndex}
-                  </Text>
-                  <Text style={styles.detailLabel}>UV Index</Text>
+                  <Text style={styles.detailValue}>{weatherData.cloudCover ?? '--'}%</Text>
+                  <Text style={styles.detailLabel}>Cloud Cover</Text>
                 </View>
               </View>
             </LinearGradient>
@@ -566,7 +554,7 @@ const WeatherScreen = ({ navigation }) => {
             )}
             ListEmptyComponent={
               <View style={styles.noFarmsContainer}>
-                <MaterialCommunityIcons name="farm" size={64} color="#E0E0E0" />
+                <MaterialCommunityIcons name="barn" size={64} color="#E0E0E0" />
                 <Text style={styles.noFarmsText}>No farms added yet</Text>
                 <Text style={styles.noFarmsSubtext}>
                   Add farms in the Farm Details section to view weather information

@@ -1,9 +1,17 @@
 // context/DeviceContext.js
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 
 const DeviceContext = createContext();
+
+// The device sends a reading every second, so a longer silence means it lost power or Wi-Fi
+const READING_TIMEOUT_MS = 10000;
+const FIRST_RETRY_MS = 5000;
+const LONGEST_RETRY_MS = 60000;
+
+const isSameDevice = (a, b) => a.id === b.id || a.ip === b.ip;
+const toReading = (value) => (typeof value === 'number' && !Number.isNaN(value) ? value : null);
 
 export const useDevice = () => {
   const context = useContext(DeviceContext);
@@ -21,9 +29,33 @@ export const DeviceProvider = ({ children }) => {
   const [realTimeData, setRealTimeData] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
 
+  const socketRef = useRef(null);
+  const lastDeviceRef = useRef(null);
+  const lastReadingRef = useRef(0);
+  const attemptRef = useRef(0);
+  const retryTimerRef = useRef(null);
+  const retryDelayRef = useRef(FIRST_RETRY_MS);
+
   useEffect(() => {
     loadPairedDevices();
     autoReconnectLastDevice();
+
+    const watchdog = setInterval(() => {
+      const socket = socketRef.current;
+      if (socket && Date.now() - lastReadingRef.current > READING_TIMEOUT_MS) {
+        handleConnectionLost(socket);
+        socket.close();
+      }
+    }, 2000);
+
+    return () => {
+      clearInterval(watchdog);
+      clearTimeout(retryTimerRef.current);
+      attemptRef.current += 1;
+      const socket = socketRef.current;
+      socketRef.current = null;
+      if (socket) socket.close();
+    };
   }, []);
 
   const loadPairedDevices = async () => {
@@ -42,11 +74,32 @@ export const DeviceProvider = ({ children }) => {
       const lastDevice = await AsyncStorage.getItem('lastConnectedDevice');
       if (lastDevice) {
         const device = JSON.parse(lastDevice);
+        lastDeviceRef.current = device;
         await connectToDevice(device, device.password, true);
       }
     } catch (error) {
       // Silent fail for auto-reconnect
     }
+  };
+
+  const scheduleReconnect = () => {
+    clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = setTimeout(() => {
+      const device = lastDeviceRef.current;
+      if (device && !socketRef.current) {
+        connectToDevice(device, device.password, true);
+      }
+    }, retryDelayRef.current);
+    retryDelayRef.current = Math.min(retryDelayRef.current * 2, LONGEST_RETRY_MS);
+  };
+
+  // Old readings must not stay on screen after the device is gone
+  const handleConnectionLost = (socket) => {
+    if (socketRef.current !== socket) return;
+    socketRef.current = null;
+    setRealTimeData(null);
+    setConnectionStatus('disconnected');
+    scheduleReconnect();
   };
 
   // Scan for devices on the local network
@@ -57,7 +110,7 @@ export const DeviceProvider = ({ children }) => {
     try {
       const subnet = '192.168.137.';
       
-      console.log(' Scanning for ESP8266 devices...');
+      console.log(' Scanning for devices...');
       console.log(` Checking ${subnet}1-254`);
       
       const scanPromises = [];
@@ -140,15 +193,25 @@ export const DeviceProvider = ({ children }) => {
 
   // Check if a device exists at given IP
   const checkDeviceAtIP = async (ip) => {
+    // The WebSocket answers faster, the info page knows the real name and type
+    const wsCheck = await checkWebSocketAtIP(ip);
+    const deviceInfo = await fetchDeviceInfo(ip);
+
+    if (!deviceInfo) return wsCheck;
+    return {
+      id: deviceInfo.deviceId,
+      name: deviceInfo.deviceName,
+      ip: ip,
+      type: deviceInfo.type || 'ESP32',
+      wsPort: deviceInfo.wsPort || 81,
+      requiresAuth: deviceInfo.requiresAuth !== false,
+    };
+  };
+
+  const fetchDeviceInfo = async (ip) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 800);
     try {
-      // Try WebSocket connection first (faster)
-      const wsCheck = await checkWebSocketAtIP(ip);
-      if (wsCheck) return wsCheck;
-      
-      // Fallback to HTTP
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 800);
-      
       const response = await fetch(`http://${ip}/device-info`, {
         method: 'GET',
         signal: controller.signal,
@@ -156,23 +219,13 @@ export const DeviceProvider = ({ children }) => {
           'Accept': 'application/json',
         },
       });
-      
-      clearTimeout(timeoutId);
-      
-      if (response.ok) {
-        const deviceInfo = await response.json();
-        return {
-          id: deviceInfo.deviceId,
-          name: deviceInfo.deviceName,
-          ip: ip,
-          type: deviceInfo.type || 'ESP8266',
-          wsPort: deviceInfo.wsPort || 81,
-          requiresAuth: deviceInfo.requiresAuth !== false,
-        };
-      }
-      return null;
+      if (!response.ok) return null;
+      const deviceInfo = await response.json();
+      return deviceInfo?.deviceId ? deviceInfo : null;
     } catch (error) {
       return null;
+    } finally {
+      clearTimeout(timeoutId);
     }
   };
 
@@ -191,10 +244,10 @@ export const DeviceProvider = ({ children }) => {
           clearTimeout(timeout);
           ws.close();
           resolve({
-            id: `ESP8266-${ip.split('.').pop()}`,
-            name: `ESP8266 Device`,
+            id: `ESP32-${ip.split('.').pop()}`,
+            name: 'ESP32 Device',
             ip: ip,
-            type: 'ESP8266',
+            type: 'ESP32',
             wsPort: 81,
             requiresAuth: true,
           });
@@ -212,48 +265,74 @@ export const DeviceProvider = ({ children }) => {
 
   // Connect to device with password (WiFi only)
   const connectToDevice = async (device, password, isAutoReconnect = false) => {
+    const attempt = attemptRef.current + 1;
+    attemptRef.current = attempt;
+    clearTimeout(retryTimerRef.current);
+
     if (!isAutoReconnect) {
       setConnectionStatus('connecting');
     }
 
-    let wifiSuccess = false;
-    let retryCount = 0;
-    const maxRetries = 2;
+    let result = { socket: null, rejected: false };
+    let tries = 0;
+    const maxTries = 2;
 
     // Try WebSocket connection with authentication
-    while (retryCount < maxRetries && !wifiSuccess) {
-      try {
-        wifiSuccess = await attemptWebSocketConnection(device, password);
-        if (!wifiSuccess) {
-          retryCount++;
-          if (retryCount < maxRetries) {
-            await new Promise(resolve => setTimeout(resolve, 2000));
-          }
-        }
-      } catch (error) {
-        Alert.alert('Connection Error', `Connection attempt ${retryCount + 1} failed`);
-        retryCount++;
+    while (tries < maxTries && !result.socket && !result.rejected) {
+      if (tries > 0) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      result = await attemptWebSocketConnection(device, password);
+      tries++;
+
+      // A newer connection or a disconnect replaced this attempt
+      if (attempt !== attemptRef.current) {
+        if (result.socket) result.socket.close();
+        return false;
       }
     }
 
-    if (wifiSuccess) {
+    if (result.socket) {
+      const previousSocket = socketRef.current;
+      socketRef.current = result.socket;
+      lastReadingRef.current = Date.now();
+      retryDelayRef.current = FIRST_RETRY_MS;
+      if (previousSocket) previousSocket.close();
+
+      setRealTimeData(null);
       setConnectionStatus('connected');
-      device.password = password;
-      await handleSuccessfulConnection(device);
+      await handleSuccessfulConnection({ ...device, password });
       return true;
-    } else {
-      setConnectionStatus('disconnected');
-      return false;
     }
+
+    setConnectionStatus(socketRef.current ? 'connected' : 'disconnected');
+    if (isAutoReconnect && result.rejected) {
+      lastDeviceRef.current = null; // The password changed, so trying again cannot work
+    }
+    if (lastDeviceRef.current && !socketRef.current) {
+      scheduleReconnect();
+    }
+    return false;
   };
 
-  const attemptWebSocketConnection = async (device, password) => {
+  const attemptWebSocketConnection = (device, password) => {
     return new Promise((resolve) => {
-      const ws = new WebSocket(`ws://${device.ip}:${device.wsPort || 81}`);
-      
+      let ws;
+      try {
+        ws = new WebSocket(`ws://${device.ip}:${device.wsPort || 81}`);
+      } catch (error) {
+        resolve({ socket: null, rejected: false });
+        return;
+      }
+
+      const finish = (socket, rejected = false) => {
+        clearTimeout(timeout);
+        resolve({ socket, rejected });
+      };
+
       const timeout = setTimeout(() => {
         ws.close();
-        resolve(false);
+        finish(null);
       }, 5000);
 
       let authSent = false;
@@ -265,100 +344,78 @@ export const DeviceProvider = ({ children }) => {
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          console.log('Received:', data);
-          
+
           // Handle auth request
           if (data.type === 'auth_required' && !authSent) {
             authSent = true;
-            const authMessage = JSON.stringify({
-              type: 'auth',
-              password: password
-            });
-            ws.send(authMessage);
-            console.log('Sent authentication');
+            ws.send(JSON.stringify({ type: 'auth', password: password }));
           }
-          
+
           // Handle auth response
           if (data.type === 'auth_success') {
-            clearTimeout(timeout);
-            console.log('Authentication successful');
-            
-            // Set up ongoing message listener
-            ws.onmessage = (event) => {
-              try {
-                const sensorData = JSON.parse(event.data);
-                if (sensorData.type === 'sensor_data') {
-                  setRealTimeData({
-                    deviceId: sensorData.deviceId,
-                    temperature: sensorData.temperature === "null" ? null : sensorData.temperature,
-                    humidity: sensorData.humidity === "null" ? null : sensorData.humidity,
-                    soil: sensorData.soil,
-                    timestamp: Date.now()
-                  });
-                }
-              } catch (error) {
-                Alert.alert('Data Error', 'Failed to parse sensor data');
-              }
-            };
-            
-            device.ws = ws;
-            resolve(true);
+            ws.onmessage = (message) => handleReading(ws, message);
+            ws.onerror = () => handleConnectionLost(ws);
+            ws.onclose = () => handleConnectionLost(ws);
+            finish(ws);
           }
-          
+
           if (data.type === 'auth_failed') {
-            clearTimeout(timeout);
-            console.log('Authentication failed');
             ws.close();
-            resolve(false);
+            finish(null, true);
           }
         } catch (error) {
-          Alert.alert('Parse Error', 'Failed to parse WebSocket data');
+          console.warn('Unreadable message from device');
         }
       };
 
-      ws.onerror = (error) => {
-        clearTimeout(timeout);
-        resolve(false);
-      };
-
-      ws.onclose = () => {
-        clearTimeout(timeout);
-        if (!authSent) {
-          resolve(false);
-        }
-      };
+      ws.onerror = () => finish(null);
+      ws.onclose = () => finish(null);
     });
   };
 
-  const handleSuccessfulConnection = async (device) => {
-    setConnectedDevice(device);
-    
-    await AsyncStorage.setItem('lastConnectedDevice', JSON.stringify(device));
-    
-    const isAlreadyPaired = pairedDevices.some(d => d.id === device.id);
-    if (!isAlreadyPaired) {
-      const updatedPairedDevices = [...pairedDevices, device];
-      setPairedDevices(updatedPairedDevices);
-      await AsyncStorage.setItem('pairedDevices', JSON.stringify(updatedPairedDevices));
-    } else {
-      const updatedPairedDevices = pairedDevices.map(d => 
-        d.id === device.id ? device : d
-      );
-      setPairedDevices(updatedPairedDevices);
-      await AsyncStorage.setItem('pairedDevices', JSON.stringify(updatedPairedDevices));
+  const handleReading = (socket, message) => {
+    if (socketRef.current !== socket) return;
+    try {
+      const sensorData = JSON.parse(message.data);
+      if (sensorData.type !== 'sensor_data') return;
+
+      lastReadingRef.current = Date.now();
+      setRealTimeData({
+        deviceId: sensorData.deviceId,
+        temperature: toReading(sensorData.temperature),
+        humidity: toReading(sensorData.humidity),
+        soil: toReading(sensorData.soil),
+        timestamp: lastReadingRef.current
+      });
+    } catch (error) {
+      console.warn('Unreadable sensor reading');
     }
+  };
+
+  const handleSuccessfulConnection = async (device) => {
+    lastDeviceRef.current = device;
+    setConnectedDevice(device);
 
     // Remove connected device from discovered devices
-    setDiscoveredDevices(prev => prev.filter(d => d.id !== device.id));
+    setDiscoveredDevices(prev => prev.filter(d => !isSameDevice(d, device)));
+
+    await AsyncStorage.setItem('lastConnectedDevice', JSON.stringify(device));
+
+    // Read the saved list, because an automatic reconnect runs before the state is loaded
+    const savedDevices = JSON.parse((await AsyncStorage.getItem('pairedDevices')) || '[]');
+    const updatedPairedDevices = [...savedDevices.filter(d => !isSameDevice(d, device)), device];
+    setPairedDevices(updatedPairedDevices);
+    await AsyncStorage.setItem('pairedDevices', JSON.stringify(updatedPairedDevices));
   };
 
   const disconnectDevice = async () => {
-    if (connectedDevice) {
-      if (connectedDevice.ws) {
-        connectedDevice.ws.close();
-      }
-    }
-    
+    attemptRef.current += 1;
+    clearTimeout(retryTimerRef.current);
+    lastDeviceRef.current = null;
+    const socket = socketRef.current;
+    socketRef.current = null;
+    if (socket) socket.close();
+
     setConnectedDevice(null);
     setRealTimeData(null);
     setConnectionStatus('disconnected');

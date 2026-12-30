@@ -196,6 +196,7 @@ const ChatInterface = ({
     setIsTyping(true);
     
     let aiResponseMessage = null;
+    let title = conversationTitle;
     
     try {
       
@@ -217,7 +218,8 @@ const ChatInterface = ({
 
         // Update title if provided
         if (response.data.conversation_title) {
-          setConversationTitle(response.data.conversation_title);
+          title = response.data.conversation_title;
+          setConversationTitle(title);
         }
 
         Animated.spring(bounceAnim, {
@@ -263,7 +265,7 @@ const ChatInterface = ({
       const finalConversation = {
         ...conversationRef.current,
         id: conversation.id,
-        title: conversationTitle,
+        title,
         messages: updatedMessagesWithAI,
         lastModified: new Date().toISOString(),
         createdAt: conversation.createdAt || new Date().toISOString(),

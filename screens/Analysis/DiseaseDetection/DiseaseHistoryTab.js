@@ -15,6 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getHealthScore } from '../../../utils/healthScore';
 import { useFocusEffect } from '@react-navigation/native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -219,6 +220,7 @@ const DiseaseHistoryTab = ({ toolConfig, newEntry }) => {
   };
 
   const getHealthColor = (percentage) => {
+    if (percentage === null) return '#9B9B9B';
     if (percentage >= 80) return '#4CAF50';
     if (percentage >= 60) return '#8BC34A';
     if (percentage >= 40) return '#FF9800';
@@ -290,8 +292,8 @@ const DiseaseHistoryTab = ({ toolConfig, newEntry }) => {
   };
 
   const renderHistoryItem = ({ item }) => {
-    const healthPercentage = item.result?.health_percentage || item.result?.confidence || 75;
-    const healthColor = getHealthColor(healthPercentage);
+    const healthScore = getHealthScore(item.result);
+    const healthColor = getHealthColor(healthScore);
 
     return (
       <Swipeable
@@ -313,7 +315,7 @@ const DiseaseHistoryTab = ({ toolConfig, newEntry }) => {
                 resizeMode="cover"
               />
               <View style={[styles.healthBadge, { backgroundColor: healthColor }]}>
-                <Text style={styles.healthBadgeText}>{Math.round(healthPercentage)}%</Text>
+                <Text style={styles.healthBadgeText}>{healthScore === null ? '--' : `${Math.round(healthScore)}%`}</Text>
               </View>
             </View>
             

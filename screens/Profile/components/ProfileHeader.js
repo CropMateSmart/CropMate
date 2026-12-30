@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useDevice } from '../../../context/DeviceContext';
+import { auth } from '../../../firebase';
 import { useNavigation } from '@react-navigation/native';
 import anonymous from '../../../assets/Images/anonymous.png';
 
@@ -19,6 +20,7 @@ const ProfileHeader = ({
 }) => {
   const { connectedDevice, connectionStatus } = useDevice();
   const navigation = useNavigation();
+  const joined = auth.currentUser?.metadata?.creationTime;
 
   const handleManageDevices = () => {
     navigation.navigate('DeviceManagement');
@@ -132,15 +134,20 @@ const ProfileHeader = ({
         
         <ConnectionStatusCard />
         
-        <LinearGradient
-          colors={['rgba(71, 193, 75, 0.1)', 'transparent']}
-          style={styles.achievementBadge}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-        >
-          <Ionicons name="trophy" size={16} color="#47C14B" />
-          <Text style={styles.achievementText}>Level 5 Farmer</Text>
-        </LinearGradient>
+        {joined && (
+          <LinearGradient
+            colors={['rgba(71, 193, 75, 0.1)', 'transparent']}
+            style={styles.achievementBadge}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <Ionicons name="calendar" size={16} color="#47C14B" />
+            <Text style={styles.achievementText}>
+              Member since{' '}
+              {new Date(joined).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}
+            </Text>
+          </LinearGradient>
+        )}
       </View>
     </View>
   );

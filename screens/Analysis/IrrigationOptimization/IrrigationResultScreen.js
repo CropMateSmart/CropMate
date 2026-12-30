@@ -25,6 +25,7 @@ const IrrigationResultScreen = ({
   onClose,
   onNewAnalysis,
   onSaveComplete,
+  onViewHistory,
 }) => {
   const [saving, setSaving] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -74,6 +75,7 @@ const IrrigationResultScreen = ({
             text: 'View History',
             onPress: () => {
               onClose();
+              onViewHistory?.();
             },
           },
           {

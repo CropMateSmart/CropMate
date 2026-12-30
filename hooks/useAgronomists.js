@@ -8,6 +8,13 @@ export const useAgronomists = () => {
   const [firebaseAgronomists, setFirebaseAgronomists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = () => {
+    setError(null);
+    setLoading(true);
+    setAttempt((count) => count + 1);
+  };
 
   useEffect(() => {
     const agronomistsQuery = query(
@@ -37,7 +44,7 @@ export const useAgronomists = () => {
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [attempt]);
 
   // Combine hardcoded and Firebase agronomists
   const allAgronomists = [
@@ -49,6 +56,7 @@ export const useAgronomists = () => {
     agronomists: allAgronomists, 
     loading, 
     error,
+    retry,
     firebaseAgronomists,
     hardcodedAgronomists: agronomistsData
   };

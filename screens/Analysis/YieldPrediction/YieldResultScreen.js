@@ -31,6 +31,7 @@ const YieldResultScreen = ({
   onClose,
   onNewAnalysis,
   onSaveComplete,
+  onViewHistory,
 }) => {
   const [saving, setSaving] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -81,6 +82,7 @@ const YieldResultScreen = ({
             text: 'View History',
             onPress: () => {
               onClose();
+              onViewHistory?.();
             },
           },
           {
@@ -199,7 +201,7 @@ const YieldResultScreen = ({
             />
           </G>
           <SvgText
-            x="65"
+            x="80"
             y="80"
             textAnchor="middle"
             alignmentBaseline="central"
@@ -207,7 +209,7 @@ const YieldResultScreen = ({
             fontWeight="bold"
             fill={confidenceColor}
           >
-            {score}%
+            {Math.round(score)}%
           </SvgText>
         </Svg>
       </View>
@@ -312,12 +314,14 @@ const YieldResultScreen = ({
                   </View>
                 </View>
               </View>
-              <View style={styles.daysRemaining}>
-                <MaterialCommunityIcons name="clock-outline" size={16} color="#666" />
-                <Text style={styles.daysText}>
-                  {result.harvest_date?.days_range || '45-65'} days remaining
-                </Text>
-              </View>
+              {result.harvest_date?.days_range && (
+                <View style={styles.daysRemaining}>
+                  <MaterialCommunityIcons name="clock-outline" size={16} color="#666" />
+                  <Text style={styles.daysText}>
+                    {String(result.harvest_date.days_range).replace(/\s*days?\b.*$/i, '')} days remaining
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
@@ -495,7 +499,7 @@ const YieldResultScreen = ({
                       <Text style={styles.recommendationNumberText}>{index + 1}</Text>
                     </View>
                     <Text style={styles.recommendationText}>
-                      {rec.description || rec}
+                      {typeof rec === 'string' ? rec : rec.description || rec.title}
                     </Text>
                   </View>
                 ))}

@@ -84,19 +84,9 @@ const AlertsScreen = () => {
     return `${Math.floor(diffInMinutes / 1440)} days ago`;
   };
 
-  const getActionText = (severity, source) => {
-    if (severity === 'critical') return 'Fix Now';
-    if (severity === 'high') return 'Address Now';
-    if (severity === 'medium') return 'Review';
-    return 'Check';
-  };
-
   const handleAlertAction = (alert) => {
-    // Mark alert as resolved when action is taken
     resolveAlert(alert.id);
-    
-    // Optional: Add a notification about the action
-    addNotification('Action Taken', `You addressed: ${alert.title}`, 'info', true);
+    addNotification('Alert Resolved', `Marked as resolved: ${alert.title}`, 'info', true);
   };
 
   const handleMarkAsRead = (alert) => {
@@ -173,7 +163,7 @@ const AlertsScreen = () => {
             <Text style={styles.summaryText}>
               {criticalAlerts.length === 0 
                 ? 'All systems operational ✅' 
-                : `${criticalAlerts.length} critical issue${criticalAlerts.length > 1 ? 's' : ''} require attention`
+                : `${criticalAlerts.length} critical issue${criticalAlerts.length > 1 ? 's require' : ' requires'} attention`
               }
             </Text>
           </View>
@@ -215,7 +205,7 @@ const AlertsScreen = () => {
                       style={[styles.actionButton, { backgroundColor: getSeverityColor(alert.severity) }]}
                       onPress={() => handleAlertAction(alert)}
                     >
-                      <Text style={styles.actionButtonText}>{getActionText(alert.severity, alert.source)}</Text>
+                      <Text style={styles.actionButtonText}>Mark Resolved</Text>
                     </TouchableOpacity>
                     
                     {!alert.read && (
@@ -239,20 +229,26 @@ const AlertsScreen = () => {
           <View style={styles.quickActionsGrid}>
             <TouchableOpacity 
               style={styles.quickAction}
-              onPress={() => navigation.navigate('DeviceManagement')}
+              onPress={() => navigation.navigate('Profile', { screen: 'DeviceManagement' })}
             >
-              <MaterialCommunityIcons name="cog" size={24} color="#666" />
-              <Text style={styles.quickActionText}>System Settings</Text>
+              <MaterialCommunityIcons name="chip" size={24} color="#666" />
+              <Text style={styles.quickActionText}>Manage Devices</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.quickAction}>
-              <MaterialCommunityIcons name="tools" size={24} color="#666" />
-              <Text style={styles.quickActionText}>Maintenance</Text>
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Schedule')}
+            >
+              <MaterialCommunityIcons name="calendar-clock" size={24} color="#666" />
+              <Text style={styles.quickActionText}>Farm Schedule</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.quickAction}>
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Agronomist')}
+            >
               <MaterialCommunityIcons name="phone" size={24} color="#666" />
-              <Text style={styles.quickActionText}>Emergency Contact</Text>
+              <Text style={styles.quickActionText}>Ask an Agronomist</Text>
             </TouchableOpacity>
           </View>
         </View>

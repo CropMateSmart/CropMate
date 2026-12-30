@@ -1,5 +1,5 @@
 // screens/Analysis/SoilHealth/SoilHealthScreen.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -31,6 +31,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
   const [selectedFarm, setSelectedFarm] = useState(null);
   const [loadingFarms, setLoadingFarms] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const analysisRun = useRef(0); // lets a cancelled analysis stay cancelled
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [showResult, setShowResult] = useState(false);
@@ -156,8 +157,11 @@ const SoilHealthScreen = ({ navigation, route }) => {
     setAnalysisProgress(0);
     setAnalysisResult(null);
 
+    const run = ++analysisRun.current;
+
     try {
       await simulateProgress();
+      if (run !== analysisRun.current) return;
 
       // Prepare IoT data
       const iotData = {
@@ -180,6 +184,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
 
       // Call API
       const response = await ApiService.assessSoilHealth(iotData, farmData);
+      if (run !== analysisRun.current) return;
 
       if (response.status === 'success' && response.data) {
         setAnalysisProgress(100);
@@ -195,6 +200,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
         throw new Error(response.message || 'Analysis failed');
       }
     } catch (error) {
+      if (run !== analysisRun.current) return;
       setIsAnalyzing(false);
       Alert.alert(
         'Analysis Failed',
@@ -214,6 +220,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
           text: 'Yes',
           style: 'destructive',
           onPress: () => {
+            analysisRun.current += 1;
             setIsAnalyzing(false);
             setAnalysisProgress(0);
           },
@@ -357,7 +364,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
                     <Text style={styles.iotLabel}>Humidity</Text>
                   </View>
                   <View style={styles.iotDataItem}>
-                    <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
+                    <Text style={styles.iotValue}>{realTimeData.soil ?? '--'}%</Text>
                     <Text style={styles.iotLabel}>Soil Moisture</Text>
                   </View>
                 </View>
@@ -564,6 +571,7 @@ const SoilHealthScreen = ({ navigation, route }) => {
         onClose={handleCloseResult}
         onNewAnalysis={handleReset}
         onSaveComplete={handleSaveComplete}
+        onViewHistory={() => setActiveTab('history')}
       />
     </View>
   );

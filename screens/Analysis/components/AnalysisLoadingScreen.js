@@ -82,8 +82,9 @@ const AnalysisLoadingScreen = ({
       statusBarTranslucent
     >
       <View style={styles.overlay}>
+        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={['rgba(0, 0, 0, 0.85)', 'rgba(0, 0, 0, 0.95)']}
+          colors={['rgba(0, 0, 0, 0.7)', 'rgba(0, 0, 0, 0.85)']}
           style={styles.gradientOverlay}
         >
           <Animated.View style={[styles.container, { transform: [{ scale: scaleAnim }] }]}>
@@ -212,6 +213,7 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 24,
     overflow: 'hidden',
+    backgroundColor: 'rgba(22, 27, 24, 0.92)',
     elevation: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },

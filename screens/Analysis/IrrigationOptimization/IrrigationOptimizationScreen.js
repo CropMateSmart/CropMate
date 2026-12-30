@@ -1,5 +1,5 @@
 // screens/Analysis/IrrigationOptimization/IrrigationOptimizationScreen.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import ApiService from '../../../services/api';
 import AnalysisLoadingScreen from '../components/AnalysisLoadingScreen';
 import IrrigationResultScreen from './IrrigationResultScreen';
 import IrrigationHistoryTab from './IrrigationHistoryTab';
+import { useCrops } from '../../Home/MyCrops/hooks/useCrops';
 
 const IrrigationOptimizationScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
@@ -33,11 +34,13 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
   const [selectedCrop, setSelectedCrop] = useState(null);
   const [loadingFarms, setLoadingFarms] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const analysisRun = useRef(0); // lets a cancelled analysis stay cancelled
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [showResult, setShowResult] = useState(false);
   
   const { realTimeData, connectedDevice, connectionStatus } = useDevice();
+  const { crops: allCrops } = useCrops();
   
   const toolConfig = {
     id: 'irrigation',
@@ -54,13 +57,19 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
   }, []);
 
   useEffect(() => {
-    if (selectedFarm) {
-      loadCropsForFarm(selectedFarm.id);
-    } else {
+    if (!selectedFarm) {
       setCrops([]);
       setSelectedCrop(null);
+      return;
     }
-  }, [selectedFarm]);
+
+    const farmCrops = (allCrops || []).filter((crop) => crop.farmId === selectedFarm.id);
+    setCrops(farmCrops);
+  }, [selectedFarm, allCrops]);
+
+  useEffect(() => {
+    setSelectedCrop(null);
+  }, [selectedFarm?.id]);
 
   const loadFarms = async () => {
     try {
@@ -103,29 +112,6 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
     }
   };
 
-
-  const loadCropsForFarm = async (farmId) => {
-    try {
-      const cropsKey = '@user_crops';  
-      const storedCrops = await AsyncStorage.getItem(cropsKey);
-      
-      if (storedCrops) {
-        const allCrops = JSON.parse(storedCrops);
-        
-        const farmCrops = allCrops.filter(crop => crop.farmId === farmId);
-        
-        if (farmCrops.length > 0) {
-        } else {
-        }
-        
-        setCrops(farmCrops);
-      } else {
-        setCrops([]);
-      }
-    } catch (error) {
-      setCrops([]);
-    }
-  };
 
   const handleBack = () => {
     navigation.goBack();
@@ -194,8 +180,11 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
     setAnalysisProgress(0);
     setAnalysisResult(null);
 
+    const run = ++analysisRun.current;
+
     try {
       await simulateProgress();
+      if (run !== analysisRun.current) return;
 
       const iotData = {
         device_id: connectedDevice.id,
@@ -223,6 +212,7 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
         };
 
       const response = await ApiService.optimizeIrrigation(iotData, farmData, cropData);
+      if (run !== analysisRun.current) return;
 
       if (response.status === 'success' && response.data) {
         setAnalysisProgress(100);
@@ -238,6 +228,7 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
         throw new Error(response.message || 'Analysis failed');
       }
     } catch (error) {
+      if (run !== analysisRun.current) return;
       setIsAnalyzing(false);
       Alert.alert(
         'Analysis Failed',
@@ -257,6 +248,7 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
           text: 'Yes',
           style: 'destructive',
           onPress: () => {
+            analysisRun.current += 1;
             setIsAnalyzing(false);
             setAnalysisProgress(0);
           },
@@ -398,7 +390,7 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
                     <Text style={styles.iotLabel}>Humidity</Text>
                   </View>
                   <View style={styles.iotDataItem}>
-                    <Text style={styles.iotValue}>{realTimeData.soil || '--'}%</Text>
+                    <Text style={styles.iotValue}>{realTimeData.soil ?? '--'}%</Text>
                     <Text style={styles.iotLabel}>Soil Moisture</Text>
                   </View>
                 </View>
@@ -676,6 +668,7 @@ const IrrigationOptimizationScreen = ({ navigation, route }) => {
         onClose={handleCloseResult}
         onNewAnalysis={handleReset}
         onSaveComplete={handleSaveComplete}
+        onViewHistory={() => setActiveTab('history')}
       />
     </View>
   );

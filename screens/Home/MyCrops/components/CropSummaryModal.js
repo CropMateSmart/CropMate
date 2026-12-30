@@ -183,7 +183,7 @@ const CropSummaryModal = ({ visible, crop, onClose }) => {
                     <Text style={styles.statCardLabel}>Hectares</Text>
                   </View>
                   <View style={[styles.statCard, { backgroundColor: '#FFF3E0' }]}>
-                    <MaterialCommunityIcons name="farm" size={24} color="#FF9800" />
+                    <MaterialCommunityIcons name="barn" size={24} color="#FF9800" />
                     <Text style={styles.statCardValue}>{crop.farmName}</Text>
                     <Text style={styles.statCardLabel}>Farm</Text>
                   </View>

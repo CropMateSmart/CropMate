@@ -31,7 +31,7 @@ const AgronomistScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   // Use the hook to fetch agronomists from Firebase
-  const { agronomists, loading, error } = useAgronomists();
+  const { agronomists, loading, error, retry } = useAgronomists();
 
   // For pull-to-refresh functionality
   const onRefresh = () => {
@@ -123,7 +123,7 @@ const AgronomistScreen = () => {
           <Ionicons name="alert-circle-outline" size={64} color="#FF6B6B" />
           <Text style={styles.errorText}>Failed to load agronomists</Text>
           <Text style={styles.errorSubtext}>Please check your connection and try again</Text>
-          <TouchableOpacity style={styles.retryButton}>
+          <TouchableOpacity style={styles.retryButton} onPress={retry}>
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>

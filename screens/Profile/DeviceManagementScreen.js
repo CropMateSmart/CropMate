@@ -43,7 +43,7 @@ const DeviceManagementScreen = () => {
     if (found.length === 0) {
       Alert.alert(
         'No Devices Found',
-        'Make sure your ESP8266 devices are:\n• Powered on\n• Connected to the same Wi-Fi network\n• Running the latest firmware'
+        'Make sure your devices are:\n• Powered on\n• Connected to the same Wi-Fi network\n• Running the latest firmware'
       );
     }
   };
@@ -52,6 +52,26 @@ const DeviceManagementScreen = () => {
     setSelectedDevice(device);
     setPassword('');
     setShowPasswordModal(true);
+  };
+
+  const handleManualEntry = (text) => {
+    const ip = text.trim();
+    const parts = ip.split('.');
+    const isValid = parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+
+    if (!isValid) {
+      Alert.alert('Invalid IP Address', 'Please enter the full address, for example 192.168.137.71');
+      return;
+    }
+
+    handleSelectDevice({
+      id: 'manual-' + parts.join('-'),
+      name: 'ESP32 Device',
+      ip: ip,
+      type: 'ESP32',
+      wsPort: 81,
+      requiresAuth: true,
+    });
   };
 
   const handleConnectWithPassword = async () => {
@@ -217,23 +237,12 @@ const DeviceManagementScreen = () => {
                 placeholder="192.168.137.71"
                 placeholderTextColor="#9B9B9B"
                 keyboardType="numbers-and-punctuation"
-                onChangeText={(ip) => {
-                  if (ip.length > 7) {
-                    const manualDevice = {
-                      id: 'manual-' + ip.replace(/\./g, '-'),
-                      name: 'ESP8266 Device',
-                      ip: ip,
-                      type: 'ESP8266',
-                      wsPort: 81,
-                      requiresAuth: true,
-                    };
-                    handleSelectDevice(manualDevice);
-                  }
-                }}
+                returnKeyType="done"
+                onSubmitEditing={(event) => handleManualEntry(event.nativeEvent.text)}
               />
             </View>
             <Text style={styles.manualEntryHint}>
-              Enter your device's IP address if scan doesn't find it
+              Type your device's IP address and press Done if scan doesn't find it
             </Text>
           </View>
 
@@ -273,7 +282,7 @@ const DeviceManagementScreen = () => {
             <View style={styles.helpCard}>
               <Ionicons name="information-circle-outline" size={20} color="#47C14B" />
               <Text style={styles.helpText}>
-                Tap "Scan" to discover ESP8266 devices on your Wi-Fi network
+                Tap "Scan" to discover ESP32 devices on your Wi-Fi network
               </Text>
             </View>
           )}
@@ -290,7 +299,7 @@ const DeviceManagementScreen = () => {
                   <View style={styles.deviceText}>
                     <Text style={styles.deviceName}>{connectedDevice.name}</Text>
                     <Text style={styles.deviceStatus}>
-                      {connectionStatus === 'connected' ? 'Connected via Wi-Fi' : 'Connecting...'}
+                      {connectionStatus === 'connected' ? 'Connected via Wi-Fi' : 'Reconnecting...'}
                     </Text>
                   </View>
                 </View>
@@ -360,7 +369,7 @@ const DeviceManagementScreen = () => {
             <Ionicons name="hardware-chip-outline" size={64} color="#E0E0E0" />
             <Text style={styles.emptyStateTitle}>No Devices Found</Text>
             <Text style={styles.emptyStateDescription}>
-              Scan for devices to discover ESP8266 sensors on your network
+              Scan for devices to discover ESP32 sensors on your network
             </Text>
           </View>
         )}

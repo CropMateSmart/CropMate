@@ -8,7 +8,7 @@ import { auth, firestore } from '../../../firebase';
 import { collection, query, where, onSnapshot, doc, getDocs } from 'firebase/firestore';
 import { fetchWeatherSummary } from '../../../services/weatherService';
 
-const WeatherWidget = () => {
+const WeatherWidget = ({ onWeatherDataReceived }) => {
   const navigation = useNavigation();
   const [primaryFarm, setPrimaryFarm] = useState(null);
   const [weatherData, setWeatherData] = useState(null);
@@ -128,17 +128,11 @@ const WeatherWidget = () => {
       setError(null);
       const weatherSummary = await fetchWeatherSummary(location);
       setWeatherData(weatherSummary);
+      onWeatherDataReceived?.(weatherSummary);
     } catch (error) {
       console.error('Error fetching weather summary:', error);
       setError('Failed to load weather data');
-      // Fallback to mock data if API fails
-      setWeatherData({
-        temperature: 26,
-        condition: 'Partly Cloudy',
-        humidity: 65,
-        windSpeed: 12,
-        rainChance: 30,
-      });
+      setWeatherData(null);
     } finally {
       setLoading(false);
     }
@@ -223,7 +217,7 @@ const WeatherWidget = () => {
               <Text style={styles.location}>Tap to manage farms</Text>
             </View>
             <View style={styles.weatherIcon}>
-              <MaterialCommunityIcons name="farm" size={64} color="#E0E0E0" />
+              <MaterialCommunityIcons name="barn" size={64} color="#E0E0E0" />
             </View>
           </View>
         </LinearGradient>
@@ -249,7 +243,7 @@ const WeatherWidget = () => {
         <View style={styles.weatherHeader}>
           <View style={styles.weatherLeft}>
             <Text style={styles.temperature}>
-              {weatherData?.temperature || '--'}°C
+              {weatherData?.temperature ?? '--'}°C
             </Text>
             <Text style={[styles.weatherCondition, { color: getWeatherColor(weatherData?.condition) }]}>
               {weatherData?.condition || 'No data'}
@@ -275,19 +269,19 @@ const WeatherWidget = () => {
         <View style={styles.weatherDetails}>
           <View style={styles.weatherDetail}>
             <MaterialCommunityIcons name="water-percent" size={20} color="#9B9B9B" />
-            <Text style={styles.detailValue}>{weatherData?.humidity || '--'}%</Text>
+            <Text style={styles.detailValue}>{weatherData?.humidity ?? '--'}%</Text>
             <Text style={styles.detailLabel}>Humidity</Text>
           </View>
           
           <View style={styles.weatherDetail}>
             <MaterialCommunityIcons name="weather-windy" size={20} color="#9B9B9B" />
-            <Text style={styles.detailValue}>{weatherData?.windSpeed || '--'} km/h</Text>
+            <Text style={styles.detailValue}>{weatherData?.windSpeed ?? '--'} km/h</Text>
             <Text style={styles.detailLabel}>Wind</Text>
           </View>
           
           <View style={styles.weatherDetail}>
             <MaterialCommunityIcons name="weather-rainy" size={20} color="#9B9B9B" />
-            <Text style={styles.detailValue}>{weatherData?.rainChance || '--'}%</Text>
+            <Text style={styles.detailValue}>{weatherData?.rainChance ?? '--'}%</Text>
             <Text style={styles.detailLabel}>Rain</Text>
           </View>
           

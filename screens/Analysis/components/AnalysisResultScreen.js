@@ -16,6 +16,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getHealthScore } from '../../../utils/healthScore';
 
 const { width } = Dimensions.get('window');
 
@@ -28,7 +29,8 @@ const AnalysisResultScreen = ({
   connectedDevice,
   onClose, 
   onNewAnalysis,
-  onSaveComplete 
+  onSaveComplete,
+  onViewHistory,
 }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -53,9 +55,8 @@ const AnalysisResultScreen = ({
       ]).start();
 
       // Animate health progress bar
-      const healthPercentage = result?.health_percentage || result?.confidence || 75;
       Animated.timing(progressAnim, {
-        toValue: healthPercentage,
+        toValue: getHealthScore(result) ?? 0,
         duration: 1500,
         useNativeDriver: false,
       }).start();
@@ -67,6 +68,7 @@ const AnalysisResultScreen = ({
   }, [visible, result]);
 
   const getHealthColor = (percentage) => {
+    if (percentage === null) return '#9B9B9B';
     if (percentage >= 80) return '#4CAF50';
     if (percentage >= 60) return '#8BC34A';
     if (percentage >= 40) return '#FF9800';
@@ -75,6 +77,7 @@ const AnalysisResultScreen = ({
   };
 
   const getHealthStatus = (percentage) => {
+    if (percentage === null) return 'Health Not Rated';
     if (percentage >= 80) return 'Excellent Health';
     if (percentage >= 60) return 'Good Health';
     if (percentage >= 40) return 'Fair Health';
@@ -137,6 +140,7 @@ const AnalysisResultScreen = ({
             text: 'View History',
             onPress: () => {
               onClose();
+              onViewHistory?.();
             },
           },
           {
@@ -166,9 +170,9 @@ const AnalysisResultScreen = ({
     return null;
   }
 
-  const healthPercentage = result?.health_percentage || result?.confidence || 75;
-  const healthColor = getHealthColor(healthPercentage);
-  const healthStatus = getHealthStatus(healthPercentage);
+  const healthScore = getHealthScore(result);
+  const healthColor = getHealthColor(healthScore);
+  const healthStatus = getHealthStatus(healthScore);
 
   const progressWidth = progressAnim.interpolate({
     inputRange: [0, 100],
@@ -230,7 +234,7 @@ const AnalysisResultScreen = ({
               <View style={styles.scoreCircle}>
                 <View style={[styles.scoreCircleInner, { borderColor: healthColor }]}>
                   <Text style={[styles.scoreNumber, { color: healthColor }]}>
-                    {Math.round(healthPercentage)}
+                    {healthScore === null ? '--' : Math.round(healthScore)}
                   </Text>
                   <Text style={styles.scoreLabel}>Health Score</Text>
                 </View>
@@ -259,9 +263,11 @@ const AnalysisResultScreen = ({
                 </View>
               </View>
 
-              <Text style={styles.scoreDescription}>
-                AI Confidence: {Math.round(result?.confidence || healthPercentage)}%
-              </Text>
+              {Number.isFinite(Number(result.confidence)) && (
+                <Text style={styles.scoreDescription}>
+                  AI Confidence: {Math.round(Number(result.confidence))}%
+                </Text>
+              )}
             </LinearGradient>
           </Animated.View>
 

@@ -42,7 +42,7 @@ const HomeScreen = () => {
 
     if (realTimeData) {
       // Soil moisture insight
-      if (realTimeData.soil < 20) {
+      if (realTimeData.soil !== null && realTimeData.soil < 20) {
         insights.push({
           title: "Irrigation Needed",
           description: `Soil moisture is low (${realTimeData.soil}%). Consider watering your crops.`,
@@ -66,7 +66,7 @@ const HomeScreen = () => {
           icon: "thermometer",
           color: "#FF5722",
         });
-      } else if (realTimeData.temperature < 10) {
+      } else if (realTimeData.temperature !== null && realTimeData.temperature < 10) {
         insights.push({
           title: "Low Temperature",
           description: `Temperature is ${realTimeData.temperature}°C. Protect sensitive crops from cold.`,
@@ -86,22 +86,29 @@ const HomeScreen = () => {
       }
     }
 
-    // Default insights if no device data
-    if (insights.length === 0) {
-      insights.push(
-        {
-          title: "Optimal Planting Window",
-          description: "Next 3 days are ideal for planting tomatoes based on weather forecast",
-          icon: "leaf",
-          color: "#4CAF50"
-        },
-        {
-          title: "Connect Your Device",
-          description: "Connect an IoT device to get personalized farming insights",
-          icon: "chip",
-          color: "#9B9B9B",
-        }
-      );
+    const isConnected = connectedDevice && connectionStatus === 'connected';
+
+    if (insights.length === 0 && isConnected) {
+      insights.push(realTimeData ? {
+        title: "Conditions Look Good",
+        description: "All sensor readings are within a healthy range. No action is needed right now.",
+        icon: "leaf",
+        color: "#4CAF50"
+      } : {
+        title: "Waiting for Readings",
+        description: "The device is connected. Insights appear with the first sensor reading.",
+        icon: "chip",
+        color: "#9B9B9B",
+      });
+    }
+
+    if (!isConnected) {
+      insights.push({
+        title: "Connect Your Device",
+        description: "Connect an IoT device to get personalized farming insights",
+        icon: "chip",
+        color: "#9B9B9B",
+      });
     }
 
     return insights;
@@ -128,11 +135,7 @@ const HomeScreen = () => {
   // NEW: Handle weather data received from WeatherWidget
   const handleWeatherDataReceived = (weatherData) => {
     console.log('🌤️ Weather data received for alert analysis:', weatherData);
-    setCurrentWeatherData(weatherData); // Store weather data for re-triggering
-    
-    if (weatherData && generateWeatherAlertsFromData) {
-      generateWeatherAlertsFromData(weatherData);
-    }
+    setCurrentWeatherData(weatherData); // The effect below checks it for alerts
   };
 
   // NEW: Re-trigger weather alerts when app refreshes or data changes
@@ -181,7 +184,9 @@ const HomeScreen = () => {
         <View style={styles.headerRight}>
           {/* Device icon */}
           <TouchableOpacity 
-            style={styles.headerIcon}>
+            style={styles.headerIcon}
+            onPress={() => navigation.navigate('Profile', { screen: 'DeviceManagement' })}
+          >
             <Ionicons name="hardware-chip-outline" size={24} color="#2E2E2E" />
           </TouchableOpacity>
           <TouchableOpacity 

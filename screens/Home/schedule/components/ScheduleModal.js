@@ -158,7 +158,7 @@ const ScheduleModal = ({
     { id: 'harvest', label: 'Harvest', icon: 'basket' },
     { id: 'treatment', label: 'Treatment', icon: 'medical' },
     { id: 'pruning', label: 'Pruning', icon: 'cut' },
-    { id: 'spraying', label: 'Spraying', icon: 'spray' },
+    { id: 'spraying', label: 'Spraying', icon: 'water-outline' },
     { id: 'inspection', label: 'Inspection', icon: 'search' },
   ];
 

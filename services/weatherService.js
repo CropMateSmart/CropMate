@@ -46,8 +46,8 @@ export const fetchWeatherData = async (location) => {
       condition: weatherData.weather[0].main,
       humidity: weatherData.main.humidity,
       windSpeed: Math.round(weatherData.wind.speed * 3.6), // Convert m/s to km/h
-      rainChance: weatherData.rain ? Math.round(weatherData.rain['1h'] || 0) : 0,
-      uvIndex: 'Moderate', // OpenWeatherMap doesn't provide UV index in free tier
+      ...getRainOutlook(forecastData),
+      cloudCover: weatherData.clouds?.all ?? null,
       forecast: processForecastData(forecastData),
       locationName: geoData[0].name
     };
@@ -58,7 +58,7 @@ export const fetchWeatherData = async (location) => {
 
 export const fetchWeatherSummary = async (location) => {
   try {
-    // For widget, we only need current weather to keep it fast
+    // For widget, we only need current weather and the next 24 hours of rain
     const geoResponse = await fetch(
       `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(location)}&limit=1&appid=${WEATHER_API_KEY}`
     );
@@ -75,27 +75,44 @@ export const fetchWeatherSummary = async (location) => {
     
     const { lat, lon } = geoData[0];
     
-    // Only fetch current weather for widget (faster)
-    const weatherResponse = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`
-    );
+    // Both requests run at the same time to keep the widget fast
+    const [weatherResponse, forecastResponse] = await Promise.all([
+      fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`),
+      fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=metric&cnt=8&appid=${WEATHER_API_KEY}`)
+    ]);
     
     if (!weatherResponse.ok) {
       throw new Error('Weather API failed');
     }
     
+    if (!forecastResponse.ok) {
+      throw new Error('Forecast API failed');
+    }
+    
     const weatherData = await weatherResponse.json();
+    const forecastData = await forecastResponse.json();
     
     return {
       temperature: Math.round(weatherData.main.temp),
       condition: weatherData.weather[0].main,
       humidity: weatherData.main.humidity,
       windSpeed: Math.round(weatherData.wind.speed * 3.6),
-      rainChance: weatherData.rain ? Math.round(weatherData.rain['1h'] || 0) : 0,
+      ...getRainOutlook(forecastData),
     };
   } catch (error) {
     throw error;
   }
+};
+
+// Rain in the next 24 hours: eight forecast steps of three hours
+const getRainOutlook = (forecastData) => {
+  const steps = forecastData.list.slice(0, 8);
+  const highestChance = Math.max(0, ...steps.map(step => step.pop || 0));
+  const totalRain = steps.reduce((sum, step) => sum + (step.rain?.['3h'] || 0), 0);
+  return {
+    rainChance: Math.round(highestChance * 100), // percent
+    precipitation: Math.round(totalRain), // millimetres
+  };
 };
 
 const processForecastData = (forecastData) => {

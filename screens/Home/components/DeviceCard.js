@@ -9,14 +9,19 @@ const DeviceCard = () => {
 
   // No device connected - show placeholder
   if (!connectedDevice || connectionStatus !== 'connected') {
+    const isLost = connectedDevice && connectionStatus === 'disconnected';
     return (
       <View style={styles.placeholderCard}>
         <View style={styles.placeholderIcon}>
           <Ionicons name="hardware-chip-outline" size={48} color="#9B9B9B" />
         </View>
-        <Text style={styles.placeholderTitle}>No Device Connected</Text>
+        <Text style={styles.placeholderTitle}>
+          {isLost ? 'Connection Lost' : 'No Device Connected'}
+        </Text>
         <Text style={styles.placeholderDescription}>
-          Connect an IoT device to view real-time sensor data
+          {isLost
+            ? `Trying to reach ${connectedDevice.name} again. Check its power and Wi-Fi.`
+            : 'Connect an IoT device to view real-time sensor data'}
         </Text>
         <View style={styles.connectionHint}>
           <Ionicons name="information-circle-outline" size={16} color="#47C14B" />
@@ -30,8 +35,8 @@ const DeviceCard = () => {
 
   // Device connected - show data
   const getMoistureStatus = (value) => {
-    if (!value) return { status: 'Unknown', color: '#9B9B9B', icon: 'help-circle' };
-    if (value < 20) return { status: 'Low', color: '#F44336', icon: 'water-off' };
+    if (typeof value !== 'number') return { status: 'Unknown', color: '#9B9B9B', icon: 'help-circle' };
+    if (value < 20) return { status: 'Low', color: '#F44336', icon: 'water-outline' };
     if (value < 40) return { status: 'Moderate', color: '#FF9800', icon: 'water' };
     return { status: 'Good', color: '#4CAF50', icon: 'water' };
   };
@@ -57,7 +62,7 @@ const DeviceCard = () => {
           <View style={styles.infoItem}>
             <Ionicons name="thermometer" size={20} color="#FF5722" />
             <Text style={styles.infoValue}>
-              {realTimeData?.temperature ? `${realTimeData.temperature.toFixed(1)}°C` : '--'}
+              {typeof realTimeData?.temperature === 'number' ? `${realTimeData.temperature.toFixed(1)}°C` : '--'}
             </Text>
             <Text style={styles.infoLabel}>Temperature</Text>
           </View>
@@ -65,7 +70,7 @@ const DeviceCard = () => {
           <View style={styles.infoItem}>
             <Ionicons name={moistureStatus.icon} size={20} color={moistureStatus.color} />
             <Text style={[styles.infoValue, { color: moistureStatus.color }]}>
-              {realTimeData?.soil ? `${realTimeData.soil}%` : '--'}
+              {typeof realTimeData?.soil === 'number' ? `${realTimeData.soil}%` : '--'}
             </Text>
             <Text style={styles.infoLabel}>Soil Moisture</Text>
           </View>
@@ -73,7 +78,7 @@ const DeviceCard = () => {
           <View style={styles.infoItem}>
             <Ionicons name="cloud" size={20} color="#03A9F4" />
             <Text style={styles.infoValue}>
-              {realTimeData?.humidity ? `${realTimeData.humidity.toFixed(0)}%` : '--'}
+              {typeof realTimeData?.humidity === 'number' ? `${realTimeData.humidity.toFixed(0)}%` : '--'}
             </Text>
             <Text style={styles.infoLabel}>Humidity</Text>
           </View>

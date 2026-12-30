@@ -431,7 +431,10 @@ const SubscriptionScreen = () => {
           <Text style={styles.supportText}>
             Our support team is here to help you choose the right plan for your farming needs.
           </Text>
-          <TouchableOpacity style={styles.supportButton}>
+          <TouchableOpacity
+            style={styles.supportButton}
+            onPress={() => navigation.navigate('ContactSupport')}
+          >
             <Text style={styles.supportButtonText}>Contact Support</Text>
           </TouchableOpacity>
         </View>
